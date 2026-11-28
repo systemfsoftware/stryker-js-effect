@@ -1,8 +1,8 @@
 ---
-"@systemfsoftware/stryker-js-cli-contract": minor
-"@systemfsoftware/stryker-js-html-reporter": minor
-"@systemfsoftware/stryker-js-instrumenter": minor
-"@systemfsoftware/stryker-js-plugin-interface": minor
+"@systemfsoftware/stryker-js-cli-contract": major
+"@systemfsoftware/stryker-js-html-reporter": major
+"@systemfsoftware/stryker-js-instrumenter": major
+"@systemfsoftware/stryker-js-plugin-interface": major
 "@systemfsoftware/oxlint-ignorer-config": minor
 ---
 
