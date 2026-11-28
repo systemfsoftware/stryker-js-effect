@@ -67,7 +67,7 @@ const guarded = (sem: Semaphore.Semaphore, effect: Effect.Effect<number>): Effec
 
 ## Verification
 
-- Format the fixture (`./bin/dprint fmt <files>`) before running the in-process
+- Format the fixture (`dprint fmt <files>`) before running the in-process
   placement check or the lane; a green run on unformatted source is not
   evidence for the committed tree.
 - Code smell: a fixture file that is untracked or unformatted while a placement
