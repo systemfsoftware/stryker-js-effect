@@ -19,6 +19,7 @@
     # Its nixpkgs is not followed: gritlint's CI proved the build against its
     # own lock. Only the `gritlint` package and the dev shell reference it.
     gritlint.url = "github:systemfsoftware/gritlint";
+    dprint.url = "github:systemfsoftware/dprint";
     # One `pnpm pack` tarball per workspace package, built offline from the
     # lockfile by the same builder systemfsoftware uses.
     pnpm-release-management = {
@@ -27,7 +28,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, comment-checker, importPnpmLock, gritlint, pnpm-release-management }:
+  outputs = { self, nixpkgs, comment-checker, importPnpmLock, gritlint, dprint, pnpm-release-management }:
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-linux" ];
@@ -44,14 +45,12 @@
       packages = forEachSystem (pkgs:
         let
           pkgs' = pkgs.extend importPnpmLock.overlays.default;
-          dprint = pkgs.callPackage ./nix/dprint.nix { };
           unwrapped = comment-checker.packages.${pkgs.stdenv.hostPlatform.system}.comment-checker;
           sandboxed = pkgs.callPackage ./nix/comment-checker-sandbox.nix {
             comment-checker = unwrapped;
           };
           workspace = workspaceOf pkgs;
           own = {
-            inherit dprint;
             stryker = pkgs.callPackage ./nix/stryker.nix {
               inherit (importPnpmLock.legacyPackages.${pkgs.stdenv.hostPlatform.system}) iplConfigHook;
               inherit (workspace) mitmCache;
@@ -64,7 +63,6 @@
             # namespaces, which Ubuntu 24.04 runners refuse without a workflow
             # step this repo's read-only workflows cannot add.
             gritlint = gritlint.packages.${pkgs.stdenv.hostPlatform.system}.gritlint-unwrapped;
-            default = dprint;
           };
           clashes = builtins.attrNames (builtins.intersectAttrs own workspace);
         in
@@ -82,7 +80,7 @@
         {
           default = pkgs.mkShell {
             packages = [
-              self.packages.${system}.dprint
+              dprint.packages.${system}.default
               self.packages.${system}.comment-checker
               self.packages.${system}.gritlint
               pkgs.nodejs_26
