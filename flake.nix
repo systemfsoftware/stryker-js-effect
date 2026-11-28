@@ -83,7 +83,7 @@
               dprint.packages.${system}.default
               self.packages.${system}.comment-checker
               self.packages.${system}.gritlint
-              pkgs.nodejs_24
+              pkgs.nodejs_26
               pkgs.deno
               pkgs.process-compose
               pkgs.pnpm_11

@@ -3,6 +3,7 @@
   "futureFlags": {
     "affectedUsingTaskInputs": true
   },
+  "globalEnv": ["NODE_RUNTIME_VERSION"],
   "globalPassThroughEnv": [
     "XDG_CACHE_HOME"
   ],
