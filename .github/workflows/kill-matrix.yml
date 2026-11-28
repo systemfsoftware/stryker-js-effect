@@ -43,6 +43,8 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - name: Record the Node release for Turbo's hash
+        run: echo "NODE_RUNTIME_VERSION=$(node --version)" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/released-stryker
 
@@ -91,6 +93,8 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - name: Record the Node release for Turbo's hash
+        run: echo "NODE_RUNTIME_VERSION=$(node --version)" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
 
       - name: Restore the build the mutation lane cached
@@ -124,6 +128,8 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - name: Record the Node release for Turbo's hash
+        run: echo "NODE_RUNTIME_VERSION=$(node --version)" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/released-stryker
       - uses: actions/download-artifact@v8
