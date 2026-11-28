@@ -1,7 +1,7 @@
 {
   lib,
   stdenvNoCC,
-  nodejs_24,
+  nodejs_26,
   pnpm_11,
   iplConfigHook,
   makeWrapper,
@@ -30,7 +30,7 @@ stdenvNoCC.mkDerivation {
   '';
   pnpm_config_manage_package_manager_versions = "false";
 
-  nativeBuildInputs = [ nodejs_24 pnpm_11 iplConfigHook makeWrapper ];
+  nativeBuildInputs = [ nodejs_26 pnpm_11 iplConfigHook makeWrapper ];
 
   buildPhase = ''
     runHook preBuild
@@ -41,7 +41,7 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
     pnpm --filter ${lib.escapeShellArg composition} deploy --prod --offline --store-dir="$(pnpm store path)" --config.node-linker=hoisted "$out/lib"
-    makeWrapper ${lib.getExe nodejs_24} "$out/bin/stryker" \
+    makeWrapper ${lib.getExe nodejs_26} "$out/bin/stryker" \
       --add-flags "$out/lib/node_modules/@systemfsoftware/stryker-js/dist/main.mjs"
     runHook postInstall
   '';
