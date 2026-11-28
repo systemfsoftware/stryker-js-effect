@@ -1,5 +1,9 @@
 # @systemfsoftware/stryker-js-plugin-interface
 
+## 21.0.0
+
+Drops Node.js 20 from the supported engines. Node.js 22.12 or later, 24 or later, and 26 or later are supported.
+
 ## 20.0.0
 
 Decoding is stricter for the counts and durations reporters add up.

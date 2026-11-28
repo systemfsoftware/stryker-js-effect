@@ -1,5 +1,9 @@
 # @systemfsoftware/stryker-js-typescript-checker
 
+## 10.0.4
+
+Development type definitions now target Node.js 26.
+
 ## 10.0.3
 
 Bundles the plugin interface whose reporter counts and durations are bounded, so a reporter sum can no longer overflow to Infinity.

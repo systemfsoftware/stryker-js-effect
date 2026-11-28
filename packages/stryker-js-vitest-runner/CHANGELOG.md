@@ -1,5 +1,9 @@
 # @systemfsoftware/stryker-js-vitest-runner
 
+## 10.2.0
+
+Declares Node.js 22.12 support alongside 24.13.1 and later, and Node.js 26.
+
 ## 10.1.2
 
 Bundles the plugin interface whose reporter counts and durations are bounded, so a reporter sum can no longer overflow to Infinity.
