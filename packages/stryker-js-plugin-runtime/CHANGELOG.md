@@ -1,5 +1,9 @@
 # @systemfsoftware/stryker-js-plugin-runtime
 
+## 9.0.4
+
+Declares Node.js 26 support; the supported Node.js range is unchanged.
+
 ## 9.0.3
 
 Bundles the plugin interface whose reporter counts and durations are bounded, so a reporter sum can no longer overflow to Infinity.

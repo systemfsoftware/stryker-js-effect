@@ -1,5 +1,9 @@
 # @systemfsoftware/stryker-js-instrumenter
 
+## 17.0.0
+
+Drops Node.js 20 from the supported engines. Node.js 22.12 or later, 24 or later, and 26 or later are supported.
+
 ## 16.0.3
 
 Bundles the plugin interface whose reporter counts and durations are bounded, so a reporter sum can no longer overflow to Infinity.

@@ -1,5 +1,9 @@
 # @systemfsoftware/stryker-js
 
+## 23.3.0
+
+Declares Node.js 22.12 support alongside 24.13.1 and later, and Node.js 26.
+
 ## 23.2.2
 
 The progress reporter no longer appends a stray `c` to its remaining-time estimate. Clear-text and JSON reporter output is unchanged.

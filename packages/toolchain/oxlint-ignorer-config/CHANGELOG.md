@@ -1,5 +1,9 @@
 # @systemfsoftware/oxlint-ignorer-config
 
+## 0.2.0
+
+Drops Node.js 20 from the supported engines. Node.js 22.12 or later, 24 or later, and 26 or later are supported.
+
 ## 0.1.3
 
 Build and lint with effect 4.1.0 and @effect/tsgo 0.63.0; the published code is unchanged.
