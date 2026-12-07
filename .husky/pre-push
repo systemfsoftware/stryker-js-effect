@@ -1,54 +1,48 @@
 #!/usr/bin/env sh
-# Refuse any push whose tip does not contain remote main.
-# The remote tip is the source of truth: local main can be stale while looking
-# fine, so read origin/main, never local main or the checked-out branch.
+# Never refuse a push because its tip does not contain remote main: the merge
+# queue tests every change against current main before it lands. For each pushed
+# branch that is behind origin/main, this hook prints a non-blocking notice to
+# stderr and continues.
 #
 # Reads the pushed refs from stdin (git pre-push protocol):
 #   <local-ref> <local-sha> <remote-ref> <remote-sha>
-# Testing the pushed object, not HEAD, is what makes this correct from a linked
-# worktree and for `git push origin main` while another branch is checked out.
 #
-# Fails closed: if the remote cannot be read (auth, network, host key), the push
-# is refused. Only a reachable remote that has no main yet (new repo) is allowed.
+# Best-effort: if the remote cannot be read, main_sha stays empty, the notice is
+# skipped and the format, lint and typecheck steps still run. Only a reachable
+# remote that has no main yet (new repo) skips the hook.
 set -eu
 
 remote="${1:-origin}"
 
-# Read remote main without --exit-code so a missing ref is not an error; only a
-# transport failure is. Capture the raw output and the status separately: piping
-# into cut would report cut's status, not ls-remote's.
-main_ref=$(git ls-remote --heads "$remote" refs/heads/main 2>/dev/null) && ls_status=0 || ls_status=$?
-if [ "$ls_status" -ne 0 ]; then
-  echo "pre-push: cannot read $remote (git ls-remote exit $ls_status)." >&2
-  echo "pre-push: refusing push; fix remote access and retry." >&2
-  exit 1
+# Read remote main without --exit-code so a missing ref is not an error. A
+# transport failure leaves main_sha empty; it feeds the notice and the turbo base.
+main_sha=""
+if main_ref=$(git ls-remote --heads "$remote" refs/heads/main 2>/dev/null); then
+  # Reachable but no main yet — new repo, nothing to compare against.
+  if [ -z "$main_ref" ]; then
+    exit 0
+  fi
+  main_sha=$(printf '%s\n' "$main_ref" | cut -f1)
 fi
 
-# Reachable but no main yet — new repo, nothing to enforce against.
-if [ -z "$main_ref" ]; then
-  exit 0
-fi
-main_sha=$(printf '%s\n' "$main_ref" | cut -f1)
-if [ -z "$main_sha" ]; then
-  echo "pre-push: could not resolve $remote main SHA." >&2
-  exit 1
+# Ensure the remote tip object is present locally, for the notice; fetch if missing.
+if [ -n "$main_sha" ] && ! git cat-file -e "$main_sha^{commit}" 2>/dev/null; then
+  git fetch --quiet "$remote" refs/heads/main 2>/dev/null || main_sha=""
 fi
 
-# Ensure the remote tip object is present locally; fetch if missing.
-if ! git cat-file -e "$main_sha^{commit}" 2>/dev/null; then
-  git fetch --quiet "$remote" refs/heads/main || {
-    echo "pre-push: could not fetch $remote main." >&2
-    exit 1
-  }
-fi
+# Notice only: $1 is the label, $2 the sha to count from. Never changes the
+# status. A failed count prints nothing.
+notice_behind() {
+  n=$(git rev-list --count "$2..$main_sha" 2>/dev/null) || n=""
+  if [ -n "$n" ] && [ "$n" -ne 0 ]; then
+    echo "pre-push: $1 is $n commits behind $remote/main (not refused; the merge queue tests against current main)" >&2
+  fi
+}
 
-# Gate every ref being pushed: its tip must contain the remote main commit.
 status=0
 if [ -t 0 ]; then
-  if ! git merge-base --is-ancestor "$main_sha" HEAD 2>/dev/null; then
-    echo "pre-push: refusing HEAD — its tip is behind $remote/main ($main_sha)." >&2
-    echo "Rebase or merge $remote/main before pushing." >&2
-    status=1
+  if [ -n "$main_sha" ]; then
+    notice_behind HEAD HEAD
   fi
 else
   while read -r local_ref local_sha remote_ref remote_sha; do
@@ -60,10 +54,8 @@ else
       refs/heads/*) ;;
       *) continue ;;
     esac
-    if ! git merge-base --is-ancestor "$main_sha" "$local_sha"; then
-      echo "pre-push: refusing $remote_ref — its tip ($local_sha) is behind $remote/main ($main_sha)." >&2
-      echo "Rebase or merge $remote/main before pushing." >&2
-      status=1
+    if [ -n "$main_sha" ]; then
+      notice_behind "$remote_ref" "$local_sha"
     fi
   done
 fi
