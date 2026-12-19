@@ -1,7 +1,6 @@
 ---
 "@systemfsoftware/stryker-js": patch
 "@systemfsoftware/stryker-js-instrumenter": patch
-"@systemfsoftware/stryker-ignorer-interface": patch
 "@systemfsoftware/stryker-js-angular": patch
 "@systemfsoftware/stryker-js-typescript-checker": patch
 "@systemfsoftware/stryker-js-vitest-runner": patch

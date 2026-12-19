@@ -640,7 +640,10 @@ const variableDeclarationDeclaresOr = (node: Node | null | undefined, name: stri
   })
 
 const moduleDeclarationDeclares = (declaration: TSModuleDeclaration, name: string): boolean =>
-  Option.exists(identifierText(declaration.id), (text) => text === name)
+  Bool.and(
+    declaration.body !== undefined,
+    Option.exists(identifierText(declaration.id), (text) => text === name),
+  )
 
 const importEqualsDeclares = (declaration: TSImportEqualsDeclaration, name: string): boolean =>
   Bool.and(declaration.importKind !== 'type', declaration.id.name === name)
