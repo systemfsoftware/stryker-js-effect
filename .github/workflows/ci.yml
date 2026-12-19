@@ -1,19 +1,23 @@
 name: CI
 
-# One job, from the organization's shared CI workflow. A pull request runs `pnpm check:ci`, the checks of what it
-# affects; a push to main runs `pnpm check:full`, every check of every package. The squash-message lint and the
-# change-intent check are steps of the same job. A failing check prints the command that reproduces it locally.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   checks:
+    # A closed pull request only cancels its in-flight queue-draft run; no job runs on a pull request head.
+    if: github.event_name != 'pull_request' || (github.event.action != 'closed' && startsWith(github.head_ref, 'mergify/merge-queue/'))
     uses: systemfsoftware/systemfsoftware/.github/workflows/reusable-ci.yml@main
     with:
       commitlint: true
