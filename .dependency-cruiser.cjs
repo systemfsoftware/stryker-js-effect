@@ -23,7 +23,11 @@ module.exports = {
       comment: 'A cycle of runtime imports. Type-only cycles are erased and allowed.',
       severity: 'error',
       from: {},
-      to: { circular: true, dependencyTypesNot: ['type-only'] },
+      to: {
+        circular: true,
+        dependencyTypesNot: ['type-only', 'pre-compilation-only'],
+        viaOnly: { dependencyTypesNot: ['type-only', 'pre-compilation-only'] },
+      },
     },
     {
       name: 'no-dev-dependency-in-production-code',
@@ -80,7 +84,7 @@ module.exports = {
     tsPreCompilationDeps: 'specify',
     enhancedResolveOptions: {
       exportsFields: ['exports'],
-      conditionNames: ['@systemfsoftware/source', 'types', 'import', 'require', 'node', 'default'],
+      conditionNames: ['@systemfsoftware/source', 'import', 'require', 'node', 'default', 'types'],
       mainFields: ['module', 'main', 'types'],
     },
     skipAnalysisNotInRules: true,

@@ -129,6 +129,8 @@ const cycleA = `${cycleDir}/__boundary_cycle_probe_a${probeExt}`
 const cycleB = `${cycleDir}/__boundary_cycle_probe_b${probeExt}`
 const typeCycleA = `${cycleDir}/__boundary_type_cycle_probe_a${probeExt}`
 const typeCycleB = `${cycleDir}/__boundary_type_cycle_probe_b${probeExt}`
+const mixedCycleA = `${cycleDir}/__boundary_mixed_cycle_probe_a${probeExt}`
+const mixedCycleB = `${cycleDir}/__boundary_mixed_cycle_probe_b${probeExt}`
 
 const planted = [
   { rel: cycleA, body: `import { b } from './__boundary_cycle_probe_b'\nexport const a = (): number => b()\n` },
@@ -141,11 +143,23 @@ const planted = [
     rel: typeCycleB,
     body: `import type { TypeA } from './__boundary_type_cycle_probe_a'\nexport type TypeB = { a: TypeA }\n`,
   },
+  {
+    rel: mixedCycleA,
+    body:
+      `import { b } from './__boundary_mixed_cycle_probe_b'\nexport const a = (): number => b()\nexport type MixedTypeA = { b: typeof b }\n`,
+  },
+  {
+    rel: mixedCycleB,
+    body:
+      `import { type MixedTypeA } from './__boundary_mixed_cycle_probe_a'\nexport const b = (): number => 1\nexport type MixedTypeB = { a: MixedTypeA }\n`,
+  },
 ]
 
+const written: string[] = []
 try {
   for (const file of planted) {
     await Deno.writeTextFile(`${root}/${file.rel}`, file.body, { createNew: true })
+    written.push(file.rel)
   }
   const runtimeViolations = onProbe(await cruise([cycleA, cycleB]), [cycleA, cycleB])
   if (runtimeViolations.some((v) => v.rule.name === runtimeCycleRule)) {
@@ -154,16 +168,24 @@ try {
     failures.push(`${runtimeCycleRule} did not fire for a two-file runtime import cycle`)
   }
   const typeViolations = onProbe(await cruise([typeCycleA, typeCycleB]), [typeCycleA, typeCycleB])
-  if (typeViolations.some((v) => v.rule.name === runtimeCycleRule)) {
-    failures.push(`${runtimeCycleRule} fired for a type-only import cycle`)
+  if (typeViolations.length > 0) {
+    failures.push(
+      `type-only cycle fixture raised ${typeViolations.map((v) => v.rule.name).join('; ')}`,
+    )
   } else {
     console.log('allowed type-only import cycle as expected')
+  }
+  const mixedViolations = onProbe(await cruise([mixedCycleA, mixedCycleB]), [mixedCycleA, mixedCycleB])
+  if (mixedViolations.length > 0) {
+    failures.push(`mixed runtime/type-only cycle fixture raised ${mixedViolations.map((v) => v.rule.name).join('; ')}`)
+  } else {
+    console.log('allowed mixed runtime/type-only import cycle as expected')
   }
 } catch (error) {
   throw new Error(`depcruise failed for the cycle fixture: ${error instanceof Error ? error.message : String(error)}`)
 } finally {
-  for (const file of planted) {
-    await removePlanted(file.rel)
+  for (const rel of written) {
+    await removePlanted(rel)
   }
 }
 

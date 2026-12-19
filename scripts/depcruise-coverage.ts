@@ -133,7 +133,7 @@ for (const v of result.summary.violations) {
   violationsByRule.set(v.rule.name, (violationsByRule.get(v.rule.name) ?? 0) + 1)
 }
 
-const ownsUnresolvable = rules.some((r) =>
+const ownsUnresolvable = (result.summary.ruleSetUsed?.forbidden ?? []).some((r) =>
   r.to?.couldNotResolve === true && r.severity === 'error' && !restrictsByPath(r.from) && !restrictsByPath(r.module)
 )
 const unresolved: string[] = []
