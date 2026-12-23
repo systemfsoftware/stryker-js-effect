@@ -36,7 +36,7 @@
               pkgs.nodejs_26
               pkgs.deno
               pkgs.process-compose
-              pkgs.pnpm_11
+              pkgs.pnpm_12
               pnpm-release-management.packages.${system}.release-tools
               pnpm-release-management.packages.${system}.sandbox
             ];
