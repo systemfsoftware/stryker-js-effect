@@ -30,9 +30,9 @@ catalog:
   "@systemfsoftware/differential-spec": ^1.1.17
   "@systemfsoftware/effect-cell-types": ^12.2.7
   "@systemfsoftware/effect-gherkin-spec": ^8.4.7
-  "@systemfsoftware/effect-schema-discovery": ^2.0.0
-  "@systemfsoftware/effect-schema-law": ^5.0.0
-  "@systemfsoftware/effect-schema-recursion-budget": ^2.0.0
+  "@systemfsoftware/effect-schema-discovery": ^2.1.8
+  "@systemfsoftware/effect-schema-law": ^6.3.0
+  "@systemfsoftware/effect-schema-recursion-budget": ^2.0.14
   "@systemfsoftware/oxlint-config-recommended": ^4.0.0
   "@systemfsoftware/trace-spec": ^1.3.11
   "@systemfsoftware/trace-taxonomy": ^1.0.12

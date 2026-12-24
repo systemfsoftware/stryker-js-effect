@@ -15,7 +15,7 @@ import * as Tracer from 'effect/Tracer'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { Trace } from '@systemfsoftware/stryker-js-plugin-interface'
 
-import { TraceContextPartsFromEffectSpan, TraceContextUnavailable } from './trace-parts.schema.js'
+import { effectSpanIdentityOf, TraceContextUnavailable } from './trace-parts.schema.js'
 
 const serializedTraceStateOf = (traceState: api.TraceState | undefined): Option.Option<string> =>
   Option.flatMap(
@@ -107,11 +107,10 @@ const clientMiddleware: RpcMiddleware.RpcMiddlewareClient<never, never, never> =
 
 export const layerTraceContextClient = RpcMiddleware.layerClient(Trace.TraceContextMiddleware, clientMiddleware)
 
-const externalSpanOf = (parts: Trace.TraceContextParts) =>
-  Option.map(S.encodeOption(TraceContextPartsFromEffectSpan)(parts), (span) => Tracer.externalSpan(span))
+const externalSpanOf = (parts: Trace.TraceContextParts) => Tracer.externalSpan(effectSpanIdentityOf(parts))
 
 const remoteSpanOf = (context: Context.Context<never>): Option.Option<Tracer.ExternalSpan> =>
-  Option.flatMap(Option.flatten(Context.getOption(context, Trace.PropagatedTrace)), externalSpanOf)
+  Option.map(Option.flatten(Context.getOption(context, Trace.PropagatedTrace)), externalSpanOf)
 
 const serverMiddleware: RpcMiddleware.RpcMiddleware<typeof Trace.PropagatedTrace, never, never> = (effect, options) => {
   const remote = remotePartsFromHeaders(options.headers)
@@ -119,7 +118,7 @@ const serverMiddleware: RpcMiddleware.RpcMiddleware<typeof Trace.PropagatedTrace
   const spanned = Option.match(Option.fromNullishOr(SpanTaxonomy.rpcServedSpanOf(options.rpc._tag)), {
     onNone: () => effect,
     onSome: (span) =>
-      Option.match(Option.flatMap(remote, externalSpanOf), {
+      Option.match(Option.map(remote, externalSpanOf), {
         onNone: () => Effect.useSpan(span.name, { attributes }, () => effect),
         onSome: (parent) => Effect.useSpan(span.name, { attributes, parent }, () => effect),
       }),
