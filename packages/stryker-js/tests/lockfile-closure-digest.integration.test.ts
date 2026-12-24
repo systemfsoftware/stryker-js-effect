@@ -446,17 +446,17 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
     )
 
     scenario(
-      'A pnpm lockfile ending in the pnpm environment document is digested whole and every run names the reason',
+      'A pnpm lockfile ending in the pnpm environment document is still digested by its project document',
       Gherkin.Do.pipe(
-        Given('a two-document pnpm-lock.yaml with the environment document last, edited elsewhere')(
+        Given('a two-document pnpm-lock.yaml with the environment document last, edited only in that document')(
           'workspaces',
           () => {
-            const reorderedOf = (autoInstallPeers: boolean): string =>
-              `---\nlockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: ${autoInstallPeers}\nimporters:\n  .: {}\n  a: {}\n` +
-              "---\nlockfileVersion: '9.0'\nimporters:\n  .:\n    configDependencies: {}\n"
+            const reorderedOf = (managerVersion: string): string =>
+              "---\nlockfileVersion: '9.0'\nimporters:\n  .: {}\n  a: {}\n" +
+              `---\nlockfileVersion: '9.0'\nimporters:\n  .:\n    packageManagerDependencies:\n      pnpm: ${managerVersion}\n`
             return Effect.succeed({
-              before: singleProjectWorkspaceOf('pnpm-lock.yaml', reorderedOf(false)),
-              after: singleProjectWorkspaceOf('pnpm-lock.yaml', reorderedOf(true)),
+              before: singleProjectWorkspaceOf('pnpm-lock.yaml', reorderedOf('12.0.0')),
+              after: singleProjectWorkspaceOf('pnpm-lock.yaml', reorderedOf('12.0.1')),
             })
           },
         ),
@@ -464,8 +464,8 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
           'outcomes',
           (s) => secondRunOutcomesOf(s.workspaces.before, s.workspaces.after, ['a']),
         ),
-        Then('the project re-tests its mutants and the only fallback reason is LockfileUnparseable')((s, expect) =>
-          expect(s.outcomes).toEqual({ a: outcomeOf('refusedForRunInputs', ['LockfileUnparseable']) })
+        Then('the project reuses its saved verdicts and nothing warns')((s, expect) =>
+          expect(s.outcomes).toEqual({ a: outcomeOf('keptVerdicts') })
         ),
       ),
     )

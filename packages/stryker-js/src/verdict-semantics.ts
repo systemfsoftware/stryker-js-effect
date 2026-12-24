@@ -204,7 +204,7 @@ const projectDocumentDecodedOf = <T, E>(schema: S.Codec<T, E>, text: string): Ef
   Effect.flatMap(
     parsedYamlOf(() => [...parseAllDocuments(text)]),
     (documents) =>
-      Option.match(Option.filter(Arr.last(documents), isProjectDocument), {
+      Option.match(Arr.findLast(documents, isProjectDocument), {
         onNone: () => Effect.fail(UNPARSEABLE_YAML),
         onSome: (document) => documentDecodedOf(schema, document),
       }),
