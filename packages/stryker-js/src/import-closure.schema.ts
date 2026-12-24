@@ -1,4 +1,5 @@
 import { Workflow } from '@systemfsoftware/effect-cell-types'
+import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
@@ -44,7 +45,8 @@ const EntryFallbacksTag = S.TaggedStruct('EntryFallbacks', {})
 export type EntryFallbacks = typeof EntryFallbacksTag.Type & { readonly fallbacks: ReadonlyArray<PackageEntry> }
 
 const EntryMapTag = S.TaggedStruct('EntryMap', {})
-export type EntryMap = typeof EntryMapTag.Type & { readonly entries: { readonly [key: string]: PackageEntry } }
+type EntryMapping = readonly [string, PackageEntry]
+export type EntryMap = typeof EntryMapTag.Type & { readonly entries: ReadonlyArray<EntryMapping> }
 
 const EntryNullSchema = S.TaggedStruct('EntryNull', {})
 export type EntryNull = typeof EntryNullSchema.Type
@@ -58,8 +60,21 @@ const EntryFallbacksSchema = EntryFallbacksTag.pipe(
   S.fieldsAssign({ fallbacks: S.Array(S.suspend((): S.Codec<PackageEntry> => PackageEntrySchema)) }),
 )
 
+const sameKeys = Arr.makeEquivalence<string>((left, right) => left === right)
+
+const isJsonObjectOrder = S.makeFilter(
+  (entries: ReadonlyArray<EntryMapping>) =>
+    sameKeys(Object.keys(Object.fromEntries(entries)), entries.map(([key]) => key))
+      ? undefined
+      : 'entry keys are the distinct keys of a JSON object, in its property order',
+  { arbitraryConstraint: { uniqueBy: ([key]: EntryMapping) => key } },
+)
+
 const EntryMapSchema = EntryMapTag.pipe(
-  S.fieldsAssign({ entries: S.Record(S.String, S.suspend((): S.Codec<PackageEntry> => PackageEntrySchema)) }),
+  S.fieldsAssign({
+    entries: S.Array(S.Tuple([S.String, S.suspend((): S.Codec<PackageEntry> => PackageEntrySchema)]))
+      .check(isJsonObjectOrder),
+  }),
 )
 
 export const PackageEntrySchema: S.Codec<PackageEntry> = S.suspend((): S.Codec<PackageEntry> =>
@@ -83,7 +98,7 @@ const entryOf = (json: S.Json): PackageEntry =>
     ),
     Match.when(isJsonObject, (record): PackageEntry => ({
       _tag: 'EntryMap',
-      entries: Object.fromEntries(Object.entries(record).map(([key, target]) => [key, entryOf(target)])),
+      entries: Object.entries(record).map(([key, target]) => [key, entryOf(target)] as const),
     })),
     Match.orElse((value): PackageEntry => ({ _tag: 'EntryScalar', value })),
   )
@@ -93,8 +108,7 @@ const jsonOf = (entry: PackageEntry): S.Json =>
     Match.tagsExhaustive({
       EntryPath: ({ path }): S.Json => path,
       EntryFallbacks: ({ fallbacks }): S.Json => fallbacks.map(jsonOf),
-      EntryMap: ({ entries }): S.Json =>
-        Object.fromEntries(Object.entries(entries).map(([key, target]) => [key, jsonOf(target)])),
+      EntryMap: ({ entries }): S.Json => Object.fromEntries(entries.map(([key, target]) => [key, jsonOf(target)])),
       EntryNull: (): S.Json => null,
       EntryScalar: ({ value }): S.Json => value,
     }),
