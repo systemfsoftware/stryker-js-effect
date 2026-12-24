@@ -1,6 +1,6 @@
+import * as Codegen from 'effect/Codegen'
 import * as JsonSchema from 'effect/JsonSchema'
 import * as Schema from 'effect/Schema'
-import type * as SchemaRepresentation from 'effect/SchemaRepresentation'
 import * as Representation from 'effect/SchemaRepresentation'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -138,30 +138,7 @@ const unionSource = (members: ReadonlyArray<string>): string =>
 
 const countOccurrences = (source: string, needle: string): number => source.split(needle).length - 1
 
-interface NamedCode {
-  readonly name: string
-  readonly code: SchemaRepresentation.Code
-}
-
-const dependencyOrder = (codes: ReadonlyArray<NamedCode>): ReadonlyArray<NamedCode> => {
-  const byName = new Map(codes.map((entry) => [entry.name, entry]))
-  const ordered: Array<NamedCode> = []
-  const visiting = new Set<string>()
-  const visit = (entry: NamedCode): void => {
-    if (ordered.includes(entry)) return
-    if (visiting.has(entry.name)) {
-      throw new Error(`the generated report schemas reference each other cyclically at ${entry.name}`)
-    }
-    visiting.add(entry.name)
-    for (const [name, dependency] of byName) {
-      if (name !== entry.name && new RegExp(`\\b${name}\\b`).test(entry.code.runtime)) visit(dependency)
-    }
-    visiting.delete(entry.name)
-    ordered.push(entry)
-  }
-  for (const entry of codes) visit(entry)
-  return ordered
-}
+const PRINTED_IMPORT = 'import * as Schema from "effect/Schema"\n'
 
 export const reportModuleSource = (): string => {
   const upstream = readUpstreamDocument()
@@ -173,47 +150,30 @@ export const reportModuleSource = (): string => {
       `upstream mutant statuses [${declared.join(', ')}] differ from MutantStatusSchema [${members.join(', ')}]`,
     )
   }
-  const generated = liveSchema(document).pipe(
-    Schema.toRepresentation,
-    Representation.toMultiDocument,
-    Representation.toCodeDocument,
-  )
-  if (generated.codes.length === 0) throw new Error('the code generator emitted no root report schema')
-  const root = generated.codes[0]
-  const emitted: ReadonlyArray<NamedCode> = [
-    ...generated.references.nonRecursives.map((reference) => ({ name: reference.$ref, code: reference.code })),
-    { name: 'MutationTestResult', code: root },
-  ]
+  const { representation, references } = Representation.toRepresentation(liveSchema(document).ast)
+  // oxlint-disable-next-line effecttsgo/experimental-api-usage
+  const module = new Codegen.Module()
+  module.addSchemas({ MutationTestResult: representation }, { references })
+  const printed = module.print()
   const literal = literalsSource(members)
   const union = unionSource(members)
-  const literalCount = emitted.reduce((total, entry) => total + countOccurrences(entry.code.runtime, literal), 0)
-  const unionCount = emitted.reduce((total, entry) => total + countOccurrences(entry.code.Type, union), 0)
-  if (literalCount !== 1 || unionCount !== 1) {
+  const literalCount = countOccurrences(printed, literal)
+  const unionCount = countOccurrences(printed, union)
+  if (!printed.startsWith(PRINTED_IMPORT) || literalCount !== 1 || unionCount !== 1) {
     throw new Error(
-      `the generated report schema carries ${literalCount} mutant status literals and ${unionCount} unions, expected one of each`,
+      `the generated report schema carries ${literalCount} mutant status literals and ${unionCount} unions after its Schema import, expected one of each`,
     )
   }
-  const exported: ReadonlyArray<NamedCode> = emitted.map((entry) => ({
-    name: entry.name,
-    code: {
-      runtime: entry.code.runtime.replaceAll(literal, 'MutantStatusSchema').replaceAll(
-        /\bSchema\.Number\b/gu,
-        'Schema.Finite',
-      ),
-      Type: entry.code.Type.replaceAll(union, 'MutantStatus'),
-    },
-  }))
   return [
     `// Generated from ${UPSTREAM_PACKAGE}@${UPSTREAM_VERSION} by ${GENERATOR}. Do not edit.`,
     `import * as Schema from 'effect/Schema'`,
     '',
     `import { type MutantStatus, MutantStatusSchema } from '../Mutant.schema.js'`,
-    '',
-    ...dependencyOrder(exported).flatMap(({ name, code }) => [
-      `export const ${name} = ${code.runtime}`,
-      `export type ${name} = ${code.Type}`,
-      '',
-    ]),
+    printed
+      .slice(PRINTED_IMPORT.length)
+      .replace(literal, 'MutantStatusSchema')
+      .replace(union, 'MutantStatus')
+      .replaceAll(/\bSchema\.Number\b/gu, 'Schema.Finite'),
   ].join('\n')
 }
 

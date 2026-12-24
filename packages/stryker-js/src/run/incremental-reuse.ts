@@ -45,7 +45,7 @@ const matchedSourcesOf = Effect.fnUntraced(function*(input: IncrementalSourcesIn
   const matched = yield* Effect.forEach(
     input.options.incrementalSources,
     (pattern) =>
-      fs.glob(pattern, { root: input.basePath }).pipe(
+      fs.glob(pattern.replace(/^!/u, '\\!'), { root: input.basePath }).pipe(
         Effect.orElseSucceed((): readonly string[] => []),
         Effect.map((files) => files.map((file) => absoluteSourceOf(path, input.basePath, file))),
       ),
