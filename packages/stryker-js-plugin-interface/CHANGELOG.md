@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-js-plugin-interface
 
+## 21.0.1
+
+### Patch Changes
+
+- Refresh dependency resolution with the consolidated Dependabot updates.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-ignorer-interface@0.2.0
+
 ## 21.0.0
 
 Drops Node.js 20 from the supported engines. Node.js 22.12 or later, 24 or later, and 26 or later are supported.

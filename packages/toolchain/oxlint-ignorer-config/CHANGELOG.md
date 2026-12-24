@@ -1,5 +1,15 @@
 # @systemfsoftware/oxlint-ignorer-config
 
+## 0.3.0
+
+### Minor Changes
+
+- Drop the oxlint import/no-cycle rule from the ignorer preset; runtime cycles are now owned by dependency-cruiser.
+
+### Patch Changes
+
+- Refresh dependency resolution with the consolidated Dependabot updates.
+
 ## 0.2.0
 
 Drops Node.js 20 from the supported engines. Node.js 22.12 or later, 24 or later, and 26 or later are supported.
