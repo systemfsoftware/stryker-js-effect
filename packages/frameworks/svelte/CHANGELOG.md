@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-js-svelte
 
+## 0.0.7
+
+### Patch Changes
+
+- Require `effect` 4.2.1 or newer.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@0.0.6
+
 ## 0.0.6
 
 ### Patch Changes

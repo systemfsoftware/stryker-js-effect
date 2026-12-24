@@ -21,6 +21,10 @@
   dir: packages/frameworks/interface
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-framework-interface@0.0.6":
+  dir: packages/frameworks/interface
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-ignorer-angular@0.1.0":
   dir: packages/ignorers/angular
   intents:
@@ -38,6 +42,10 @@
   dir: packages/ignorers/angular
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-ignorer-angular@0.1.8":
+  dir: packages/ignorers/angular
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-ignorer-effect-schema-declarations@0.1.0":
   dir: packages/ignorers/effect-schema-declarations
   intents:
@@ -56,6 +64,10 @@
   dir: packages/ignorers/effect-schema-declarations
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-ignorer-effect-schema-declarations@0.3.5":
+  dir: packages/ignorers/effect-schema-declarations
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-ignorer-in-source-vitest-block@0.1.0":
   dir: packages/ignorers/in-source-vitest-block
   intents:
@@ -70,6 +82,10 @@
   dir: packages/ignorers/in-source-vitest-block
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-ignorer-in-source-vitest-block@0.1.7":
+  dir: packages/ignorers/in-source-vitest-block
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-ignorer-interface@0.1.0":
   dir: packages/ignorers/interface
   intents:
@@ -83,6 +99,10 @@
   dir: packages/ignorers/interface
   intents:
     - vast-books-switch
+"@systemfsoftware/stryker-ignorer-interface@0.2.1":
+  dir: packages/ignorers/interface
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-ignorer-kit@0.1.0":
   dir: packages/ignorers/kit
   intents:
@@ -96,6 +116,10 @@
   dir: packages/ignorers/kit
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-ignorer-kit@0.1.7":
+  dir: packages/ignorers/kit
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-angular@0.0.0":
   dir: packages/frameworks/angular
   intents:
@@ -104,6 +128,10 @@
   dir: packages/frameworks/angular
   intents:
     - free-clowns-hide
+"@systemfsoftware/stryker-js-angular@0.0.6":
+  dir: packages/frameworks/angular
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-cli-contract@0.1.0":
   dir: packages/stryker-js-cli-contract
   intents:
@@ -127,6 +155,10 @@
   dir: packages/stryker-js-cli-contract
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-js-cli-contract@4.1.0":
+  dir: packages/stryker-js-cli-contract
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-cli@9.0.0":
   dir: apps/stryker-js-cli
   intents:
@@ -189,6 +221,11 @@
   dir: packages/stryker-js-html-reporter
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-js-html-reporter@8.1.0":
+  dir: packages/stryker-js-html-reporter
+  intents:
+    - calm-mice-turn
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-instrumenter@10.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -218,6 +255,11 @@
   dir: packages/stryker-js-instrumenter
   intents:
     - free-clowns-hide
+"@systemfsoftware/stryker-js-instrumenter@17.1.0":
+  dir: packages/stryker-js-instrumenter
+  intents:
+    - calm-mice-turn
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-instrumenter@7.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -304,6 +346,11 @@
   dir: packages/stryker-js-plugin-interface
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-js-plugin-interface@21.1.0":
+  dir: packages/stryker-js-plugin-interface
+  intents:
+    - gentle-hens-sing
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-plugin-interface@5.0.0":
   dir: packages/stryker-js-plugin-interface
   intents:
@@ -351,6 +398,12 @@
   dir: packages/stryker-js-plugin-interface
   intents:
     - mutation-score-union
+"@systemfsoftware/stryker-js-plugin-runtime@10.0.0":
+  dir: packages/stryker-js-plugin-runtime
+  intents:
+    - brave-owls-hum
+    - calm-mice-turn
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-plugin-runtime@5.0.0":
   dir: packages/stryker-js-plugin-runtime
   intents:
@@ -406,11 +459,20 @@
   dir: packages/frameworks/svelte
   intents:
     - dark-yaks-search
+"@systemfsoftware/stryker-js-svelte@0.0.7":
+  dir: packages/frameworks/svelte
+  intents:
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-typescript-checker@10.0.5":
   dir: packages/stryker-js-typescript-checker
   intents:
     - free-clowns-hide
     - funny-melons-live
+"@systemfsoftware/stryker-js-typescript-checker@10.1.0":
+  dir: packages/stryker-js-typescript-checker
+  intents:
+    - calm-mice-turn
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-typescript-checker@6.0.0":
   dir: packages/stryker-js-typescript-checker
   intents:
@@ -482,6 +544,11 @@
     - free-clowns-hide
     - slimy-zoos-fry
     - tiny-pianos-act
+"@systemfsoftware/stryker-js-vitest-runner@10.2.2":
+  dir: packages/stryker-js-vitest-runner
+  intents:
+    - calm-mice-turn
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js-vitest-runner@5.0.0":
   dir: packages/stryker-js-vitest-runner
   intents:
@@ -724,6 +791,12 @@
     - heavy-lamps-bet
     - lucky-bees-draw
     - pnpm-versioning
+"@systemfsoftware/stryker-js@23.4.0":
+  dir: packages/stryker-js
+  intents:
+    - calm-mice-turn
+    - gentle-hens-sing
+    - quiet-pans-rise
 "@systemfsoftware/stryker-js@5.0.0":
   dir: packages/stryker-js
   intents:

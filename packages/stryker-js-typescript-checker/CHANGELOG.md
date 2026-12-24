@@ -1,5 +1,18 @@
 # @systemfsoftware/stryker-js-typescript-checker
 
+## 10.1.0
+
+### Minor Changes
+
+- Require `effect` 4.2.1 or newer.
+
+### Patch Changes
+
+- Update `@systemfsoftware/effect-cell-types` to 12.2.7.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-js-plugin-runtime@10.0.0
+
 ## 10.0.5
 
 ### Patch Changes

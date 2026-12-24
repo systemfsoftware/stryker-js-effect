@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-framework-interface
 
+## 0.0.6
+
+### Patch Changes
+
+- Require `effect` 4.2.1 or newer.
+
 ## 0.0.5
 
 ### Patch Changes
