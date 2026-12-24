@@ -7,6 +7,14 @@
 "@systemfsoftware/stryker-js-plugin-runtime": minor
 "@systemfsoftware/stryker-js-typescript-checker": minor
 "@systemfsoftware/stryker-js-vitest-runner": patch
+"@systemfsoftware/stryker-framework-interface": patch
+"@systemfsoftware/stryker-ignorer-angular": patch
+"@systemfsoftware/stryker-ignorer-effect-schema-declarations": patch
+"@systemfsoftware/stryker-ignorer-in-source-vitest-block": patch
+"@systemfsoftware/stryker-ignorer-interface": patch
+"@systemfsoftware/stryker-ignorer-kit": patch
+"@systemfsoftware/stryker-js-angular": patch
+"@systemfsoftware/stryker-js-svelte": patch
 ---
 
 Require `effect` 4.2.1 or newer.
