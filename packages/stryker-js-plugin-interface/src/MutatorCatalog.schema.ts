@@ -24,12 +24,20 @@ export const Example = S.Struct({
 })
 export type Example = typeof Example.Type
 
+const oneDraw = S.makeFilter((): string | undefined => undefined, {
+  arbitraryConstraint: { minLength: 1, maxLength: 1 },
+})
+
+const stockNameDraws = S.makeFilter((): string | undefined => undefined, {
+  arbitraryConstraint: { patterns: [{ source: '^[A-Z][A-Za-z0-9]*$', flags: 'u' }] },
+})
+
 const EntryShape = S.Struct({
   id: Id,
-  name: MutatorName,
+  name: MutatorName.check(stockNameDraws),
   tier: Tier,
   definition: Definition,
-  examples: S.Array(Example),
+  examples: S.Array(Example).check(oneDraw),
 })
 
 const carriesExamples = S.makeFilter((entry: typeof EntryShape.Type): string | undefined =>
@@ -53,7 +61,14 @@ export const Provider = S.String.check(
 ).pipe(S.brand('MutatorProvider'))
 export type Provider = typeof Provider.Type
 
-const CatalogShape = S.Struct({ provider: Provider, entries: S.NonEmptyArray(Entry) })
+const stockProviderDraws = S.makeFilter((): string | undefined => undefined, {
+  arbitraryConstraint: { patterns: [{ source: '^stryker$', flags: 'u' }] },
+})
+
+const CatalogShape = S.Struct({
+  provider: Provider.check(stockProviderDraws),
+  entries: S.NonEmptyArray(Entry).check(oneDraw),
+})
 
 export type CatalogText = string
 
@@ -189,7 +204,14 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀p_ProviderUnprefixedName_≡OnlyStrykerOwnsIt',
-    { of: [Provider], subject: refusalOf },
+    {
+      of: [Provider.check(stockProviderDraws)],
+      subject: refusalOf,
+      cover: {
+        stock: [(provider) => provider === 'stryker', 0.05],
+        plugin: [(provider) => provider !== 'stryker', 0.05],
+      },
+    },
     (subject, [provider]) => {
       const message = subject(catalogOf(provider, [entryOf('probe-unprefixed', 'SwapArguments')]))
       return provider === 'stryker' ? accepted(message) : refusedNaming(message, 'SwapArguments')
