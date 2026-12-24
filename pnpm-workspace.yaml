@@ -76,6 +76,7 @@ catalogs:
     mutation-testing-report-schema: 3.9.0
 overrides:
   "@effect/tsgo": "catalog:"
+  "@opentelemetry/api": "1.9.1"
 # Three days (minutes); the same in every systemfsoftware repo, so producer and consumer gates agree.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
