@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-js-html-reporter
 
+## 8.0.1
+
+### Patch Changes
+
+- Refresh dependency resolution with the consolidated Dependabot updates.
+
 ## 8.0.0
 
 Drops Node.js 20 from the supported engines. Node.js 22.12 or later, 24 or later, and 26 or later are supported.
