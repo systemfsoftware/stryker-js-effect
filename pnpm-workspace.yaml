@@ -10,11 +10,11 @@ catalog:
   "@commitlint/cli": ^21
   "@commitlint/config-conventional": ^21
   "@commitlint/types": ^21
-  "@effect/tsgo": ^0.63.0
+  "@effect/tsgo": ^0.79.0
   "@effect/platform-node": ^4.2.1
   "@effect/platform-node-shared": ^4.2.1
   "@effect/vitest": ^4.2.1
-  "@effect/opentelemetry": ~4.1.7
+  "@effect/opentelemetry": ~4.2.1
   "@eslint-community/regexpp": ^4.12.4
   angular-html-parser: ~10.13.0
   "@microsoft/api-extractor": ^7
@@ -57,8 +57,8 @@ catalog:
   microsandbox: 0.7.8
   oxc-parser: ^0.162.0
   oxc-walker: ^1
-  oxlint: ~1.90.0
-  oxlint-tsgolint: 7.0.2005
+  oxlint: ~1.98.0
+  oxlint-tsgolint: 7.1.2000
   rimraf: ^6.1.4
   tsdown: ^0.23.0
   turbo: ^2
