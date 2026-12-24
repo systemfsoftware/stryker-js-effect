@@ -24,9 +24,15 @@ export const Example = S.Struct({
 })
 export type Example = typeof Example.Type
 
-const oneDraw = S.makeFilter((): string | undefined => undefined, {
-  arbitraryConstraint: { minLength: 1, maxLength: 1 },
+const fewDraws = S.makeFilter((): string | undefined => undefined, {
+  arbitraryConstraint: { minLength: 1, maxLength: 2 },
 })
+
+const snippetDraws = S.makeFilter((): string | undefined => undefined, {
+  arbitraryConstraint: { minLength: 1 },
+})
+
+const EntryExample = S.Struct({ ...Example.fields, before: Example.fields.before.check(snippetDraws) })
 
 const stockNameDraws = S.makeFilter((): string | undefined => undefined, {
   arbitraryConstraint: { patterns: [{ source: '^[A-Z][A-Za-z0-9]*$', flags: 'u' }] },
@@ -37,7 +43,7 @@ const EntryShape = S.Struct({
   name: MutatorName.check(stockNameDraws),
   tier: Tier,
   definition: Definition,
-  examples: S.Array(Example).check(oneDraw),
+  examples: S.Array(EntryExample).check(fewDraws),
 })
 
 const carriesExamples = S.makeFilter((entry: typeof EntryShape.Type): string | undefined =>
@@ -67,7 +73,7 @@ const stockProviderDraws = S.makeFilter((): string | undefined => undefined, {
 
 const CatalogShape = S.Struct({
   provider: Provider.check(stockProviderDraws),
-  entries: S.NonEmptyArray(Entry).check(oneDraw),
+  entries: S.NonEmptyArray(Entry).check(fewDraws),
 })
 
 export type CatalogText = string
@@ -196,7 +202,7 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀e_EntryAcceptance_≡EmptySnippetOrAWorldWithoutExamples',
-    { of: [EntryShape], subject: S.is(Entry) },
+    { of: [S.Struct({ ...EntryShape.fields, examples: S.Array(Example) })], subject: S.is(Entry) },
     (subject, [candidate]) =>
       subject(candidate) ===
         (candidate.examples.length > 0 && Arr.every(candidate.examples, (example) => example.before.length > 0)),
