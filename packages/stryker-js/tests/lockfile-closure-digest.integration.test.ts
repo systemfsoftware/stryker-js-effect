@@ -446,6 +446,31 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
     )
 
     scenario(
+      'A pnpm lockfile ending in the pnpm environment document is still digested by its project document',
+      Gherkin.Do.pipe(
+        Given('a two-document pnpm-lock.yaml with the environment document last, edited only in that document')(
+          'workspaces',
+          () => {
+            const reorderedOf = (managerVersion: string): string =>
+              "---\nlockfileVersion: '9.0'\nimporters:\n  .: {}\n  a: {}\n" +
+              `---\nlockfileVersion: '9.0'\nimporters:\n  .:\n    packageManagerDependencies:\n      pnpm: ${managerVersion}\n`
+            return Effect.succeed({
+              before: singleProjectWorkspaceOf('pnpm-lock.yaml', reorderedOf('12.0.0')),
+              after: singleProjectWorkspaceOf('pnpm-lock.yaml', reorderedOf('12.0.1')),
+            })
+          },
+        ),
+        When('the project runs once on each lockfile')(
+          'outcomes',
+          (s) => secondRunOutcomesOf(s.workspaces.before, s.workspaces.after, ['a']),
+        ),
+        Then('the project reuses its saved verdicts and nothing warns')((s, expect) =>
+          expect(s.outcomes).toEqual({ a: outcomeOf('keptVerdicts') })
+        ),
+      ),
+    )
+
+    scenario(
       'A pnpm lockfile with no importer for the project is digested whole and every run names the reason',
       Gherkin.Do.pipe(
         Given('a valid pnpm-lock.yaml that records only the root importer, edited elsewhere')(
