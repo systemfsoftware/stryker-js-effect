@@ -19,13 +19,13 @@ catalog:
   angular-html-parser: ~10.13.0
   "@microsoft/api-extractor": ^7
   "@noble/hashes": ^2
-  "@oxc-parser/binding-wasm32-wasip1": ^0.162.0
-  "@oxc-project/types": ^0.162.0
+  "@oxc-parser/binding-wasm32-wasip1": ^0.163.0
+  "@oxc-project/types": ^0.163.0
   "@std/jsonc": jsr:^1
   svelte: ^5
   "@sveltejs/vite-plugin-svelte": ^7.3.3
   "@testing-library/svelte": ^5.4.2
-  vite: ^8.4.2
+  vite: ^8.4.5
   "@systemfsoftware/arethetypeswrong-cli": ^4.2.0
   "@systemfsoftware/differential-spec": ^1.1.17
   "@systemfsoftware/effect-cell-types": ^12.2.7
@@ -42,32 +42,32 @@ catalog:
   "@types/node": ^26
   happy-dom: ^21
   jsdom: ^31
-  "@opentelemetry/api": ^1.9.0
-  "@opentelemetry/exporter-metrics-otlp-http": ^0.222.0
-  "@opentelemetry/exporter-trace-otlp-http": ^0.222.0
+  "@opentelemetry/api": ^1.10.0
+  "@opentelemetry/exporter-metrics-otlp-http": ^0.303.0
+  "@opentelemetry/exporter-trace-otlp-http": ^0.303.0
   "@opentelemetry/sdk-metrics": ^2.11.0
-  "@opentelemetry/sdk-node": ^0.222.0
-  "@opentelemetry/sdk-trace-base": ^2.2.0
+  "@opentelemetry/sdk-node": ^0.303.0
+  "@opentelemetry/sdk-trace-base": ^2.12.0
   "@vitest/browser-playwright": ^5
   "@vitest/coverage-v8": ^5
   fast-check: ^4
   effect: ^4.2.1
   husky: ^9
   lint-staged: ^17
-  microsandbox: 0.7.8
-  oxc-parser: ^0.162.0
+  microsandbox: 0.8.7
+  oxc-parser: ^0.163.0
   oxc-walker: ^1
   oxlint: ~1.90.0
   oxlint-tsgolint: 7.0.2005
-  rimraf: ^6.1.4
-  tsdown: ^0.23.0
+  rimraf: ^6.1.6
+  tsdown: ^0.23.11
   turbo: ^2
   type-fest: ^6
   typescript: ^7
   vitest: ^5
   concurrently: ^10
   ts-morph: 28.0.0
-  tsx: ^4.23.14
+  tsx: ^4.23.16
   yaml: ^2.9.1
 catalogMode: prefer
 catalogs:
