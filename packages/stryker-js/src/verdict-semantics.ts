@@ -11,7 +11,7 @@ import * as Order from 'effect/Order'
 import * as Path from 'effect/Path'
 import * as S from 'effect/Schema'
 import * as Str from 'effect/String'
-import { parseDocument, stringify } from 'yaml'
+import { type Document, parseAllDocuments, parseDocument, stringify } from 'yaml'
 import { EngineIdentityUnreadable, EngineManifestSchema } from './engine-identity.schema.js'
 import {
   InstallSettingsRead,
@@ -180,17 +180,34 @@ const readIfPresent = (fs: FileSystem.FileSystem, file: Option.Option<string>): 
 
 const UNPARSEABLE_YAML = 'unparseable YAML'
 
-const yamlDecodedOf = <T, E>(schema: S.Codec<T, E>, text: string): Effect.Effect<T, string> =>
+const parsedYamlOf = <A>(parse: () => A): Effect.Effect<A, string> =>
   Effect.try({
-    try: () => parseDocument(text),
+    try: parse,
     catch: (cause) => (cause instanceof Error ? cause.message : UNPARSEABLE_YAML),
-  }).pipe(
-    Effect.flatMap((document) =>
-      Option.match(Arr.head(document.errors), {
-        onSome: (error) => Effect.fail(error.message),
-        onNone: () => Effect.mapError(S.decodeUnknownEffect(schema)(document.toJS()), (error) => error.message),
-      })
-    ),
+  })
+
+const documentDecodedOf = <T, E>(schema: S.Codec<T, E>, document: Document.Parsed): Effect.Effect<T, string> =>
+  Option.match(Arr.head(document.errors), {
+    onSome: (error) => Effect.fail(error.message),
+    onNone: () => Effect.mapError(S.decodeUnknownEffect(schema)(document.toJS()), (error) => error.message),
+  })
+
+const yamlDecodedOf = <T, E>(schema: S.Codec<T, E>, text: string): Effect.Effect<T, string> =>
+  Effect.flatMap(parsedYamlOf(() => parseDocument(text)), (document) => documentDecodedOf(schema, document))
+
+const ENVIRONMENT_IMPORTER_KEYS = ['configDependencies', 'packageManagerDependencies'] as const
+
+const isProjectDocument = (document: Document.Parsed): boolean =>
+  !ENVIRONMENT_IMPORTER_KEYS.some((key) => document.hasIn(['importers', '.', key]))
+
+const projectDocumentDecodedOf = <T, E>(schema: S.Codec<T, E>, text: string): Effect.Effect<T, string> =>
+  Effect.flatMap(
+    parsedYamlOf(() => [...parseAllDocuments(text)]),
+    (documents) =>
+      Option.match(Arr.findLast(documents, isProjectDocument), {
+        onNone: () => Effect.fail(UNPARSEABLE_YAML),
+        onSome: (document) => documentDecodedOf(schema, document),
+      }),
   )
 
 const presentTextOf = (
@@ -205,7 +222,7 @@ const presentTextOf = (
     }))
 
 const lockfileOf = (text: string): Effect.Effect<LockfileDecoded | LockfileUndecodable, never> =>
-  yamlDecodedOf(PnpmLockfileSchema, text).pipe(
+  projectDocumentDecodedOf(PnpmLockfileSchema, text).pipe(
     Effect.match({
       onFailure: (message) => LockfileUndecodable.make({ message }),
       onSuccess: (lockfile) => LockfileDecoded.make({ lockfile }),
@@ -516,6 +533,8 @@ if (import.meta.vitest !== void 0) {
 
   const CHANGELOG = ['CHANGELOG.md', '## 1.0.0\n'] as const
 
+  const FileStem = S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,7}$/u))
+
   const sameBytes = (left: string, right: string): boolean =>
     bytesToHex(utf8ToBytes(left)) === bytesToHex(utf8ToBytes(right))
 
@@ -531,12 +550,12 @@ if (import.meta.vitest !== void 0) {
 
   it.effect.prop(
     '∀s_String_≡AnUnshippedFileKeepsThePackageDigest',
-    { of: [S.String], subject: installedDigestOf },
-    (subject, [unshipped]) =>
+    { of: [FileStem, S.String, S.String], subject: installedDigestOf },
+    (subject, [stem, shipped, unshipped]) =>
       Effect.map(
         Effect.all([
-          subject([CHANGELOG, [SHIPPED, unshipped]]),
-          subject([CHANGELOG, [SHIPPED, unshipped], ['.turbo/build.log', unshipped]]),
+          subject([CHANGELOG, [`dist/${stem}.mjs`, shipped]]),
+          subject([CHANGELOG, [`dist/${stem}.mjs`, shipped], [`.${stem}/build.log`, unshipped]]),
         ]),
         ([shippedOnly, withUnshipped]) => Option.isSome(shippedOnly) && sameDigest(withUnshipped, shippedOnly),
       ),
@@ -600,7 +619,14 @@ if (import.meta.vitest !== void 0) {
       importers: { '.': {}, p: { dependencies: { q: { specifier, version: 'link:../q' } } }, q: {} },
     })
 
-  const stagedDigestOf = (specifier: string, at: string, options: Options.StrykerOptions) =>
+  const inStagedProject = <A, E>(
+    specifier: string,
+    use: (
+      fs: FileSystem.FileSystem,
+      pathService: Path.Path,
+      root: string,
+    ) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
+  ) =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
       const pathService = yield* Path.Path
@@ -617,20 +643,25 @@ if (import.meta.vitest !== void 0) {
             Effect.andThen(fs.writeFileString(pathService.join(root, file), content)),
           ),
       ).pipe(Effect.orDie)
-      return yield* runInputsDigestOf(fs, pathService, pathService.join(root, at), options)
+      return yield* use(fs, pathService, root)
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))
 
   it.effect.prop(
     '∀so_String_≡ASourceDirectoryDigestsAsItsProject',
-    { of: [S.String, Options.StrykerOptionsSchema], subject: stagedDigestOf },
+    { of: [S.String, Options.StrykerOptionsSchema], subject: runInputsDigestOf },
     (subject, [specifier, options]) =>
       Effect.map(
         Effect.all([
-          subject(specifier, 'p', options),
-          subject(specifier, 'p/src', options),
-          subject(`${specifier}-moved`, 'p', options),
+          inStagedProject(specifier, (fs, pathService, root) =>
+            Effect.all([
+              subject(fs, pathService, pathService.join(root, 'p'), options),
+              subject(fs, pathService, pathService.join(root, 'p/src'), options),
+            ])),
+          inStagedProject(`${specifier}-moved`, (fs, pathService, root) =>
+            subject(fs, pathService, pathService.join(root, 'p'), options)),
         ]),
-        ([project, source, moved]) => project === source && moved !== project,
+        ([[project, source], moved]) =>
+          project === source && moved !== project,
       ),
   )
 
