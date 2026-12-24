@@ -1,5 +1,15 @@
 # @systemfsoftware/stryker-js-vitest-runner
 
+## 10.2.1
+
+### Patch Changes
+
+- Consolidate dependency updates: Oxc parser 0.162, Angular HTML parser 10.13, Svelte 5.61 and Vitest 5.1.2.
+
+- The runner's worker starts on a runtime whose `node:module` has no `registerHooks`, such as Bun, when the runner is installed in the project. It used to exit with "Export named 'registerHooks' not found in module 'node:module'" before it ran any test. On such a runtime the worker refuses to start when it would load another vitest than the project's, and names both.
+
+- Match Windows test ids to coverage and honor filtered and prior-killer test order in Vitest.
+
 ## 10.2.0
 
 Declares Node.js 22.12 support alongside 24.13.1 and later, and Node.js 26.
