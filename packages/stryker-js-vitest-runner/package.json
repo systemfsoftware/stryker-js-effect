@@ -1,6 +1,6 @@
 {
   "name": "@systemfsoftware/stryker-js-vitest-runner",
-  "version": "10.2.0",
+  "version": "10.2.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/systemfsoftware/stryker-js-effect.git",
@@ -102,22 +102,19 @@
     "@effect/platform-node-shared": "4.2.2",
     "@eslint-community/regexpp": "4.12.4",
     "@noble/hashes": "2.5.0",
-    "@opentelemetry/api": [
-      "1.10.0",
-      "1.9.1"
-    ],
+    "@opentelemetry/api": "1.9.1",
     "@opentelemetry/api-logs": "0.222.0",
     "@opentelemetry/context-async-hooks": "2.11.0",
     "@opentelemetry/core": [
       "2.11.0",
-      "3.1.1"
+      "2.12.0"
     ],
     "@opentelemetry/exporter-trace-otlp-http": "0.222.0",
     "@opentelemetry/otlp-exporter-base": "0.222.0",
     "@opentelemetry/otlp-transformer": "0.222.0",
     "@opentelemetry/resources": [
       "2.11.0",
-      "3.1.1"
+      "2.12.0"
     ],
     "@opentelemetry/sdk-logs": "0.222.0",
     "@opentelemetry/sdk-metrics": "2.11.0",

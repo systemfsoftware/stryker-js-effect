@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-js-svelte
 
+## 0.0.6
+
+### Patch Changes
+
+- Refresh dependency resolution with the consolidated Dependabot updates.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@0.0.5
+
 ## 0.0.5
 
 Development type definitions now target Node.js 26.
