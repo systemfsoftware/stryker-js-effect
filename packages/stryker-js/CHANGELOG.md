@@ -1,5 +1,17 @@
 # @systemfsoftware/stryker-js
 
+## 23.4.0
+
+### Minor Changes
+
+- Require `effect` 4.2.1 or newer.
+
+### Patch Changes
+
+- Update `@systemfsoftware/effect-cell-types` to 12.2.7.
+
+- Make schemas round-trip under `effect-schema-law` 6.3.
+
 ## 23.3.1
 
 ### Patch Changes

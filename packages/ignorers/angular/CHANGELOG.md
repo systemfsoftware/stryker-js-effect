@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-ignorer-angular
 
+## 0.1.8
+
+### Patch Changes
+
+- Require `effect` 4.2.1 or newer.
+
 ## 0.1.7
 
 ### Patch Changes

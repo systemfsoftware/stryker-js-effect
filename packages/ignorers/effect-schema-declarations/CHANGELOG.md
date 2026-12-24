@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-ignorer-effect-schema-declarations
 
+## 0.3.5
+
+### Patch Changes
+
+- Require `effect` 4.2.1 or newer.
+
 ## 0.3.4
 
 ### Patch Changes

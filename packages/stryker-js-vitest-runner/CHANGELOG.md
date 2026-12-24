@@ -1,5 +1,13 @@
 # @systemfsoftware/stryker-js-vitest-runner
 
+## 10.2.2
+
+### Patch Changes
+
+- Update `@systemfsoftware/effect-cell-types` to 12.2.7.
+
+- Require `effect` 4.2.1 or newer.
+
 ## 10.2.1
 
 ### Patch Changes
