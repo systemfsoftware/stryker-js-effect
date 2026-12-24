@@ -195,12 +195,20 @@ const documentDecodedOf = <T, E>(schema: S.Codec<T, E>, document: Document.Parse
 const yamlDecodedOf = <T, E>(schema: S.Codec<T, E>, text: string): Effect.Effect<T, string> =>
   Effect.flatMap(parsedYamlOf(() => parseDocument(text)), (document) => documentDecodedOf(schema, document))
 
+const ENVIRONMENT_IMPORTER_KEYS = ['configDependencies', 'packageManagerDependencies'] as const
+
+const isProjectDocument = (document: Document.Parsed): boolean =>
+  !ENVIRONMENT_IMPORTER_KEYS.some((key) => document.hasIn(['importers', '.', key]))
+
 const projectDocumentDecodedOf = <T, E>(schema: S.Codec<T, E>, text: string): Effect.Effect<T, string> =>
-  Effect.flatMap(parsedYamlOf(() => [...parseAllDocuments(text)]), (documents) =>
-    Option.match(Arr.last(documents), {
-      onNone: () => Effect.fail(UNPARSEABLE_YAML),
-      onSome: (document) => documentDecodedOf(schema, document),
-    }))
+  Effect.flatMap(
+    parsedYamlOf(() => [...parseAllDocuments(text)]),
+    (documents) =>
+      Option.match(Option.filter(Arr.last(documents), isProjectDocument), {
+        onNone: () => Effect.fail(UNPARSEABLE_YAML),
+        onSome: (document) => documentDecodedOf(schema, document),
+      }),
+  )
 
 const presentTextOf = (
   fs: FileSystem.FileSystem,
