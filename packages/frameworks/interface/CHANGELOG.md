@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-framework-interface
 
+## 0.0.5
+
+### Patch Changes
+
+- Refresh dependency resolution with the consolidated Dependabot updates.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-ignorer-interface@0.2.0
+
 ## 0.0.4
 
 Development type definitions now target Node.js 26.

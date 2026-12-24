@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
   pull_request:
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
   checks:
     # A closed pull request only cancels its in-flight queue-draft run; no job runs on a pull request head.
     if: github.event_name != 'pull_request' || (github.event.action != 'closed' && startsWith(github.head_ref, 'mergify/merge-queue/'))
-    uses: systemfsoftware/systemfsoftware/.github/workflows/reusable-ci.yml@main
+    uses: systemfsoftware/systemfsoftware/.github/workflows/reusable-ci.yml@f441c5cbf5757f87c2b54ab6c0f39c7471d9ad14
     with:
       commitlint: true
       changeset: true
