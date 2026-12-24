@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-js-plugin-runtime
 
+## 9.0.5
+
+### Patch Changes
+
+- Refresh dependency resolution with the consolidated Dependabot updates.
+
 ## 9.0.4
 
 Declares Node.js 26 support; the supported Node.js range is unchanged.
