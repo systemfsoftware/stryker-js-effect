@@ -54,6 +54,9 @@
       "path": "../../packages/stryker-js-cli-contract/tsconfig.app.json"
     },
     {
+      "path": "../../packages/stryker-js/tsconfig.app.json"
+    },
+    {
       "path": "../../packages/stryker-js-instrumenter/tsconfig.app.json"
     },
     {

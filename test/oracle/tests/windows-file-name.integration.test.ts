@@ -1,11 +1,18 @@
 import { NodePath } from '@effect/platform-node'
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
-import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
+import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
 import { Effect, Layer } from 'effect'
 
-import { stockOptions } from './__fixtures__/instrument.js'
-
 const Feature = makeFeature({ it })
+
+const stockOptions = (
+  options: Omit<Instrument.InstrumenterOptions, 'mutators' | 'mutantSetPolicy'> & {
+    readonly mutantSetPolicy?: Instrument.InstrumenterOptions['mutantSetPolicy']
+  },
+): Instrument.InstrumenterOptions => {
+  const { mutantSetPolicy = 'default', ...rest } = options
+  return { ...rest, mutantSetPolicy, mutators: Mutator.selectMutators(Mutator.stockRegistry, []) }
+}
 
 Feature('Windows file names in the instrumenter')
   .live('parses real source with the oxc parser loaded at run time')

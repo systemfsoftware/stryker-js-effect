@@ -1967,6 +1967,9 @@ importers:
       '@systemfsoftware/oxlint-config-recommended':
         specifier: 'catalog:'
         version: 4.0.0(effect@4.2.2)(oxlint-tsgolint@7.0.2005)(oxlint@1.90.0(oxlint-tsgolint@7.0.2005))(typescript@7.0.2)
+      '@systemfsoftware/stryker-js':
+        specifier: workspace:^
+        version: link:../../packages/stryker-js
       '@systemfsoftware/stryker-js-instrumenter':
         specifier: workspace:^
         version: link:../../packages/stryker-js-instrumenter
