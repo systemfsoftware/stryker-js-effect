@@ -20,6 +20,10 @@
     "noPropertyAccessFromIndexSignature": false,
     "noImplicitOverride": false,
     "skipLibCheck": true,
+    "lib": [
+      "esnext",
+      "dom"
+    ],
     "plugins": [
       {
         "name": "@effect/language-service",
