@@ -1,17 +1,13 @@
-import recommended from '@systemfsoftware/oxlint-config-recommended'
 import { defineConfig } from 'oxlint'
 
 export default defineConfig({
-  extends: [recommended],
-
+  categories: { correctness: 'error' },
+  plugins: ['vitest'],
   rules: {
-    'effecttsgo/unstable-api-usage': 'off',
+    'typescript/no-non-null-assertion': 'error',
     'typescript/no-unnecessary-condition': 'error',
     'typescript/strict-boolean-expressions': 'error',
-    'typescript/no-non-null-assertion': 'error',
+    'vitest/no-conditional-expect': 'error',
+    'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'fc.assert'] }],
   },
-
-  ignorePatterns: [
-    ...(recommended.ignorePatterns ?? []),
-  ],
 })

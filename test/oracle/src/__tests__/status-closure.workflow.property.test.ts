@@ -50,7 +50,13 @@ const without = (statuses: ReadonlyArray<Mutant.MutantStatus>, omitted: Mutant.M
 describe('statusClosure', () => {
   it.prop(
     '∀s_EveryStatusWitnessed_≡ClosurePassesOnAUsableJourney',
-    { of: [S.NonEmptyString], subject: statusClosure },
+    {
+      of: [S.NonEmptyString],
+      subject: statusClosure,
+      cover: {
+        nonEmptyJourney: [(journey) => typeof journey === 'string' && journey.length > 0, 0.05],
+      },
+    },
     (subject, [journey]) => {
       const witnesses = STATUSES.map((status) => witnessOf(status, journey))
       return Result.match(subject(commandOf(STATUSES, witnesses, [], journeysFor([journey]))), {
@@ -64,7 +70,14 @@ describe('statusClosure', () => {
 
   it.prop(
     '∀s_StatusAssignedToNoJourney_≡RefusedNamingIt',
-    { of: [Mutant.MutantStatusSchema], subject: statusClosure },
+    {
+      of: [Mutant.MutantStatusSchema],
+      subject: statusClosure,
+      cover: {
+        omittedProduced: [(omitted) => PRODUCED_STATUSES.some((produced) => produced === omitted), 0.05],
+        omittedOrdinary: [(omitted) => !PRODUCED_STATUSES.some((produced) => produced === omitted), 0.05],
+      },
+    },
     (subject, [omitted]) =>
       Result.match(
         subject(commandOf(STATUSES, witnessesFor(without(STATUSES, omitted)), [], journeysFor([WITNESS_JOURNEY]))),
@@ -77,7 +90,14 @@ describe('statusClosure', () => {
 
   it.prop(
     '∀s_WaivedStatus_≡ClosurePasses',
-    { of: [Mutant.MutantStatusSchema, S.NonEmptyString], subject: statusClosure },
+    {
+      of: [Mutant.MutantStatusSchema, S.NonEmptyString],
+      subject: statusClosure,
+      cover: {
+        producedBypass: [(omitted) => PRODUCED_STATUSES.some((produced) => produced === omitted), 0.05],
+        waivedActive: [(omitted) => !PRODUCED_STATUSES.some((produced) => produced === omitted), 0.05],
+      },
+    },
     (subject, [omitted, reason]) => {
       if (PRODUCED_STATUSES.some((produced) => produced === omitted)) {
         return true
@@ -101,7 +121,14 @@ describe('statusClosure', () => {
 
   it.prop(
     '∀s_WaiverOverAProducedStatus_≡Refused',
-    { of: [S.Literals(PRODUCED_STATUSES), S.NonEmptyString], subject: statusClosure },
+    {
+      of: [S.Literals(PRODUCED_STATUSES), S.NonEmptyString],
+      subject: statusClosure,
+      cover: {
+        noCoverage: [(produced) => produced === 'NoCoverage', 0.05],
+        pending: [(produced) => produced === 'Pending', 0.05],
+      },
+    },
     (subject, [produced, reason]) =>
       Result.match(
         subject(
@@ -121,7 +148,14 @@ describe('statusClosure', () => {
 
   it.prop(
     '∀s_WaiverOverAWitnessedStatus_≡RefusedAsStale',
-    { of: [Mutant.MutantStatusSchema, S.NonEmptyString], subject: statusClosure },
+    {
+      of: [Mutant.MutantStatusSchema, S.NonEmptyString],
+      subject: statusClosure,
+      cover: {
+        producedBypass: [(witnessed) => PRODUCED_STATUSES.some((produced) => produced === witnessed), 0.05],
+        staleActive: [(witnessed) => !PRODUCED_STATUSES.some((produced) => produced === witnessed), 0.05],
+      },
+    },
     (subject, [witnessed, reason]) => {
       if (PRODUCED_STATUSES.some((produced) => produced === witnessed)) {
         return true
@@ -140,7 +174,16 @@ describe('statusClosure', () => {
 
   it.prop(
     '∀s_WitnessOnAJourneyTheLaneDoesNotRun_≡RefusedNamingTheJourney',
-    { of: [Mutant.MutantStatusSchema, S.NonEmptyString], subject: statusClosure },
+    {
+      of: [Mutant.MutantStatusSchema, S.NonEmptyString],
+      subject: statusClosure,
+      cover: {
+        unusableJourneyActive: [
+          (_status, journey) => typeof journey === 'string' && journey !== WITNESS_JOURNEY,
+          0.05,
+        ],
+      },
+    },
     (subject, [status, journey]) => {
       if (journey === WITNESS_JOURNEY) {
         return true
@@ -160,7 +203,14 @@ describe('statusClosure', () => {
 
   it.prop(
     '∀s_StatusTheContractLacks_≡Refused',
-    { of: [Mutant.MutantStatusSchema], subject: statusClosure },
+    {
+      of: [Mutant.MutantStatusSchema],
+      subject: statusClosure,
+      cover: {
+        outsideProduced: [(outside) => PRODUCED_STATUSES.some((produced) => produced === outside), 0.05],
+        outsideOrdinary: [(outside) => !PRODUCED_STATUSES.some((produced) => produced === outside), 0.05],
+      },
+    },
     (subject, [outside]) => {
       const contract = without(STATUSES, outside)
       return Result.match(subject(commandOf(contract, witnessesFor(STATUSES), [], journeysFor([WITNESS_JOURNEY]))), {
@@ -172,7 +222,19 @@ describe('statusClosure', () => {
 
   it.prop(
     '∀s_TwoJourneysWitnessingOneStatus_≡Refused',
-    { of: [Mutant.MutantStatusSchema, S.NonEmptyString], subject: statusClosure },
+    {
+      of: [Mutant.MutantStatusSchema, S.NonEmptyString],
+      subject: statusClosure,
+      cover: {
+        duplicateActive: [
+          (status, otherJourney) =>
+            typeof otherJourney === 'string' &&
+            otherJourney !== WITNESS_JOURNEY &&
+            !PRODUCED_STATUSES.some((produced) => produced === status),
+          0.05,
+        ],
+      },
+    },
     (subject, [status, otherJourney]) => {
       if (otherJourney === WITNESS_JOURNEY || PRODUCED_STATUSES.some((produced) => produced === status)) {
         return true
@@ -194,7 +256,14 @@ describe('statusClosure', () => {
 
   it.prop(
     '∀s_WitnessRegistryOrder_≡WitnessesFollowTheContractOrder',
-    { of: [Mutant.MutantStatusSchema], subject: statusClosure },
+    {
+      of: [Mutant.MutantStatusSchema],
+      subject: statusClosure,
+      cover: {
+        statusProduced: [(status) => PRODUCED_STATUSES.some((produced) => produced === status), 0.05],
+        statusOrdinary: [(status) => !PRODUCED_STATUSES.some((produced) => produced === status), 0.05],
+      },
+    },
     (subject, [status]) => {
       const witnesses = [witnessOf(status, WITNESS_JOURNEY), ...witnessesFor(without(STATUSES, status))]
       return Result.match(subject(commandOf(STATUSES, witnesses, [], journeysFor([WITNESS_JOURNEY]))), {
