@@ -11,7 +11,6 @@ import * as Path from 'effect/Path'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { auditDrops, AuditDropsCommand } from './audit-drops.workflow.js'
 import {
   type AuditedDrop,
   type AuditedPair,
@@ -29,6 +28,7 @@ import {
   type NothingCounted,
   type RunCounts,
 } from './audit.schema.js'
+import { auditDrops, AuditDropsCommand } from './audit/audit-drops.workflow.js'
 import { countRuns, CountRunsCommand } from './count-runs.workflow.js'
 import { forEachProjectDirectory, projectsOf } from './modules/files.js'
 import { type PlanChannel } from './modules/lifecycle.js'

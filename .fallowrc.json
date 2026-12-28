@@ -1,5 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/v3.59.1/schema.json",
+  "minimumVersion": "3.59.1",
   "ignorePatterns": [
     "repos/**",
     "docs/**",
@@ -23,9 +24,7 @@
           "apps/stryker-js/src/Plugin/mod.ts",
           "apps/stryker-js/src/RunEvent/mod.ts",
           "apps/stryker-js/src/Survivors/mod.ts",
-          "apps/stryker-js/src/bin/cli-command.ts",
-          "apps/stryker-js/src/bin/enable-compile-cache.ts",
-          "apps/stryker-js/src/bin/main.ts",
+          "apps/stryker-js/src/bin/*.ts",
           "apps/stryker-js/src/cli-route-fields.ts",
           "apps/stryker-js/src/config/mod.ts",
           "apps/stryker-js/src/events/mod.ts",
@@ -41,7 +40,7 @@
       {
         "name": "engine/audit",
         "patterns": [
-          "apps/stryker-js/src/audit-drops.workflow.ts",
+          "apps/stryker-js/src/audit/**",
           "apps/stryker-js/src/audit-request.cell.ts",
           "apps/stryker-js/src/audit.schema.ts",
           "apps/stryker-js/src/count-runs.workflow.ts",
@@ -54,18 +53,7 @@
       {
         "name": "engine/checker",
         "patterns": [
-          "apps/stryker-js/src/Checker/Checker.blueprint.ts",
-          "apps/stryker-js/src/Checker/Checker.cell.ts",
-          "apps/stryker-js/src/Checker/Checker.handle.ts",
-          "apps/stryker-js/src/Checker/Checker.schema.ts",
-          "apps/stryker-js/src/Checker/check.cell.ts",
-          "apps/stryker-js/src/Checker/checker-pool.blueprint.ts",
-          "apps/stryker-js/src/Checker/checker-pool.handle.ts",
-          "apps/stryker-js/src/Checker/describe-checker-mutants.workflow.ts",
-          "apps/stryker-js/src/Checker/group.cell.ts",
-          "apps/stryker-js/src/Checker/mod.ts",
-          "apps/stryker-js/src/Checker/partition-checked-plans.workflow.ts",
-          "apps/stryker-js/src/Checker/warn-skipped-mutants.workflow.ts",
+          "apps/stryker-js/src/Checker/*.ts",
           "apps/stryker-js/src/admit-checker-answer.workflow.ts",
           "apps/stryker-js/src/modules/checker.ts"
         ],
@@ -81,11 +69,7 @@
           "apps/stryker-js/src/Config.schema.ts",
           "apps/stryker-js/src/ConfigError.schema.ts",
           "apps/stryker-js/src/MutationRange.schema.ts",
-          "apps/stryker-js/src/config/default-options.ts",
-          "apps/stryker-js/src/config/define-config.ts",
-          "apps/stryker-js/src/config/merge-config.ts",
-          "apps/stryker-js/src/config/stryker-config.schema.ts",
-          "apps/stryker-js/src/config/warning-enabled.workflow.ts",
+          "apps/stryker-js/src/config/*.ts",
           "apps/stryker-js/src/modules/configuration.ts",
           "apps/stryker-js/src/run/classify-config-import-failure.workflow.ts",
           "apps/stryker-js/src/run/config-error-text.ts",
@@ -108,8 +92,8 @@
           "apps/stryker-js/src/IncrementalDiff.schema.ts",
           "apps/stryker-js/src/IncrementalReport.schema.ts",
           "apps/stryker-js/src/MutantCost.schema.ts",
-          "apps/stryker-js/src/Run.schema.ts",
           "apps/stryker-js/src/RunOutcomeCommand.schema.ts",
+          "apps/stryker-js/src/core/**",
           "apps/stryker-js/src/engine-identity.schema.ts",
           "apps/stryker-js/src/modules/core.ts",
           "apps/stryker-js/src/mutant-cost-model.ts",
@@ -125,10 +109,7 @@
       {
         "name": "engine/feedback",
         "patterns": [
-          "apps/stryker-js/src/Feedback/Feedback.cell.ts",
-          "apps/stryker-js/src/Feedback/Feedback.schema.ts",
-          "apps/stryker-js/src/Feedback/read-report.ts",
-          "apps/stryker-js/src/Feedback/record-feedback.workflow.ts",
+          "apps/stryker-js/src/Feedback/*.ts",
           "apps/stryker-js/src/modules/feedback.ts"
         ],
         "publicFiles": [
@@ -145,8 +126,8 @@
           "apps/stryker-js/src/admit-discovered-entry.workflow.ts",
           "apps/stryker-js/src/admit-file-identity.workflow.ts",
           "apps/stryker-js/src/admit-file-match.workflow.ts",
-          "apps/stryker-js/src/atomic-write.cell.ts",
           "apps/stryker-js/src/compile-glob.workflow.ts",
+          "apps/stryker-js/src/files/**",
           "apps/stryker-js/src/git-diff.schema.ts",
           "apps/stryker-js/src/git-diff.service.ts",
           "apps/stryker-js/src/git-diff.ts",
@@ -171,9 +152,9 @@
         "patterns": [
           "apps/stryker-js/src/Rerun/rerun-selection.ts",
           "apps/stryker-js/src/concurrency.cell.ts",
+          "apps/stryker-js/src/lifecycle/**",
           "apps/stryker-js/src/modules/lifecycle.ts",
           "apps/stryker-js/src/plan-request.cell.ts",
-          "apps/stryker-js/src/plan-request.schema.ts",
           "apps/stryker-js/src/refuse-local-mutation.cell.ts",
           "apps/stryker-js/src/resolve-concurrency.workflow.ts",
           "apps/stryker-js/src/run/RunEnvironment.service.ts",
@@ -209,12 +190,7 @@
       {
         "name": "engine/mcp",
         "patterns": [
-          "apps/stryker-js/src/Mcp/mcp-server.cell.ts",
-          "apps/stryker-js/src/Mcp/mcp-tools.schema.ts",
-          "apps/stryker-js/src/Mcp/mcp-tools.ts",
-          "apps/stryker-js/src/Mcp/mod.ts",
-          "apps/stryker-js/src/Mcp/rerun-stage.blueprint.ts",
-          "apps/stryker-js/src/Mcp/rerun-stage.handle.ts",
+          "apps/stryker-js/src/Mcp/*.ts",
           "apps/stryker-js/src/modules/mcp.ts"
         ],
         "publicFiles": [
@@ -227,7 +203,6 @@
         "patterns": [
           "apps/stryker-js/src/MutantTestPlan.schema.ts",
           "apps/stryker-js/src/MutantTestPlanCommand.schema.ts",
-          "apps/stryker-js/src/MutantsError.schema.ts",
           "apps/stryker-js/src/MutationTest.schema.ts",
           "apps/stryker-js/src/admit-incremental-report.workflow.ts",
           "apps/stryker-js/src/admit-mutation-test.workflow.ts",
@@ -252,6 +227,7 @@
           "apps/stryker-js/src/plan-mutant-tests.workflow.ts",
           "apps/stryker-js/src/plan-mutator-catalogs.workflow.ts",
           "apps/stryker-js/src/plan-shards.workflow.ts",
+          "apps/stryker-js/src/planning/**",
           "apps/stryker-js/src/pnpm-lock.schema.ts",
           "apps/stryker-js/src/read-project.cell.ts",
           "apps/stryker-js/src/readmit-subsumed.workflow.ts",
@@ -277,8 +253,8 @@
         "patterns": [
           "apps/stryker-js/src/Plugins.schema.ts",
           "apps/stryker-js/src/PluginsError.schema.ts",
-          "apps/stryker-js/src/framework-claimant.service.ts",
           "apps/stryker-js/src/modules/plugins.ts",
+          "apps/stryker-js/src/plugins/**",
           "apps/stryker-js/src/plan-plugin-load.workflow.ts",
           "apps/stryker-js/src/plugin-load-report.service.ts",
           "apps/stryker-js/src/plugin-loader.service.ts",
@@ -294,25 +270,7 @@
       {
         "name": "engine/reporting",
         "patterns": [
-          "apps/stryker-js/src/Reporter/advance-progress-report.ts",
-          "apps/stryker-js/src/Reporter/clear-text-report.cell.ts",
-          "apps/stryker-js/src/Reporter/clear-text-report.schema.ts",
-          "apps/stryker-js/src/Reporter/json-report.cell.ts",
-          "apps/stryker-js/src/Reporter/json-report.schema.ts",
-          "apps/stryker-js/src/Reporter/plan-reporters.workflow.ts",
-          "apps/stryker-js/src/Reporter/progress-report.cell.ts",
-          "apps/stryker-js/src/Reporter/progress-report.schema.ts",
-          "apps/stryker-js/src/Reporter/render-clear-text-report.ts",
-          "apps/stryker-js/src/Reporter/render-json-report.ts",
-          "apps/stryker-js/src/Reporter/render-progress-report.ts",
-          "apps/stryker-js/src/Reporter/reporter-failed.ts",
-          "apps/stryker-js/src/Reporter/reporter-name.ts",
-          "apps/stryker-js/src/Reporter/reporter-output.service.ts",
-          "apps/stryker-js/src/Reporter/reporter-role.schema.ts",
-          "apps/stryker-js/src/Reporter/reporter.service.ts",
-          "apps/stryker-js/src/Reporter/sarif-report.cell.ts",
-          "apps/stryker-js/src/Reporter/sarif-report.workflow.ts",
-          "apps/stryker-js/src/Reporter/summarize-clear-text-report.ts",
+          "apps/stryker-js/src/Reporter/*.ts",
           "apps/stryker-js/src/admit-stream-overwrite.workflow.ts",
           "apps/stryker-js/src/admit-survivors-run.workflow.ts",
           "apps/stryker-js/src/budget.ts",
@@ -341,16 +299,7 @@
           "apps/stryker-js/src/report-from-stream.workflow.ts",
           "apps/stryker-js/src/reporter-stream.service.ts",
           "apps/stryker-js/src/reporter-wiring.service.ts",
-          "apps/stryker-js/src/reporting/ansi.schema.ts",
-          "apps/stryker-js/src/reporting/machine-console.service.ts",
-          "apps/stryker-js/src/reporting/metrics-from-report.schema.ts",
-          "apps/stryker-js/src/reporting/metrics-from-report.ts",
-          "apps/stryker-js/src/reporting/report-assembly.schema.ts",
-          "apps/stryker-js/src/reporting/run-failure.schema.ts",
-          "apps/stryker-js/src/reporting/run-failure.ts",
-          "apps/stryker-js/src/reporting/static-verdict.ts",
-          "apps/stryker-js/src/reporting/verdict-envelope.schema.ts",
-          "apps/stryker-js/src/reporting/verdict-envelope.ts",
+          "apps/stryker-js/src/reporting/*.ts",
           "apps/stryker-js/src/resolve-output-mode.workflow.ts",
           "apps/stryker-js/src/run-event-stream.service.ts",
           "apps/stryker-js/src/run-events.service.ts",
@@ -367,9 +316,7 @@
       {
         "name": "engine/rerun",
         "patterns": [
-          "apps/stryker-js/src/Rerun/Rerun.cell.ts",
-          "apps/stryker-js/src/Rerun/admit-mutant-rerun.workflow.ts",
-          "apps/stryker-js/src/Rerun/mod.ts",
+          "apps/stryker-js/src/Rerun/*.ts",
           "apps/stryker-js/src/modules/rerun.ts"
         ],
         "publicFiles": [
@@ -386,7 +333,6 @@
           "apps/stryker-js/src/Sandbox.service.ts",
           "apps/stryker-js/src/classify-empty-directory-removal.workflow.ts",
           "apps/stryker-js/src/classify-sandbox-directory.workflow.ts",
-          "apps/stryker-js/src/empty-directory.schema.ts",
           "apps/stryker-js/src/empty-directory.service.ts",
           "apps/stryker-js/src/judge-sandbox-build.workflow.ts",
           "apps/stryker-js/src/keep-temp-dir.workflow.ts",
@@ -397,7 +343,8 @@
           "apps/stryker-js/src/prepare-sandbox.cell.ts",
           "apps/stryker-js/src/rewrite-sandbox-tsconfig.workflow.ts",
           "apps/stryker-js/src/sandbox-build.cell.ts",
-          "apps/stryker-js/src/sandbox-tsconfig.cell.ts"
+          "apps/stryker-js/src/sandbox-tsconfig.cell.ts",
+          "apps/stryker-js/src/sandbox/**"
         ],
         "publicFiles": [
           "apps/stryker-js/src/modules/sandbox.ts"
@@ -406,11 +353,7 @@
       {
         "name": "engine/serve",
         "patterns": [
-          "apps/stryker-js/src/Serve/Serve.cell.ts",
-          "apps/stryker-js/src/Serve/mod.ts",
-          "apps/stryker-js/src/Serve/msp-framing.schema.ts",
-          "apps/stryker-js/src/Serve/msp-protocol.workflow.ts",
-          "apps/stryker-js/src/Serve/msp.schema.ts",
+          "apps/stryker-js/src/Serve/*.ts",
           "apps/stryker-js/src/modules/serve.ts"
         ],
         "publicFiles": [
@@ -422,19 +365,7 @@
         "name": "engine/shard",
         "patterns": [
           "apps/stryker-js/src/modules/shard.ts",
-          "apps/stryker-js/src/shard/admit-plan-head.workflow.ts",
-          "apps/stryker-js/src/shard/classify-shard-child-exit.workflow.ts",
-          "apps/stryker-js/src/shard/incremental-union.ts",
-          "apps/stryker-js/src/shard/merge-shard-reports.workflow.ts",
-          "apps/stryker-js/src/shard/missing-shard-mutants-text.ts",
-          "apps/stryker-js/src/shard/select-shard.workflow.ts",
-          "apps/stryker-js/src/shard/settle-shard-child.workflow.ts",
-          "apps/stryker-js/src/shard/shard-merge.schema.ts",
-          "apps/stryker-js/src/shard/shard-merge.ts",
-          "apps/stryker-js/src/shard/shard-plan.schema.ts",
-          "apps/stryker-js/src/shard/shard-plan.ts",
-          "apps/stryker-js/src/shard/shard-run.schema.ts",
-          "apps/stryker-js/src/shard/shard-run.ts"
+          "apps/stryker-js/src/shard/*.ts"
         ],
         "publicFiles": [
           "apps/stryker-js/src/modules/shard.ts"
@@ -443,8 +374,7 @@
       {
         "name": "engine/survivors",
         "patterns": [
-          "apps/stryker-js/src/Survivors/Survivors.cell.ts",
-          "apps/stryker-js/src/Survivors/Survivors.schema.ts",
+          "apps/stryker-js/src/Survivors/*.ts",
           "apps/stryker-js/src/modules/survivors.ts"
         ],
         "publicFiles": [
@@ -457,11 +387,11 @@
           "apps/stryker-js/src/Baseline.schema.ts",
           "apps/stryker-js/src/BudgetBaseline.schema.ts",
           "apps/stryker-js/src/budget-gate.workflow.ts",
-          "apps/stryker-js/src/compare-verdicts.workflow.ts",
           "apps/stryker-js/src/gate-new-survivors.workflow.ts",
           "apps/stryker-js/src/gate-report.schema.ts",
           "apps/stryker-js/src/gate-score-break.workflow.ts",
-          "apps/stryker-js/src/modules/verdicts.ts"
+          "apps/stryker-js/src/modules/verdicts.ts",
+          "apps/stryker-js/src/verdicts/**"
         ],
         "publicFiles": [
           "apps/stryker-js/src/modules/verdicts.ts"
@@ -474,7 +404,7 @@
           "apps/stryker-js/src/TestRunner.schema.ts",
           "apps/stryker-js/src/Worker.schema.ts",
           "apps/stryker-js/src/Worker.service.ts",
-          "apps/stryker-js/src/Worker/mod.ts",
+          "apps/stryker-js/src/Worker/*.ts",
           "apps/stryker-js/src/WorkerLauncher.service.ts",
           "apps/stryker-js/src/classify-worker-exit.workflow.ts",
           "apps/stryker-js/src/command-runner.blueprint.ts",
