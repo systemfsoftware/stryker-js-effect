@@ -35,7 +35,6 @@
               dependency-cruiser.packages.${system}.dependency-cruiser
               pkgs.nodejs_26
               pkgs.deno
-              pkgs.process-compose
               pkgs.pnpm_12
               pnpm-release-management.packages.${system}.release-tools
               pnpm-release-management.packages.${system}.sandbox

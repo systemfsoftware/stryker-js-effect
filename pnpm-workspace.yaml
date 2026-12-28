@@ -49,12 +49,14 @@ catalog:
   "@opentelemetry/sdk-node": ^0.222.0
   "@opentelemetry/sdk-trace-base": ^2.2.0
   "@vitest/browser-playwright": ^5
+  "@vitest/coverage-istanbul": 5.0.1
   "@vitest/coverage-v8": ^5
+  "@vitest/istanbul-lib-coverage": ^1
+  "@vitest/istanbul-lib-instrument": ^1
   fast-check: ^4
   effect: ^4.2.1
   husky: ^9
   lint-staged: ^17
-  microsandbox: 0.7.8
   oxc-parser: ^0.162.0
   oxc-walker: ^1
   oxlint: ~1.90.0

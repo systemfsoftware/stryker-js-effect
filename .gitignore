@@ -3,9 +3,7 @@ dist/
 coverage/
 reports/
 .stryker-tmp/
-e2e-telemetry/
-e2e-telemetry.tar.gz
-test/e2e/artifacts/
+test/integration/artifacts/
 packages/*/artifacts/
 *.tsbuildinfo
 
