@@ -4,4 +4,4 @@
 "@systemfsoftware/stryker-js-plugin-interface": minor
 ---
 
-Keep native project paths and canonical file names aligned through one platform-aware conversion, refuse a POSIX file name holding a backslash at the instrumenter and rerun boundaries, fix the dry-run and mutation-test-plan file lookups on Windows, and open progress streams without truncating an append handle on Windows.
+Keep instrumented files, report sources, project paths and canonical file names aligned on Windows through one platform-aware conversion, refuse a POSIX file name holding a backslash at the instrumenter and rerun boundaries, fix the dry-run and mutation-test-plan file lookups, and open progress streams without truncating an append handle on Windows.
