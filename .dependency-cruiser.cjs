@@ -32,13 +32,13 @@ module.exports = {
     {
       name: 'no-dev-dependency-in-production-code',
       comment:
-        'Production source imports only dependencies, never devDependencies. Packages that inline their runtime closure from devDependencies (stryker-js, stryker-js-vitest-runner, stryker-js-typescript-checker, toolchain/process-coverage) are exempt.',
+        'Production source imports only dependencies, never devDependencies. Packages that inline their runtime closure from devDependencies (stryker-js, stryker-js-vitest-runner, stryker-js-typescript-checker) are exempt.',
       severity: 'error',
       from: {
         path: productionSource,
         pathNot: [
           notProductionTest,
-          '^packages/(?:stryker-js|stryker-js-vitest-runner|stryker-js-typescript-checker|toolchain/process-coverage)/',
+          '^packages/(?:stryker-js|stryker-js-vitest-runner|stryker-js-typescript-checker)/',
         ],
       },
       to: {

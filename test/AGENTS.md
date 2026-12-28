@@ -1,6 +1,6 @@
 # test
 
-Standalone test workspaces, outside the published packages. `test/integration` runs the shipped `stryker` package on the host against committed fixtures. `test/oracle` holds the pure laws that judge a run, `test/harness` the fixture cache and the CLI runner, and `test/fixtures` the sample apps.
+Standalone test workspaces, outside the published packages. `test/integration` runs the shipped `stryker` package on the host against committed fixtures. `test/oracle` holds the pure laws that judge a run, `test/harness` the fixture cache and the CLI runner, `test/process-coverage` the preload that measures the coverage of spawned processes, and `test/fixtures` the sample apps.
 
 ## Rules
 
