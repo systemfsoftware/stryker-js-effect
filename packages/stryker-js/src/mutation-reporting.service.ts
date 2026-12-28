@@ -125,10 +125,10 @@ export interface MutationReportingInput {
   readonly reporterStage: ReporterStage
   readonly formatRegistry: Format.FormatRegistry
   readonly timeOverheadMs: number
-  readonly closureDigestsByMutantId?: Readonly<Record<string, string>>
-  readonly timeoutEvidenceByMutantId?: Readonly<Record<string, TimeoutEvidence>>
+  readonly closureDigestsByMutantId: Readonly<Record<string, string>>
+  readonly timeoutEvidenceByMutantId: Readonly<Record<string, TimeoutEvidence>>
   readonly rememberedMutantIds: ReadonlyArray<string>
-  readonly programDigest?: string
+  readonly programDigest: string | undefined
   readonly concurrency: number
   readonly runStartedAt: number
 }
@@ -664,7 +664,7 @@ const assembleReport = Effect.fn(SpanTaxonomy.Spans.mutationReportingAssembleRep
     reportNames,
     mutants: results,
     remap,
-    timeoutEvidenceByMutantId: input.timeoutEvidenceByMutantId ?? {},
+    timeoutEvidenceByMutantId: input.timeoutEvidenceByMutantId,
   })
   const testFiles = yield* assembleTestFiles({ testSources, reportNames, tests, remap })
   return { files, testFiles, identities }
@@ -1109,6 +1109,10 @@ if (import.meta.vitest !== void 0) {
     {
       of: [Mutant, S.Literals(['equivalent-to-original: tce', 'duplicate-at-site: tce'])],
       subject: reportTceIgnoredForLaw,
+      cover: {
+        equivalentToOriginal: [(_mutant, reason) => reason === 'equivalent-to-original: tce', 0.05],
+        duplicateAtSite: [(_mutant, reason) => reason === 'duplicate-at-site: tce', 0.05],
+      },
     },
     (subject, [mutant, reason]) =>
       Effect.map(
