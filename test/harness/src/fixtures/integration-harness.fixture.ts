@@ -12,15 +12,39 @@ import type { WorkspaceFileReader } from '../harness/run-workspace.js'
 import { StrykerCliRunner } from '../harness/stryker-cli-runner.service.js'
 import { BakedFixtureCache } from './fixture-cache.service.js'
 import type { BakePlatform } from './fixture-cache.service.js'
-import type { HarnessError, WorkspaceReadFailure } from './harness-failure.schema.js'
+import { ExitFailure, type HarnessError, type WorkspaceReadFailure } from './harness-failure.schema.js'
 
 export { HarnessPlatformLive, HarnessServicesLive, IntegrationHarnessLive }
+
+export type ExpectedExitCode = number | ((exitCode: number) => boolean)
+
+const EXIT_STDERR_TAIL_CHARS = 3_000
+
+const exitCodeMatches = (expected: ExpectedExitCode, actual: number): boolean =>
+  typeof expected === 'function' ? expected(actual) : expected === actual
+
+const checkRunExit = (
+  label: string,
+  command: string,
+  result: ExecResult,
+  expected: ExpectedExitCode,
+): Effect.Effect<void, ExitFailure> =>
+  exitCodeMatches(expected, result.exitCode)
+    ? Effect.void
+    : Effect.fail(
+      new ExitFailure({
+        step: `${label}: ${command}`,
+        exitCode: result.exitCode,
+        stderrTail: result.stderr.slice(-EXIT_STDERR_TAIL_CHARS),
+      }),
+    )
 
 export interface StrykerRunInput {
   readonly fixture: URL
   readonly label: string
   readonly args: ReadonlyArray<string>
   readonly interrupt?: StrykerInterrupt | undefined
+  readonly expectedExitCode?: ExpectedExitCode | undefined
 }
 
 export interface StrykerInterrupt {
@@ -159,6 +183,12 @@ export const StrykerRun: StrykerRunStimulus = Stimulus.make({
             (streamed) => ({ result: streamed, interrupted: streamed.interrupted }),
           ),
       })
+      yield* checkRunExit(
+        input.label,
+        `stryker ${input.args.join(' ')}`,
+        ran.result,
+        input.expectedExitCode ?? 0,
+      )
       return {
         result: ran.result,
         interrupted: ran.interrupted,
@@ -179,6 +209,7 @@ export interface StrykerGuestInput {
   readonly fixture: URL
   readonly label: string
   readonly argv: readonly [string, ...Array<string>]
+  readonly expectedExitCode?: ExpectedExitCode | undefined
 }
 
 export interface StrykerGuestOutput {
@@ -202,6 +233,7 @@ export const StrykerGuest: StrykerGuestStimulus = Stimulus.make({
       const workspace = yield* cache.warm(input.fixture)
       const runner = yield* StrykerCliRunner
       const result = yield* runner.guest(input.argv, workspace, input.label, { TRACEPARENT: traceparent })
+      yield* checkRunExit(input.label, input.argv.join(' '), result, input.expectedExitCode ?? 0)
       return {
         result,
         readFile: workspace.readFile,

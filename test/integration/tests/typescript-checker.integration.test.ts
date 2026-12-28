@@ -37,10 +37,14 @@ const BROKEN_CHECKER_LABEL = 'typescript-checker-broken-fixture'
 const VM_RUNNER_CONFIG = 'stryker.vm.config.ts'
 const VM_RUNNER_LABEL = 'typescript-checker-vm-fixture'
 
-const runConfiguration = (config: string, label: string) =>
+const runConfiguration = (
+  config: string,
+  label: string,
+  expectedExitCode?: number | ((exitCode: number) => boolean),
+) =>
   When(`the CLI runs the ${config} configuration`)(
     'run',
-    () => runStryker({ fixture: FIXTURE_URL, label, args: ['run', config] }),
+    () => runStryker({ fixture: FIXTURE_URL, label, args: ['run', config], expectedExitCode }),
   )
 
 const annotatedPipeline = (row: CheckerConfigRow) =>
@@ -91,7 +95,7 @@ Feature('Checking mutations through the packed TypeScript checker', { timeout: C
     scenario(
       'A checker whose tsconfig path does not exist fails with a structured error',
       Gherkin.Do.pipe(
-        runConfiguration(BROKEN_CHECKER_CONFIG, BROKEN_CHECKER_LABEL),
+        runConfiguration(BROKEN_CHECKER_CONFIG, BROKEN_CHECKER_LABEL, (exitCode) => exitCode !== 0),
         When('the stdout event stream decodes to run events')(
           'events',
           (s) => decodeStream(s.run.output.result.stdout),
