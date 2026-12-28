@@ -75,7 +75,7 @@ const probes: readonly Probe[] = [
   {
     rule: 'integration-reaches-no-stryker-implementation',
     dir: 'test/integration/tests',
-    specifier: '@systemfsoftware/stryker-js',
+    specifier: '../../../packages/stryker-js/src/mod',
   },
   {
     rule: 'ignorer-kit-root-reaches-no-parser',
