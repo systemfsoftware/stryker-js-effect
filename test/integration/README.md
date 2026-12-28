@@ -8,7 +8,7 @@ The test tree is split by responsibility:
 - `test/harness` (`@systemfsoftware/stryker-test-harness`): fixture composition and caching, the CLI process runner, the in-process OTLP receiver and shared journey fixtures.
 - `test/oracle` (`@systemfsoftware/stryker-oracle`): the pure laws and implementation-level oracle tests.
 - `test/process-coverage` (`@systemfsoftware/stryker-process-coverage`): the child-process Istanbul preload, loader and coverage merge setup.
-- `test/fixtures`: sample apps that Stryker runs against.
+- `test/fixtures` (`@systemfsoftware/stryker-fixtures`): sample apps that Stryker runs against.
 
 ## Running
 

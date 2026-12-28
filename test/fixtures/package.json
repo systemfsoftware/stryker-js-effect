@@ -1,0 +1,11 @@
+{
+  "name": "@systemfsoftware/stryker-fixtures",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sample applications that the host-process integration journeys run Stryker against.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@systemfsoftware/stryker-js": "workspace:^"
+  }
+}
