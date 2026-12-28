@@ -2,7 +2,7 @@
 
 An Effect-based fork of StrykerJS: mutation testing for TypeScript, shipped as the `@systemfsoftware/stryker-*` npm packages and the flake's `stryker` package. Every mutant verdict this tool prints is a claim a consumer acts on, so a wrong verdict is the worst defect this repository can ship.
 
-`AGENTS.md` is the canonical instruction file; `CLAUDE.md` includes it, `subtrees.toml` and `repos/constitution/WORKING.md`. Subtrees add their own `AGENTS.md` (`packages/`, `packages/frameworks/`, `packages/ignorers/`, `packages/toolchain/`, `test/`, `test/e2e/`); the nearest one to a file applies on top of this one.
+`AGENTS.md` is the canonical instruction file; `CLAUDE.md` includes it, `subtrees.toml` and `repos/constitution/WORKING.md`. Subtrees add their own `AGENTS.md` (`packages/`, `packages/frameworks/`, `packages/ignorers/`, `packages/toolchain/`, `test/`); the nearest one to a file applies on top of this one.
 
 - `repos/constitution/CODING_STANDARDS.md` holds the org-wide coding standards (impossible states first, then code shape and proof); read it before you plan or write a change.
 - `CODING_STANDARDS.md` (with `packages/ignorers/CODING_STANDARDS.md` for its subtree) holds the defect classes code here must avoid. Read it before writing or reviewing code, and update it in the same change when a fix establishes or retires a rule.
