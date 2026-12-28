@@ -29,7 +29,7 @@ const nonDocPath = fc.oneof(
       'scripts/',
       'packages/stryker-js/',
       'xdocs/',
-      'test/e2e/docs/',
+      'test/integration/docs/',
     ),
     directories,
     segment,

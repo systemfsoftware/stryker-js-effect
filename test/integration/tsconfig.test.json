@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": [
+    "@systemfsoftware/tsconfig/bundler/dom/library-monorepo",
+    "@systemfsoftware/tsconfig/effect/entrypoint"
+  ],
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.test.tsbuildinfo",
+    "outDir": "node_modules/.cache/tsc/test",
+    "customConditions": [
+      "@systemfsoftware/source"
+    ],
+    "verbatimModuleSyntax": false,
+    "isolatedModules": false,
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
+    "noPropertyAccessFromIndexSignature": false,
+    "noImplicitOverride": false,
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "tests",
+    "scripts"
+  ],
+  "references": [
+    {
+      "path": "../harness/tsconfig.app.json"
+    },
+    {
+      "path": "../oracle/tsconfig.app.json"
+    },
+    {
+      "path": "../../packages/stryker-js-plugin-interface/tsconfig.app.json"
+    },
+    {
+      "path": "../../packages/stryker-js-cli-contract/tsconfig.app.json"
+    }
+  ]
+}

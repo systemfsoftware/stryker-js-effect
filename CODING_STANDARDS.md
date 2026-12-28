@@ -45,7 +45,7 @@ Review criteria for every change in this repository. `packages/ignorers/CODING_S
 
 - A test proves a timeout, a retry or an ordering with the test clock or a controlled signal, never by sleeping ([do not sleep to prove a mutation timeout](docs/solutions/tooling-decisions/do-not-sleep-to-prove-a-mutation-timeout.md)).
 - A fixture's `@stryker-expect` annotations are authored on the formatted source, because commit-time formatting moves the lines an annotation scopes ([annotations on formatted fixture source](docs/solutions/test-failures/annotations-must-be-authored-on-formatted-fixture-source.md)).
-- An e2e oracle pins attribution through `killedBy` and location, not through coverage dictionaries ([vm-vitest oracle report contract](docs/solutions/best-practices/vm-vitest-e2e-oracle-report-contract.md)).
+- An integration oracle pins attribution through `killedBy` and location, not through coverage dictionaries ([vm-vitest oracle report contract](docs/solutions/best-practices/vm-vitest-e2e-oracle-report-contract.md)).
 
 ## CI jobs
 
