@@ -4,125 +4,37 @@ import { dual } from 'effect/Function'
 import * as Option from 'effect/Option'
 import * as S from 'effect/Schema'
 
-import { INCREMENTAL_FILE, type ProjectFiles, REPORT_FILE } from './cli-project.fixture.js'
+const decodeCheckpointProbe = S.decodeOption(
+  S.fromJsonString(
+    S.Struct({
+      files: S.Record(
+        S.String,
+        S.Struct({
+          mutants: S.Array(
+            S.Struct({
+              id: S.String,
+              status: S.String,
+              subsumption: S.optional(S.Json),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
+)
 
-export interface AgreementHold {
-  readonly log: string
-  readonly checkpoint: string
-  readonly release: string
-}
-
-const configOf = (): string =>
-  `export default {
-  testRunner: 'vm',
-  plugins: [],
-  reporters: ['json'],
-  jsonReporter: { fileName: '${REPORT_FILE}' },
-  checkers: [],
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'perTest',
-  concurrency: 1,
-  cleanTempDir: 'always',
-  thresholds: { high: 80, low: 60, break: null },
-  incremental: true,
-  incrementalFile: '${INCREMENTAL_FILE}',
-}
-`
-
-const HOLD_HELPER = [
-  "import { existsSync, readFileSync } from 'node:fs'",
-  '',
-  'export const holdWhenCheckpointSettled = (checkpoint, release) => {',
-  '  if (existsSync(release)) {',
-  '    return',
-  '  }',
-  '  let settled = false',
-  '  try {',
-  "    const report = JSON.parse(readFileSync(checkpoint, 'utf8'))",
-  '    settled = Object.values(report.files ?? {}).some((file) =>',
-  '      (file.mutants ?? []).some((mutant) =>',
-  "        mutant.status !== 'Pending' && (mutant.subsumption === undefined || mutant.subsumption === null)",
-  '      )',
-  '    )',
-  '  } catch {',
-  '    settled = false',
-  '  }',
-  '  if (!settled) {',
-  '    return',
-  '  }',
-  '  while (!existsSync(release)) {',
-  '    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)',
-  '  }',
-  '}',
-  '',
-].join('\n')
-
-const MATH_TEST = ({ log, checkpoint, release }: AgreementHold): string =>
-  [
-    "import { appendFileSync } from 'node:fs'",
-    "import { expect, test } from 'vitest'",
-    "import math from '../src/math.js'",
-    "import { holdWhenCheckpointSettled } from './hold.mjs'",
-    '',
-    `const LOG = ${JSON.stringify(log)}`,
-    `const CHECKPOINT = ${JSON.stringify(checkpoint)}`,
-    `const RELEASE = ${JSON.stringify(release)}`,
-    '',
-    "test('adds two numbers', () => {",
-    "  appendFileSync(LOG, 'adds two numbers\\n')",
-    '  holdWhenCheckpointSettled(CHECKPOINT, RELEASE)',
-    '  expect(math.add(1, 2)).toBe(3)',
-    '})',
-    '',
-  ].join('\n')
-
-const SIGN_TEST = ({ checkpoint, release }: AgreementHold): string =>
-  [
-    "import { expect, test } from 'vitest'",
-    "import signModule from '../src/sign.js'",
-    "import { holdWhenCheckpointSettled } from './hold.mjs'",
-    '',
-    `const CHECKPOINT = ${JSON.stringify(checkpoint)}`,
-    `const RELEASE = ${JSON.stringify(release)}`,
-    '',
-    "test('names positive values', () => {",
-    '  holdWhenCheckpointSettled(CHECKPOINT, RELEASE)',
-    "  expect(signModule.sign(1)).toBe('positive')",
-    '})',
-    '',
-  ].join('\n')
-
-export const agreementProjectFiles = (hold: AgreementHold): ProjectFiles => [
-  ['package.json', '{ "type": "commonjs" }\n'],
-  ['stryker.config.mjs', configOf()],
-  [
-    'src/math.js',
-    ['function add(left, right) {', '  return left + right;', '}', '', 'module.exports = { add };', '']
-      .join('\n'),
-  ],
-  [
-    'src/sign.js',
-    [
-      'function sign(value) {',
-      '  if (value > 0) {',
-      "    return 'positive';",
-      '  }',
-      "  return 'negative';",
-      '}',
-      '',
-      'module.exports = { sign };',
-      '',
-    ].join('\n'),
-  ],
-  [
-    'src/label.js',
-    ['function label() {', "  return 'left' + 'right';", '}', '', 'module.exports = { label };', '']
-      .join('\n'),
-  ],
-  ['test/hold.mjs', HOLD_HELPER],
-  ['test/math.test.mjs', MATH_TEST(hold)],
-  ['test/sign.test.mjs', SIGN_TEST(hold)],
-]
+export const rememberableSettledMutantIdsOfCheckpoint = (text: string): readonly string[] =>
+  Option.match(decodeCheckpointProbe(text), {
+    onNone: (): readonly string[] => [],
+    onSome: (checkpoint) =>
+      Object.values(checkpoint.files).flatMap((file) =>
+        file.mutants
+          .filter((mutant) =>
+            mutant.status !== 'Pending' && (mutant.subsumption === undefined || mutant.subsumption === null)
+          )
+          .map((mutant) => mutant.id)
+      ),
+  })
 
 const VerdictReportProbe = S.Struct({
   files: S.Record(

@@ -1,6 +1,7 @@
 export * from './fixtures/annotation-oracle.fixture.js'
 export * from './fixtures/integration-harness.fixture.js'
 export * from './fixtures/machine-stream.fixture.js'
+export * from './fixtures/run-agreement.fixture.js'
 export * from './fixtures/run-artifacts.fixture.js'
 export * from './fixtures/run-event-kinds.fixture.js'
 export * from './fixtures/stryker-trace.fixture.js'
