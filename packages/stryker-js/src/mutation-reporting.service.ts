@@ -1050,9 +1050,11 @@ if (import.meta.vitest !== void 0) {
       const names = [`C:/src/${id}.ts`, name]
       const { present } = subject(new Map([[name, file]]), names, '\\')
       const sources = HashMap.fromIterable(present.map((file) => [file.name, source] as const))
-      return present.length === names.length &&
-        present.every((entry) => entry.name === name) &&
-        Option.getOrUndefined(HashMap.get(sources, name)) === source
+      return [
+        present.length === names.length,
+        present.every((entry) => entry.name === name),
+        Option.getOrUndefined(HashMap.get(sources, name)) === source,
+      ].every((condition) => condition)
     },
   )
 

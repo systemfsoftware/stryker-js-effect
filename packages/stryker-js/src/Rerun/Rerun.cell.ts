@@ -137,9 +137,10 @@ if (import.meta.vitest !== void 0) {
       const holds = (result: Result.Result<ReadonlyArray<typeof PriorMutantShape.Type>, S.SchemaError>, root: string) =>
         Result.isSuccess(result) &&
         result.success.some((prior) => prior.fileName === `${root}/src/a.ts` && prior.relativeFileName === 'src/a.ts')
-      return holds(subject(text, `C:\\work\\${id}`, '\\'), `C:/work/${id}`) &&
-        holds(subject(text, `/work/${id}`, '/'), `/work/${id}`) &&
-        Result.isFailure(subject(text, `/work/${id}\\nested`, '/'))
+      const windowsHolds = holds(subject(text, `C:\\work\\${id}`, '\\'), `C:/work/${id}`)
+      const posixHolds = holds(subject(text, `/work/${id}`, '/'), `/work/${id}`)
+      const invalidRefused = Result.isFailure(subject(text, `/work/${id}\\nested`, '/'))
+      return [windowsHolds, posixHolds, invalidRefused].every((condition) => condition)
     },
   )
 }
