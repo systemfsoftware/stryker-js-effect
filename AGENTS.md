@@ -21,7 +21,7 @@ An Effect-based fork of StrykerJS: mutation testing for TypeScript, shipped as t
 | `packages/stryker-js-html-reporter`                | The HTML report                                                                                        |
 | `packages/frameworks/*`, `packages/ignorers/*`     | Framework format plugins (Angular, Svelte) and ignorers that drop equivalent mutants                   |
 | `packages/toolchain/*`                             | Shared tsdown, vitest, oxlint and Stryker presets                                                      |
-| `test/e2e`, `test/e2e-core`                        | The end-to-end lane: the shipped `stryker` package run in microVMs against fixtures                    |
+| `test/integration`                                 | The integration suite: the shipped `stryker` package run on the host against fixtures                  |
 | `repos/`                                           | Vendored reference subtrees (`subtrees.toml`); read them for upstream source, never edit or build them |
 | `docs/plans`, `docs/solutions`                     | Plans (point-in-time records and decisions), solved problems                                           |
 
@@ -36,7 +36,7 @@ pnpm check:full      # the same over every package, as the merge queue and main 
 pnpm exec turbo run test --filter <package>   # one package's suite, after building what it depends on
 pnpm --filter <package> api:update            # regenerate etc/*.api.md after a change to a published surface
 pnpm format          # dprint fmt
-pnpm lgtm:up && pnpm test:e2e   # the e2e lane: needs /dev/kvm; see test/e2e/AGENTS.md for its environment
+pnpm exec turbo run test --filter @systemfsoftware/stryker-integration   # the shipped CLI against fixtures; see test/integration/README.md
 ```
 
 A check that fails prints what failed and the command that reproduces it locally; run that command before changing anything. Everything above runs inside the dev shell.
@@ -59,11 +59,11 @@ This repository is public. Nothing from a private repository enters it: no priva
 - A solved problem worth knowing next time becomes a `docs/solutions/<category>/<slug>.md` record with `title`, `module`, `tags` and `problem_type` frontmatter, in the same change as its fix. Categories: `architecture-patterns`, `best-practices`, `build-errors`, `performance-issues`, `runtime-errors`, `security-issues`, `test-failures`, `tooling-decisions`, `workflow-issues`.
 - A change to a publishable package carries a change intent in `.changeset/` (`pnpm change`); a break bumps `major`, or `minor` while the package is `0.x`. Never hand-edit versions, `CHANGELOG.md` or `.changeset/ledger.yaml`; the release workflow owns them.
 - A pull request title is a conventional commit typed by intent, with the narrowest useful scope.
-- Diagnose an end-to-end or mutation failure from its exported traces, never by adding print statements or retrying until it passes: CI uploads each leg's `e2e-telemetry-*` artifact, and `pnpm lgtm:up` serves traces locally. `test/e2e/README.md` has the runbook.
+- Diagnose an integration or mutation failure from its exported traces, never by adding print statements or retrying until it passes: a broken trace contract writes the captured spans under `test/integration/artifacts/traces/`. `test/integration/README.md` has the runbook.
 - A failure whose cause lies in a library this repository depends on from systemfsoftware (effect-gherkin-spec, trace-spec, the vitest, tsdown and oxlint presets, effect-cell-types) is fixed in that library's repository, not worked around here.
 
 ## CI
 
 - `ci.yml` calls the organization's shared CI workflow; its `checks / check` job runs `pnpm check:full` on a Mergify queue draft (`mergify/merge-queue/*`) and on a push to main, and is the required status check. A pull request head runs no checks: review alone admits a pull request to the queue, whose draft must pass `check` before merge. Renaming or splitting that job renames the required check in the same change.
-- The e2e and mutation lanes each run in their own workflow and never inside `check`: they need KVM, a collector or a released CLI that `check` does not have.
+- The integration suite runs inside `check` as its package's `test` script. The mutation lane runs in its own workflow and never inside `check`: it needs a released CLI that `check` does not have.
 - What a CI job may check follows the ci-workflows pack.
