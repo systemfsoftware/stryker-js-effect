@@ -21,10 +21,14 @@ export const cloneFixtureWorkspace = (
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const random = yield* SecureRandom.SecureRandom
-    const runRoot = path.join(tmpdir(), 'stryker-integration-runs', yield* random.uuidV4())
+    // Worker Unix sockets live under TMPDIR and Linux caps a socket path at 108 bytes.
+    const runRoot = path.join(
+      tmpdir(),
+      `sji-${(yield* random.uuidV4()).replaceAll('-', '').slice(0, 8)}`,
+    )
     const workspaceDirectory = path.join(runRoot, fixtureId)
-    const homeDirectory = path.join(runRoot, 'home')
-    const tmpDirectory = path.join(runRoot, 'tmp')
+    const homeDirectory = path.join(runRoot, 'h')
+    const tmpDirectory = path.join(runRoot, 't')
     const acquire = Effect.gen(function*() {
       yield* fs.makeDirectory(runRoot, { recursive: true })
       yield* fs.makeDirectory(homeDirectory)

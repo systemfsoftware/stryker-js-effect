@@ -11,7 +11,6 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
-import type { PlatformError } from 'effect/PlatformError'
 import * as Result from 'effect/Result'
 
 const Feature = makeFeature({ it })
@@ -24,10 +23,7 @@ const WORKSPACE_URL = new URL('../../../pnpm-workspace.yaml', import.meta.url)
 
 const MANIFEST_FILE = 'package.json'
 
-const manifestsUnder = (
-  root: string,
-  relativeDirectory: string,
-): Effect.Effect<ReadonlyArray<string>, PlatformError, FileSystem.FileSystem | Path.Path> =>
+const manifestsUnder = (root: string, relativeDirectory: string) =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
