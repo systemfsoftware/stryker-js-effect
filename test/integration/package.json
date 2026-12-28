@@ -1,0 +1,52 @@
+{
+  "name": "@systemfsoftware/stryker-integration",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Host-process integration tests for the shipped stryker CLI and plugins, with child-process Istanbul coverage",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/systemfsoftware/stryker-js-effect.git",
+    "directory": "test/integration"
+  },
+  "type": "module",
+  "scripts": {
+    "fixtures:lock": "tsx --conditions=@systemfsoftware/source scripts/lock-fixtures.ts",
+    "lint": "f=${OXLINT_FORMAT:-${AGENT:+agent}}; effect-tsgo oxlint . --format=${f:-default}",
+    "test": "vitest run && tsx scripts/assert-coverage.ts",
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/tsgo": "catalog:",
+    "@systemfsoftware/differential-spec": "catalog:",
+    "@systemfsoftware/effect-cell-types": "catalog:",
+    "@systemfsoftware/effect-gherkin-spec": "catalog:",
+    "@systemfsoftware/oxlint-config-recommended": "catalog:",
+    "@systemfsoftware/stryker-js": "workspace:^",
+    "@systemfsoftware/stryker-js-cli-contract": "workspace:^",
+    "@systemfsoftware/stryker-js-instrumenter": "workspace:^",
+    "@systemfsoftware/stryker-js-plugin-interface": "workspace:^",
+    "@systemfsoftware/stryker-js-typescript-checker": "workspace:^",
+    "@systemfsoftware/stryker-js-vitest-runner": "workspace:^",
+    "@systemfsoftware/stryker-package": "workspace:^",
+    "@systemfsoftware/stryker-process-coverage": "workspace:^",
+    "@systemfsoftware/trace-spec": "catalog:",
+    "@systemfsoftware/trace-taxonomy": "catalog:",
+    "@systemfsoftware/tsconfig": "catalog:",
+    "@systemfsoftware/vitest": "catalog:",
+    "@systemfsoftware/vitest-config": "workspace:^",
+    "@types/node": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "effect": "catalog:",
+    "fast-check": "catalog:",
+    "oxlint": "catalog:",
+    "ts-morph": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.13.1 || >=26.0.0"
+  }
+}

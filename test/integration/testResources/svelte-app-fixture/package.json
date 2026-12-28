@@ -1,0 +1,15 @@
+{
+  "name": "svelte-app-fixture",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@systemfsoftware/effect-cell-types": "catalog:",
+    "@testing-library/svelte": "catalog:",
+    "effect": "catalog:",
+    "jsdom": "catalog:",
+    "svelte": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
