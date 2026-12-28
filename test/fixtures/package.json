@@ -6,6 +6,19 @@
   "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
-    "@systemfsoftware/stryker-js": "workspace:^"
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@systemfsoftware/effect-cell-types": "catalog:",
+    "@systemfsoftware/stryker-js": "workspace:^",
+    "@systemfsoftware/stryker-js-svelte": "workspace:^",
+    "@systemfsoftware/stryker-js-typescript-checker": "workspace:^",
+    "@systemfsoftware/stryker-js-vitest-runner": "workspace:^",
+    "@testing-library/svelte": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "jsdom": "catalog:",
+    "svelte": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

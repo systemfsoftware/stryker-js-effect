@@ -213,6 +213,17 @@ const rewriteStagedManifests = (label: string, fixtureDir: string, catalogs: Wor
     )
   })
 
+const isSampleApp = (directory: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const info = yield* Effect.option(fs.stat(directory))
+    if (!Option.exists(info, (entry) => entry.type === 'Directory')) {
+      return false
+    }
+    return yield* fs.exists(path.join(directory, MANIFEST_FILE_NAME))
+  })
+
 const listFixtureIds = (environment: BakeEnvironment) =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
@@ -221,8 +232,8 @@ const listFixtureIds = (environment: BakeEnvironment) =>
     const kept = yield* Effect.forEach(
       entries,
       (entry) =>
-        Effect.map(fs.exists(path.join(environment.resourcesDir, entry, MANIFEST_FILE_NAME)), (exists) =>
-          Boolean.match(exists, {
+        Effect.map(isSampleApp(path.join(environment.resourcesDir, entry)), (isFixture) =>
+          Boolean.match(isFixture, {
             onTrue: () => [entry],
             onFalse: () => [],
           })),
