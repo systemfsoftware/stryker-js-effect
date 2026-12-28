@@ -18,7 +18,7 @@ export class StatusClosureCommand
   static readonly [Workflow.InstrumentationBrand] = {} as const
 }
 
-const StatusClosureTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-integration/StatusClosure')
+const StatusClosureTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-oracle/StatusClosure')
 type StatusClosureTypeId = typeof StatusClosureTypeId
 
 export class StatusClosure extends S.TaggedClass<StatusClosure, { readonly brand: unique symbol }>()('StatusClosure', {

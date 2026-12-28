@@ -140,13 +140,13 @@ export const rewriteSourceMap = (
   }
 }
 
-const readSourceMap = (file: string): InputSourceMap | undefined => {
+const SOURCE_MAPPING_URL_COMMENT = /(?:\/\/[@#]\s*sourceMappingURL=|\/\*[@#]\s*sourceMappingURL=)/
+
+const hasSourceMappingUrl = (source: string): boolean => SOURCE_MAPPING_URL_COMMENT.test(source)
+
+const readSourceMap = (file: string): InputSourceMap => {
   const mapFile = `${file}.map`
   if (!existsSync(mapFile)) {
-    const name = file.slice(file.lastIndexOf('/') + 1)
-    if (name.startsWith('rolldown-runtime')) {
-      return undefined
-    }
     throw new Error(`coverage loader: missing source map ${mapFile}; build product bundles with sourcemap enabled`)
   }
   const parsed: unknown = JSON.parse(readFileSync(mapFile, 'utf8'))
@@ -190,10 +190,10 @@ export const load = async (
   if (source === undefined) {
     return loaded
   }
-  const readMap = readSourceMap(file)
-  if (readMap === undefined) {
+  if (!hasSourceMappingUrl(source)) {
     return loaded
   }
+  const readMap = readSourceMap(file)
   const map = withoutSourcesContent(rewriteSourceMap(readMap, file))
   const instrumenter = createInstrumenter({
     produceSourceMap: true,

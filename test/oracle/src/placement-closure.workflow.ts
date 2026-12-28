@@ -18,7 +18,7 @@ export class PlacementClosureCommand
   static readonly [Workflow.InstrumentationBrand] = {} as const
 }
 
-const PlacementClosureTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-integration/PlacementClosure')
+const PlacementClosureTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-oracle/PlacementClosure')
 type PlacementClosureTypeId = typeof PlacementClosureTypeId
 
 export class PlacementClosure

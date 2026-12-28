@@ -21,6 +21,8 @@ import * as Path from 'effect/Path'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
+import { fixturesDirectory } from '../harness/workspace-paths.js'
+
 export interface AnnotatedRun {
   readonly fixture: string
   readonly slice: string
@@ -190,15 +192,6 @@ const comparisonOf = (input: {
   }
 }
 
-const fixtureDirectoryOf = (
-  path: Path.Path,
-  fixture: string,
-): Effect.Effect<string, AnnotationOracleUnreadable> =>
-  Effect.mapError(
-    path.fromFileUrl(new URL('../../../fixtures/', import.meta.url)),
-    (cause) => AnnotationOracleUnreadable.make({ fixture, file: '', reason: cause.message }),
-  ).pipe(Effect.map((base) => path.join(base, fixture)))
-
 const fixtureAnnotationsOf = (
   input: { readonly fixture: string; readonly report: Report.MutationTestResult },
 ): Effect.Effect<
@@ -209,7 +202,7 @@ const fixtureAnnotationsOf = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const directory = yield* fixtureDirectoryOf(path, input.fixture)
+    const directory = path.join(fixturesDirectory, input.fixture)
     const sources = yield* Effect.forEach(Object.keys(input.report.files), (file) =>
       Effect.map(
         fs.readFileString(path.join(directory, file)),

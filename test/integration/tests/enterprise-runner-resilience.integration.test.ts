@@ -152,6 +152,7 @@ Feature('Surviving worker timeouts and concurrency in an enterprise fixture', { 
               fixture: ENTERPRISE_FIXTURE_URL,
               label: 'enterprise-resilience-interrupted',
               args: ['run', RESILIENCE_SLICE, '--incremental'],
+              expectedExitCode: INTERRUPTED_EXIT_CODE,
               interrupt: {
                 afterMutantEvents: INTERRUPT_AFTER_MUTANT_EVENTS,
                 checkpointFile: CHECKPOINT_FILE,

@@ -7,6 +7,8 @@ import { WorkspaceReadFailure } from '../fixtures/harness-failure.schema.js'
 
 export interface RunWorkspace {
   readonly directory: string
+  readonly homeDirectory: string
+  readonly tmpDirectory: string
   readonly readFile: (relativePath: string) => Effect.Effect<string, WorkspaceReadFailure>
 }
 
@@ -21,8 +23,14 @@ const withinWorkspace = (directory: string, relativePath: string): string => {
   return target
 }
 
-export const makeRunWorkspace = (directory: string): RunWorkspace => ({
+export const makeRunWorkspace = (
+  directory: string,
+  homeDirectory: string,
+  tmpDirectory: string,
+): RunWorkspace => ({
   directory,
+  homeDirectory,
+  tmpDirectory,
   readFile: (relativePath: string) =>
     Effect.tryPromise({
       try: async () => await readFile(withinWorkspace(directory, relativePath), 'utf8'),

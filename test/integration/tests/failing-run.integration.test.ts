@@ -67,7 +67,13 @@ Feature('Failing a mutation run at the process boundary')
       Gherkin.Do.pipe(
         When('the CLI runs in machine mode against a fixture configured to fail during dry run')(
           'run',
-          () => runStryker({ fixture: FAILING_FIXTURE_URL, label: 'failing-fixture', args: ['run'] }),
+          () =>
+            runStryker({
+              fixture: FAILING_FIXTURE_URL,
+              label: 'failing-fixture',
+              args: ['run'],
+              expectedExitCode: FAILING_DRY_RUN_RUNTIME_ERROR_CODE,
+            }),
         ),
         Then('the process exits with the failing dry run code')((s, expect) =>
           verifyFailingDryRunExit(expect, s.run.output.result)

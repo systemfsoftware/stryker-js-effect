@@ -18,9 +18,11 @@
   "devDependencies": {
     "@effect/tsgo": "catalog:",
     "@systemfsoftware/effect-gherkin-spec": "catalog:",
+    "@systemfsoftware/stryker-fixtures": "workspace:^",
     "@systemfsoftware/stryker-js-cli-contract": "workspace:^",
     "@systemfsoftware/stryker-js-plugin-interface": "workspace:^",
     "@systemfsoftware/stryker-oracle": "workspace:^",
+    "@systemfsoftware/stryker-package": "workspace:^",
     "@systemfsoftware/stryker-process-coverage": "workspace:^",
     "@systemfsoftware/stryker-test-harness": "workspace:^",
     "@systemfsoftware/trace-spec": "catalog:",
