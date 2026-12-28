@@ -68,6 +68,7 @@ interface BakeEnvironment {
   readonly compositionCacheRoot: string
 }
 
+const STEP_LIST_PACKAGES = 'list workspace packages with pnpm'
 const STEP_DEPLOY = 'compose the built stryker package with pnpm deploy'
 const STEP_STORE = 'read the pnpm store path'
 const STEP_INSTALL = 'install a fixture with npm ci'
@@ -90,6 +91,12 @@ const STRYKER_PACKAGE_NAME = '@systemfsoftware/stryker-package'
 const STRYKER_CLI_NAME = '@systemfsoftware/stryker-js'
 
 const JsonText = Schema.fromJsonString(Schema.Json)
+
+const PnpmWorkspacePackage = Schema.Struct({
+  name: Schema.String,
+  path: Schema.String,
+})
+const PnpmWorkspaceList = Schema.fromJsonString(Schema.Array(PnpmWorkspacePackage))
 
 const jsonTextOf = (json: Schema.Json): string => `${JSON.stringify(json, null, JSON_INDENT)}\n`
 
@@ -245,51 +252,23 @@ const discoverWorkspacePackages = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const packagesRoot = path.join(environment.repoRoot, 'packages')
-    const parentRoots = [
-      packagesRoot,
-      path.join(packagesRoot, 'frameworks'),
-      path.join(packagesRoot, 'ignorers'),
-      path.join(packagesRoot, 'toolchain'),
-    ]
-    const candidateDirs = yield* Effect.forEach(
-      parentRoots,
-      (root) =>
-        Effect.map(Effect.option(fs.readDirectory(root)), (entries) =>
-          Option.match(entries, {
-            onNone: () => [],
-            onSome: (names) => names.map((name) => path.join(root, name)),
-          })),
-      { concurrency: 1 },
+    const outcome = yield* runChecked(
+      STEP_LIST_PACKAGES,
+      ['pnpm', 'list', '--recursive', '--depth', '-1', '--json'],
+      environment.repoRoot,
     )
-    const allCandidates = candidateDirs.flat()
-    const manifestCandidates = yield* Effect.forEach(
-      allCandidates,
-      (dir) =>
-        Effect.gen(function*() {
-          const info = yield* Effect.option(fs.stat(dir))
-          if (!Option.exists(info, (entry) => entry.type === 'Directory')) {
-            return []
-          }
-          const exists = yield* fs.exists(path.join(dir, MANIFEST_FILE_NAME))
-          return Boolean.match(exists, {
-            onTrue: () => [dir],
-            onFalse: () => [],
-          })
-        }),
-      { concurrency: TREE_CONCURRENCY },
-    )
+    const listed = yield* Schema.decodeEffect(PnpmWorkspaceList)(outcome.stdout).pipe(Effect.orDie)
     const packages = yield* Effect.forEach(
-      manifestCandidates.flat(),
-      (dir) =>
+      listed.filter((entry) => path.resolve(entry.path) !== path.resolve(environment.repoRoot)),
+      (entry) =>
         Effect.gen(function*() {
+          const dir = entry.path
           const manifestPath = path.join(dir, MANIFEST_FILE_NAME)
           const bytes = yield* fs.readFile(manifestPath)
           const manifest = yield* Effect.fromResult(
             parseFixtureManifest(path.relative(environment.repoRoot, manifestPath), bytes),
           )
-          const name = manifest['name']
-          return typeof name === 'string' ? [{ name, dir, manifest }] : []
+          return [{ name: entry.name, dir, manifest }]
         }),
       { concurrency: 1 },
     )
@@ -737,9 +716,10 @@ const bake = (environment: BakeEnvironment): Effect.Effect<BakeOutcome, HarnessE
     const packages = yield* discoverWorkspacePackages(environment)
     const closure = composeClosureOf(packages, STRYKER_PACKAGE_NAME)
     if (closure.length === 0) {
+      const composition = packages.find((pkg) => pkg.name === STRYKER_PACKAGE_NAME)
       return yield* Effect.fail(
         new CompositionMissingFailure({
-          path: path.join(environment.repoRoot, 'packages', 'stryker-package', 'package.json'),
+          path: path.join(composition?.dir ?? environment.repoRoot, MANIFEST_FILE_NAME),
         }),
       )
     }

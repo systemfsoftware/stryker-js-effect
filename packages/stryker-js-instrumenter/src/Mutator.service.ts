@@ -1547,7 +1547,7 @@ export interface MutatorSelection {
  * never depends on how a config happened to spell the list; a name listed
  * twice selects its entry once. A name the loaded catalogs do not declare
  * opt-in selects nothing here; the refusal lives in `decodeMutatorSelection`
- * (packages/stryker-js/src/decode-mutator-selection.workflow.ts), which runs
+ * (apps/stryker-js/src/decode-mutator-selection.workflow.ts), which runs
  * before instrumentation and fails the run for an unknown or default-tier
  * name, because a typo that silently enables nothing removes mutants and
  * raises the score.

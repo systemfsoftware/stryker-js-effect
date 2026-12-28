@@ -10,6 +10,7 @@ import {
   stepsOf,
   verdictOf,
 } from './drop-audit-verdict.ts'
+import { applicationDirectoryOf } from './workspace-config.ts'
 
 const run: Run = {
   runId: '123',
@@ -96,8 +97,12 @@ Deno.test('a failed audit reproduces from the workspace root with this run matri
     next.endsWith(
       'Reproduce with: gh run download 123 -R o/r -n kill-matrix-9 -D kill-matrix' +
         ' && pnpm install --frozen-lockfile' +
-        ' && pnpm exec turbo run build --filter=./packages/a --filter=./packages/b --filter=./packages/stryker-js' +
-        ' && node packages/stryker-js/dist/main.mjs audit --matrix kill-matrix --projects packages/b,packages/a' +
+        ` && pnpm exec turbo run build --filter=./packages/a --filter=./packages/b --filter=./${
+          applicationDirectoryOf('@systemfsoftware/stryker-js')
+        }` +
+        ` && node ${
+          applicationDirectoryOf('@systemfsoftware/stryker-js')
+        }/dist/main.mjs audit --matrix kill-matrix --projects packages/b,packages/a` +
         ' --out reports/audit.json',
     ),
     `the reproduce command is the job's own: ${next}`,

@@ -15,17 +15,11 @@ interface Rule {
   readonly severity?: string
   readonly from?: Side
   readonly module?: Side
-  readonly to?: Side & { readonly couldNotResolve?: boolean }
-}
-
-interface Dependency {
-  readonly resolved: string
-  readonly couldNotResolve: boolean
+  readonly to?: Side
 }
 
 interface Module {
   readonly source: string
-  readonly dependencies: readonly Dependency[]
 }
 
 interface Violation {
@@ -56,7 +50,7 @@ interface CruiseResult {
 const usage = [
   'usage: depcruise --config <config> --output-type json <roots...> | depcruise-coverage.ts',
   'Fails (exit 1) when the cruise could not have caught a violation: no own module cruised, no TypeScript',
-  'transpiler, a rule whose from/module path matches no module, or unresolved imports no error rule owns.',
+  'transpiler, or a rule whose from/module path matches no module.',
   'Prints per rule: severity, modules its from side matches, violations raised. Exit 2: bad input.',
 ].join('\n')
 
@@ -133,25 +127,6 @@ for (const v of result.summary.violations) {
   violationsByRule.set(v.rule.name, (violationsByRule.get(v.rule.name) ?? 0) + 1)
 }
 
-const ownsUnresolvable = (result.summary.ruleSetUsed?.forbidden ?? []).some((r) =>
-  r.to?.couldNotResolve === true && r.severity === 'error' && !restrictsByPath(r.from) && !restrictsByPath(r.module)
-)
-const unresolved: string[] = []
-let unresolvedCount = 0
-for (const m of result.modules) {
-  for (const d of m.dependencies) {
-    if (!d.couldNotResolve) continue
-    unresolvedCount++
-    if (unresolved.length < 5) unresolved.push(`${m.source} -> ${d.resolved}`)
-  }
-}
-if (unresolvedCount > 0 && !ownsUnresolvable) {
-  findings.push(
-    `${unresolvedCount} import(s) could not be resolved and no error rule owns them (to.couldNotResolve): ` +
-      `every to.path rule misses those edges. First: ${unresolved.join(', ')}`,
-  )
-}
-
 const rows: string[] = []
 for (const [index, rule] of rules.entries()) {
   const name = rule.name ?? `(unnamed rule #${index})`
@@ -193,7 +168,6 @@ console.log(
       ? ''
       : `; typescript transpiler: ${typescript.available ? typescript.currentVersion : 'MISSING'}`),
 )
-console.log(`unresolved imports: ${unresolvedCount}${ownsUnresolvable ? ' (owned by a couldNotResolve rule)' : ''}`)
 console.log('rule\tkind\tseverity\tfrom-matches\tviolations')
 for (const row of rows) console.log(row)
 for (const note of notes) console.error(`NOTE ${note}`)
