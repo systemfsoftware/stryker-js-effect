@@ -847,7 +847,7 @@
   ],
   "workspaces": {
     "settings": {
-      "test/fixtures/*": {
+      "test/fixtures": {
         "ignoreDependencies": [
           "@systemfsoftware/stryker-js"
         ]
