@@ -207,19 +207,29 @@ const decodeCheckpointProbe = S.decodeOption(
       files: S.Record(
         S.String,
         S.Struct({
-          mutants: S.Array(S.Struct({ id: S.String, status: S.String })),
+          mutants: S.Array(
+            S.Struct({
+              id: S.String,
+              status: S.String,
+              subsumption: S.optional(S.Json),
+            }),
+          ),
         }),
       ),
     }),
   ),
 )
 
-export const settledMutantIdsOfCheckpoint = (text: string): readonly string[] =>
+export const rememberableSettledMutantIdsOfCheckpoint = (text: string): readonly string[] =>
   Option.match(decodeCheckpointProbe(text), {
     onNone: (): readonly string[] => [],
     onSome: (checkpoint) =>
       Object.values(checkpoint.files).flatMap((file) =>
-        file.mutants.filter((mutant) => mutant.status !== 'Pending').map((mutant) => mutant.id)
+        file.mutants
+          .filter((mutant) =>
+            mutant.status !== 'Pending' && (mutant.subsumption === undefined || mutant.subsumption === null)
+          )
+          .map((mutant) => mutant.id)
       ),
   })
 
@@ -245,7 +255,7 @@ export const runCliKilledAtSettledMutant = ({
         fs.readFileString(checkpointFile).pipe(
           Effect.orElseSucceed(() => ''),
           Effect.flatMap((text) =>
-            settledMutantIdsOfCheckpoint(text).length > 0
+            rememberableSettledMutantIdsOfCheckpoint(text).length > 0
               ? Effect.succeed(true)
               : attempts <= 0
               ? Effect.succeed(false)

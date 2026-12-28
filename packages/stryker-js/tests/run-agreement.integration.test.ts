@@ -15,10 +15,10 @@ import {
   type CliOutcome,
   INCREMENTAL_FILE,
   logFile,
+  rememberableSettledMutantIdsOfCheckpoint,
   REPORT_FILE,
   runCli,
   runCliKilledAtSettledMutant,
-  settledMutantIdsOfCheckpoint,
   writeFiles,
   writeProject,
 } from './__fixtures__/cli-project.fixture.js'
@@ -201,10 +201,11 @@ interface AgreementObservation {
   readonly resumedKilledAfterSettled: boolean
   readonly resumedSettledMutants: number
   readonly resumedReusedCount: number
+  readonly resumedRefusals: readonly (readonly [string, number])[]
   readonly warmReused: number
   readonly warmRan: number
   readonly warmRefusedTotal: number
-  readonly warmRefusalReasons: readonly string[]
+  readonly warmRefusals: readonly (readonly [string, number])[]
   readonly isolatedTimeoutReruns: number
 }
 
@@ -284,12 +285,13 @@ const observeAllModes = (
     const checkpointText = yield* fs.readFileString(path.join(root, INCREMENTAL_FILE)).pipe(
       Effect.orElseSucceed(() => ''),
     )
-    const settledBeforeKill = settledMutantIdsOfCheckpoint(checkpointText)
+    const settledBeforeKill = rememberableSettledMutantIdsOfCheckpoint(checkpointText)
     const finishedBeforeKill = yield* fs.exists(path.join(root, REPORT_FILE))
     yield* setRelease(fixture.release, true)
     const resumedOutcome = yield* requireSuccess('resumed', yield* runCli({ root, args: ['run'] }))
     const resumed = yield* checkMode('resumed', root, cleanText, yield* requireReportText(root))
     const resumedReuse = reuseOf(resumedOutcome.stdout)
+    const resumedRefusals = refusalEntriesOf(resumedReuse)
 
     yield* resetState(fixture)
     yield* setRelease(fixture.release, true)
@@ -313,10 +315,11 @@ const observeAllModes = (
       resumedKilledAfterSettled: killedMidRun && !finishedBeforeKill && settledBeforeKill.length > 0,
       resumedSettledMutants: settledBeforeKill.length,
       resumedReusedCount: resumedReuse?.reused ?? -1,
+      resumedRefusals,
       warmReused: warmReuse?.reused ?? -1,
       warmRan: warmReuse?.ran ?? -1,
       warmRefusedTotal: warmRefusals.reduce((total, [, count]) => total + count, 0),
-      warmRefusalReasons: warmRefusals.map(([reason]) => reason),
+      warmRefusals,
       isolatedTimeoutReruns: sharded.isolatedTimeoutReruns + resumed.isolatedTimeoutReruns +
         warm.isolatedTimeoutReruns,
     }
@@ -393,9 +396,10 @@ Feature('Run-agreement across clean, sharded, resumed and warm runs', { timeout:
         )((s, expect) => {
           const observed = s.observed
           const cleanCount = observed.cleanMutantCount
-          console.log(
-            `run agreement: ${observed.isolatedTimeoutReruns} isolated timeout rerun(s); warm reused ${observed.warmReused} and ran ${observed.warmRan} of ${cleanCount}`,
-          )
+          const resumedUnsettled = cleanCount - 1 - observed.resumedSettledMutants
+          const expectedResumedRefusals: readonly (readonly [string, number])[] = resumedUnsettled > 0
+            ? [['decidedPerRun', 1], ['noPriorRecord', resumedUnsettled]]
+            : [['decidedPerRun', 1]]
           return expect({
             cleanStatusesPresent: {
               killed: observed.cleanStatuses.includes('Killed'),
@@ -415,10 +419,12 @@ Feature('Run-agreement across clean, sharded, resumed and warm runs', { timeout:
             resumedKilledAfterSettled: observed.resumedKilledAfterSettled,
             resumedSettledMutantsPositive: observed.resumedSettledMutants > 0,
             resumedReusedSettled: observed.resumedReusedCount > 0,
+            resumedReusedAllSettled: observed.resumedReusedCount === observed.resumedSettledMutants,
+            resumedRefusals: observed.resumedRefusals,
             warmReused: observed.warmReused,
             warmRan: observed.warmRan,
             warmPartition: observed.warmReused + observed.warmRan,
-            warmNonTimeoutRefusals: observed.warmRefusalReasons.filter((reason) => reason !== 'timeoutUnreproduced'),
+            warmRefusals: observed.warmRefusals,
           }).toEqual({
             cleanStatusesPresent: { killed: true, survived: true, noCoverage: true },
             cleanHasMutants: true,
@@ -432,10 +438,12 @@ Feature('Run-agreement across clean, sharded, resumed and warm runs', { timeout:
             resumedKilledAfterSettled: true,
             resumedSettledMutantsPositive: true,
             resumedReusedSettled: true,
+            resumedReusedAllSettled: true,
+            resumedRefusals: expectedResumedRefusals,
             warmReused: cleanCount - observed.warmRan,
             warmRan: observed.warmRefusedTotal,
             warmPartition: cleanCount,
-            warmNonTimeoutRefusals: [],
+            warmRefusals: [['decidedPerRun', 1]],
           })
         }),
       ),
