@@ -201,6 +201,64 @@ export const runCliKilledAtFirstMutant = ({ root, args, mode = 'machine' }: Omit
     }),
   ).pipe(Effect.orDie)
 
+const decodeCheckpointProbe = S.decodeOption(
+  S.fromJsonString(
+    S.Struct({
+      files: S.Record(
+        S.String,
+        S.Struct({
+          mutants: S.Array(S.Struct({ id: S.String, status: S.String })),
+        }),
+      ),
+    }),
+  ),
+)
+
+export const settledMutantIdsOfCheckpoint = (text: string): readonly string[] =>
+  Option.match(decodeCheckpointProbe(text), {
+    onNone: (): readonly string[] => [],
+    onSome: (checkpoint) =>
+      Object.values(checkpoint.files).flatMap((file) =>
+        file.mutants.filter((mutant) => mutant.status !== 'Pending').map((mutant) => mutant.id)
+      ),
+  })
+
+export const runCliKilledAtSettledMutant = ({
+  root,
+  args,
+  mode = 'machine',
+  incrementalFile = INCREMENTAL_FILE,
+}: Omit<CliRun, 'cli'> & { readonly incrementalFile?: string }): Effect.Effect<
+  boolean,
+  never,
+  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
+> =>
+  Effect.scoped(
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const handle = yield* startCli(BUILT_CLI, root, args, mode)
+      yield* Effect.forkScoped(handle.stderr.pipe(Stream.runDrain))
+      yield* Effect.forkScoped(handle.stdout.pipe(Stream.runDrain))
+      const checkpointFile = path.join(root, incrementalFile)
+      const waitForSettled = (attempts: number): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+        fs.readFileString(checkpointFile).pipe(
+          Effect.orElseSucceed(() => ''),
+          Effect.flatMap((text) =>
+            settledMutantIdsOfCheckpoint(text).length > 0
+              ? Effect.succeed(true)
+              : attempts <= 0
+              ? Effect.succeed(false)
+              : Effect.andThen(Effect.sleep(50), waitForSettled(attempts - 1))
+          ),
+        )
+      const sawSettled = yield* waitForSettled(3600)
+      yield* Effect.ignore(handle.kill({ killSignal: 'SIGKILL' }))
+      yield* Effect.ignore(handle.exitCode)
+      return sawSettled
+    }),
+  ).pipe(Effect.orDie)
+
 const decodeReport = S.decodeUnknownOption(S.fromJsonString(Report.MutationTestResult))
 
 export const scoredMutantsOf = (
