@@ -32,13 +32,13 @@ module.exports = {
     {
       name: 'no-dev-dependency-in-production-code',
       comment:
-        'Production source imports only dependencies, never devDependencies. Packages that inline their runtime closure from devDependencies (stryker-js, stryker-js-vitest-runner, stryker-js-typescript-checker) are exempt.',
+        'Production source imports only dependencies, never devDependencies. Packages that inline their runtime closure from devDependencies (stryker-js, stryker-js-vitest-runner, stryker-js-typescript-checker, toolchain/process-coverage) are exempt.',
       severity: 'error',
       from: {
         path: productionSource,
         pathNot: [
           notProductionTest,
-          '^packages/(?:stryker-js|stryker-js-vitest-runner|stryker-js-typescript-checker)/',
+          '^packages/(?:stryker-js|stryker-js-vitest-runner|stryker-js-typescript-checker|toolchain/process-coverage)/',
         ],
       },
       to: {
@@ -60,11 +60,13 @@ module.exports = {
       to: { path: workspaceRoot, pathNot: '^$1/', dependencyTypes: ['local'] },
     },
     {
-      name: 'e2e-reaches-no-stryker-implementation',
+      name: 'integration-reaches-no-stryker-implementation',
       comment:
-        'The e2e lane decodes the packed CLI through contracts and never imports a Stryker implementation package.',
+        'The integration suite decodes the packed CLI through contracts and never imports a Stryker implementation package.',
       severity: 'error',
-      from: { path: '^(?:test/e2e/tests|test/e2e-core/src)/' },
+      from: {
+        path: '^test/integration/tests/',
+      },
       to: { path: strykerImplementationPackage },
     },
     {
@@ -79,7 +81,7 @@ module.exports = {
     doNotFollow: { path: 'node_modules' },
     exclude: {
       path:
-        '^(?:(?:packages|test)/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+)/(?:dist|build|coverage)|test/e2e/(?:testResources|scripts))/',
+        '^(?:(?:packages|test)/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+)/(?:dist|build|coverage)|test/fixtures)/',
     },
     tsPreCompilationDeps: 'specify',
     enhancedResolveOptions: {

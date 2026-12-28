@@ -82,18 +82,6 @@
       ],
       "cache": true
     },
-    "test:e2e": {
-      "cache": false,
-      "dependsOn": [
-        "^build"
-      ],
-      "passThroughEnv": [
-        "CI",
-        "OTEL_ENABLED",
-        "OTEL_EXPORTER_OTLP_ENDPOINT",
-        "OTEL_SERVICE_NAME"
-      ]
-    },
     "lint": {
       "inputs": [
         "$TURBO_DEFAULT$",

@@ -82,7 +82,6 @@
               self.packages.${system}.gritlint
               pkgs.nodejs_26
               pkgs.deno
-              pkgs.process-compose
               pkgs.pnpm_12
               # version-management and github-release-management, which the
               # reusable release workflow runs through `nix develop --command`
