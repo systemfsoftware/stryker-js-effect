@@ -1,10 +1,6 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
-import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
-import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Match from 'effect/Match'
@@ -70,7 +66,8 @@ const LOCKFILE_NAMES: readonly string[] = [
 
 const NODE_MAJOR = globalThis.process.versions.node.split('.')[0] ?? ''
 
-export const sha256HexOf = (content: string): string => bytesToHex(sha256(utf8ToBytes(content)))
+export const sha256HexOf = (content: string): string =>
+  globalThis.process.getBuiltinModule('node:crypto').createHash('sha256').update(content).digest('hex')
 
 const isJsonObject = (value: Json): value is JsonObject => Match.record(value)
 
@@ -403,64 +400,22 @@ const filesOfEntry = Effect.fnUntraced(function*(
     : [pathService.normalize(entry)]
 })
 
-const hexOf = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-
-const sha256HexOfBytes = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> => {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
-  return hexOf(new Uint8Array(digest))
-}
-
-const sha256HexOfFiles = (
-  manifestPath: string,
-  manifestText: string,
-  files: ReadonlyArray<string>,
-  contents: ReadonlyArray<Uint8Array>,
-): Effect.Effect<string, EngineIdentityUnreadable> => {
-  const encoder = new TextEncoder()
-  const chunks: Array<Uint8Array> = [encoder.encode(manifestText)]
-  Arr.zip(files, contents).forEach(([file, bytes]) => {
-    chunks.push(encoder.encode(`\u0000${file}\u0000`), bytes)
-  })
-  const input = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0))
-  let offset = 0
-  chunks.forEach((chunk) => {
-    input.set(chunk, offset)
-    offset += chunk.length
-  })
-  return Effect.tryPromise({
-    try: () => sha256HexOfBytes(input),
-    catch: (cause) => EngineIdentityUnreadable.make({ manifest: manifestPath, cause }),
-  })
-}
-
-const sha256HexOfDigestList = (
-  digests: ReadonlyArray<string>,
-): Effect.Effect<string, EngineIdentityUnreadable> =>
-  Effect.tryPromise({
-    try: () => sha256HexOfBytes(new TextEncoder().encode(digests.join('\u0000'))),
-    catch: (cause) => EngineIdentityUnreadable.make({ manifest: ENGINE_PACKAGE_SPECIFIERS.join(', '), cause }),
-  })
-
 export const packageDigestOf = Effect.fnUntraced(function*(
   fs: FileSystem.FileSystem,
   pathService: Path.Path,
   manifestPath: string,
 ): Effect.fn.Return<string, EngineIdentityUnreadable> {
   const root = pathService.dirname(manifestPath)
-  const packageContent = yield* Effect.gen(function*() {
+  return yield* Effect.gen(function*() {
     const manifestText = yield* fs.readFileString(manifestPath)
     const manifest = yield* S.decodeEffect(S.fromJsonString(EngineManifestSchema))(manifestText)
     const declared = yield* Effect.forEach(manifest.files, (entry) => filesOfEntry(fs, pathService, root, entry))
     const files = Arr.sort(Arr.dedupe(declared.flat()), Order.String)
     const contents = yield* Effect.forEach(files, (file) => fs.readFile(pathService.join(root, file)))
-    return { manifestText, files, contents }
+    const hash = globalThis.process.getBuiltinModule('node:crypto').createHash('sha256').update(manifestText)
+    Arr.zip(files, contents).forEach(([file, bytes]) => hash.update(`\u0000${file}\u0000`).update(bytes))
+    return hash.digest('hex')
   }).pipe(Effect.mapError((cause) => EngineIdentityUnreadable.make({ manifest: manifestPath, cause })))
-  return yield* sha256HexOfFiles(
-    manifestPath,
-    packageContent.manifestText,
-    packageContent.files,
-    packageContent.contents,
-  )
 })
 
 const manifestPathOf = (pathService: Path.Path, specifier: string): Effect.Effect<string, EngineIdentityUnreadable> =>
@@ -475,10 +430,10 @@ const manifestPathOf = (pathService: Path.Path, specifier: string): Effect.Effec
     ),
   )
 
-const uncachedEngineDigestOf = Effect.fnUntraced(function*(
+export const engineDigestOf = Effect.fnUntraced(function*(
   fs: FileSystem.FileSystem,
   pathService: Path.Path,
-): Effect.fn.Return<string, EngineIdentityUnreadable> {
+): Effect.fn.Return<string, never> {
   const digests = yield* Effect.forEach(
     ENGINE_PACKAGE_SPECIFIERS,
     (specifier) =>
@@ -486,53 +441,8 @@ const uncachedEngineDigestOf = Effect.fnUntraced(function*(
         Effect.flatMap((manifestPath) => packageDigestOf(fs, pathService, manifestPath)),
         Effect.map((digest) => `${specifier}\u0000${digest}`),
       ),
-  )
-  return yield* sha256HexOfDigestList(digests)
-})
-
-type EngineDigestState = string | Deferred.Deferred<string, EngineIdentityUnreadable> | undefined
-
-let engineDigestState: EngineDigestState = undefined
-
-const isDigestString = (state: EngineDigestState): state is string => typeof state === 'string'
-
-const isDigestPending = (
-  state: EngineDigestState,
-): state is Deferred.Deferred<string, EngineIdentityUnreadable> => typeof state === 'object'
-
-const engineDigestAttemptOf = (
-  fs: FileSystem.FileSystem,
-  pathService: Path.Path,
-): Effect.Effect<string, EngineIdentityUnreadable> => {
-  const result = Deferred.makeUnsafe<string, EngineIdentityUnreadable>()
-  engineDigestState = result
-  return uncachedEngineDigestOf(fs, pathService).pipe(
-    Effect.onExit((exit) =>
-      Exit.match(exit, {
-        onSuccess: (digest) =>
-          Effect.sync(() => {
-            engineDigestState = digest
-          }).pipe(Effect.andThen(Deferred.succeed(result, digest)), Effect.asVoid),
-        onFailure: (cause) =>
-          Effect.sync(() => {
-            engineDigestState = undefined
-          }).pipe(Effect.andThen(Deferred.failCause(result, cause)), Effect.asVoid),
-      })
-    ),
-  )
-}
-
-export const engineDigestOf = Effect.fnUntraced(function*(
-  fs: FileSystem.FileSystem,
-  pathService: Path.Path,
-): Effect.fn.Return<string, never> {
-  return yield* Effect.orDie(
-    Match.value(engineDigestState).pipe(
-      Match.when(isDigestString, (digest) => Effect.succeed(digest)),
-      Match.when(isDigestPending, (pending) => Deferred.await(pending)),
-      Match.orElse(() => engineDigestAttemptOf(fs, pathService)),
-    ),
-  )
+  ).pipe(Effect.orDie)
+  return sha256HexOf(digests.join('\u0000'))
 })
 
 if (import.meta.vitest !== void 0) {
@@ -624,8 +534,12 @@ if (import.meta.vitest !== void 0) {
 
   const FileStem = S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,7}$/u))
 
-  const sameBytes = (left: string, right: string): boolean =>
-    bytesToHex(utf8ToBytes(left)) === bytesToHex(utf8ToBytes(right))
+  const encoder = new TextEncoder()
+
+  const hexOfBytes = (text: string): string =>
+    Array.from(encoder.encode(text), (byte) => byte.toString(16).padStart(2, '0')).join('')
+
+  const sameBytes = (left: string, right: string): boolean => hexOfBytes(left) === hexOfBytes(right)
 
   it.effect.prop(
     '∀ss_String_≡ShippedBytesDecideThePackageDigest',
