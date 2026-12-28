@@ -96,8 +96,8 @@ describe('child-process coverage preload', () => {
           coverageFileCount: coverageFiles.length,
           keys: Object.keys(raw),
           entry,
-          hasSource: sourceMapSources.some((file) => file.endsWith('/src/sample.ts')),
-          hasDist: sourceMapSources.some((file) => file.includes('/dist/')),
+          hasSource: sourceMapSources.some((file) => file !== null && file.endsWith('/src/sample.ts')),
+          hasDist: sourceMapSources.some((file) => file !== null && file.includes('/dist/')),
           executed: entryCoverage === undefined
             ? false
             : Object.values(entryCoverage.s).some((hits) => hits > 0),
