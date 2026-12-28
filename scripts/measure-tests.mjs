@@ -10,7 +10,9 @@ const packagesUnder = (dir, depth) =>
   !existsSync(dir) || depth < 0
     ? []
     : readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && !['node_modules', 'dist', 'fixtures', 'testResources'].includes(entry.name))
+      .filter((entry) =>
+        entry.isDirectory() && !['node_modules', 'dist', 'fixtures', 'testResources'].includes(entry.name)
+      )
       .flatMap((entry) => {
         const child = join(dir, entry.name)
         return existsSync(join(child, 'package.json')) ? [child] : packagesUnder(child, depth - 1)
@@ -39,7 +41,14 @@ for (const dir of suites) {
   const report = existsSync(output) ? JSON.parse(readFileSync(output, 'utf8')) : undefined
   if (report === undefined) console.log(`NO REPORT ${name}\n${`${run.stdout}${run.stderr}`.slice(-3000)}`)
   const results = report?.testResults ?? []
-  packages.push({ name, wall, files: results.length, cases: report?.numTotalTests ?? 0, failed: report?.numFailedTests ?? -1, exit: run.status })
+  packages.push({
+    name,
+    wall,
+    files: results.length,
+    cases: report?.numTotalTests ?? 0,
+    failed: report?.numFailedTests ?? -1,
+    exit: run.status,
+  })
   console.log(`PACKAGE ${JSON.stringify(packages.at(-1))}`)
   for (const result of results) {
     const cases = result.assertionResults
@@ -48,7 +57,10 @@ for (const dir of suites) {
       s: seconds(result.endTime - result.startTime),
       n: cases.length,
       status: result.status,
-      top: cases.map((c) => [seconds(c.duration ?? 0), c.fullName.slice(0, 160)]).sort((a, b) => b[0] - a[0]).slice(0, 8),
+      top: cases.map((c) => [seconds(c.duration ?? 0), c.fullName.slice(0, 160)]).sort((a, b) => b[0] - a[0]).slice(
+        0,
+        8,
+      ),
     })
     if (result.status !== 'passed') {
       const why = result.message || cases.flatMap((c) => c.failureMessages).join('\n')
@@ -58,9 +70,11 @@ for (const dir of suites) {
 }
 files.sort((a, b) => b.s - a.s)
 for (const file of files) console.log(`FILE ${JSON.stringify(file)}`)
-console.log(`MEASURE ${JSON.stringify({
-  test_wall_seconds: Math.round(packages.reduce((sum, p) => sum + p.wall, 0)),
-  suite_passed: packages.every((p) => p.exit === 0) ? 1 : 0,
-  files: files.length,
-  cases: packages.reduce((sum, p) => sum + p.cases, 0),
-})}`)
+console.log(`MEASURE ${
+  JSON.stringify({
+    test_wall_seconds: Math.round(packages.reduce((sum, p) => sum + p.wall, 0)),
+    suite_passed: packages.every((p) => p.exit === 0) ? 1 : 0,
+    files: files.length,
+    cases: packages.reduce((sum, p) => sum + p.cases, 0),
+  })
+}`)
