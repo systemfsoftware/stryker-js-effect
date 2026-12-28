@@ -59,9 +59,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/systemfsoftware/stryker-js-effect.git",
-    "directory": "packages/toolchain/process-coverage"
+    "directory": "test/process-coverage"
   },
-  "homepage": "https://github.com/systemfsoftware/stryker-js-effect/tree/main/packages/toolchain/process-coverage#readme",
+  "homepage": "https://github.com/systemfsoftware/stryker-js-effect/tree/main/test/process-coverage#readme",
   "inlinedDependencies": {
     "@babel/code-frame": "8.1.8",
     "@babel/compat-data": "8.1.7",

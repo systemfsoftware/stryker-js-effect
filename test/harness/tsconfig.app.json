@@ -55,7 +55,7 @@
       "path": "../../packages/stryker-js-plugin-interface/tsconfig.app.json"
     },
     {
-      "path": "../../packages/toolchain/process-coverage/tsconfig.app.json"
+      "path": "../process-coverage/tsconfig.app.json"
     }
   ]
 }
