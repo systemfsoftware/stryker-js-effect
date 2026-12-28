@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-js-instrumenter
 
+## 17.0.1
+
+### Patch Changes
+
+- Consolidate dependency updates: Oxc parser 0.162, Angular HTML parser 10.13, Svelte 5.61 and Vitest 5.1.2.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@0.0.5
+
 ## 17.0.0
 
 Drops Node.js 20 from the supported engines. Node.js 22.12 or later, 24 or later, and 26 or later are supported.

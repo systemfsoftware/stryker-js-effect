@@ -70,11 +70,10 @@ const isValidImportTarget: TargetValidity = (target) =>
     onFalse: () => !isInvalidImportTarget(target),
   })
 
-const ownValueOf = (record: EntryTable, key: string): Option.Option<PackageEntry> =>
-  Boolean.match(Object.hasOwn(record, key), {
-    onTrue: () => Option.fromUndefinedOr(record[key]),
-    onFalse: () => Option.none(),
-  })
+const keysOf = (entries: EntryTable): ReadonlyArray<string> => entries.map(([key]) => key)
+
+const valueOf = (entries: EntryTable, key: string): Option.Option<PackageEntry> =>
+  Option.map(Arr.findFirst(entries, ([entryKey]) => entryKey === key), ([, value]) => value)
 
 type Resolution = Option.Option<Option.Option<string>>
 
@@ -114,10 +113,10 @@ const fallbacksRead = (reads: ReadonlyArray<Read>): Read =>
   })
 
 const matchedEntries = (entries: EntryTable, conditions: ReadonlyArray<string>): ReadonlyArray<PackageEntry> =>
-  Arr.getSomes(Object.keys(entries).filter((key) => conditions.includes(key)).map((key) => ownValueOf(entries, key)))
+  entries.filter(([key]) => conditions.includes(key)).map(([, value]) => value)
 
 const conditionsRead = (entries: EntryTable, conditions: ReadonlyArray<string>, isValid: TargetValidity): Read =>
-  Option.match(ownValueOf(entries, PACKAGE_SOURCE_CONDITION), {
+  Option.match(valueOf(entries, PACKAGE_SOURCE_CONDITION), {
     onSome: readIn(conditions, isValid),
     onNone: () => firstDecided(matchedEntries(entries, conditions).map(readIn(conditions, isValid))),
   })
@@ -130,7 +129,7 @@ const readIn = (conditions: ReadonlyArray<string>, isValid: TargetValidity) => (
       EntryScalar: (): Read => blocked,
       EntryFallbacks: ({ fallbacks }): Read => fallbacksRead(fallbacks.map(readIn(conditions, isValid))),
       EntryMap: ({ entries }): Read =>
-        Boolean.match(Object.keys(entries).some(isArrayIndex), {
+        Boolean.match(keysOf(entries).some(isArrayIndex), {
           onTrue: () => refused,
           onFalse: () => conditionsRead(entries, conditions, isValid),
         }),
@@ -160,7 +159,7 @@ const exactEntryOption = (
   entries: EntryTable,
   key: string,
   isValid: TargetValidity,
-): Option.Option<Option.Option<string>> => Option.map(ownValueOf(entries, key), entryTargetOfEntry(isValid))
+): Option.Option<Option.Option<string>> => Option.map(valueOf(entries, key), entryTargetOfEntry(isValid))
 
 const entryTargetOption = (entries: EntryTable, key: string, isValid: TargetValidity): Option.Option<string> =>
   Option.flatten(exactEntryOption(entries, key, isValid))
@@ -194,7 +193,7 @@ const patternEntryOption = (
   isValid: TargetValidity,
 ): Option.Option<Option.Option<string>> =>
   Option.map(
-    Arr.head(Arr.sort(Arr.getSomes(Object.keys(entries).map(patternMatchOf(matchKey))), PATTERN_PRECEDENCE)),
+    Arr.head(Arr.sort(Arr.getSomes(keysOf(entries).map(patternMatchOf(matchKey))), PATTERN_PRECEDENCE)),
     (match) =>
       Option.map(
         entryTargetOption(entries, match.key, isValid),
@@ -226,7 +225,7 @@ const rootEntryOption = (root: PackageEntry, subpath: string): Option.Option<Opt
 const isSubpathKey = (key: string): boolean => key.startsWith(DEFAULT_ENTRY_KEY)
 
 const objectExportsOption = (map: EntryMap, subpath: string): Option.Option<Option.Option<string>> =>
-  Match.value(Object.keys(map.entries)).pipe(
+  Match.value(keysOf(map.entries)).pipe(
     Match.when(
       (keys) => keys.every(isSubpathKey),
       () => mapEntryOption(map.entries, entryKeyOf(subpath), isValidPathTarget),

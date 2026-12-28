@@ -85,11 +85,11 @@ const sourcesOf = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const excludes = slice.mutateFiles.filter((pattern) => pattern.startsWith('!')).map((p) => p.slice(1))
+    const excludes = slice.mutateFiles.filter((pattern) => pattern.startsWith('!'))
     const matchers = slice.mutateFiles.filter((pattern) => !pattern.startsWith('!'))
     const matched = (yield* Effect.forEach(matchers, (pattern) =>
       Effect.mapError(
-        fs.glob(pattern, { root: fixtureDirectory, exclude: excludes }),
+        fs.glob([pattern, ...excludes], { root: fixtureDirectory }),
         (cause) =>
           PlacementFixtureUnreadable.make({
             reason: `the slice "${slice.id}" could not expand "${pattern}": ${renderedFailureOf(cause)}`,

@@ -1,5 +1,17 @@
 # @systemfsoftware/stryker-js
 
+## 23.3.1
+
+### Patch Changes
+
+- Consolidate dependency updates: Oxc parser 0.162, Angular HTML parser 10.13, Svelte 5.61 and Vitest 5.1.2.
+
+- An `inPlace` run puts your original files back. The backup was written from the instrumented code, so every in-place run left its mutated sources instrumented and the next run instrumented them again. The backup is now a copy of the file on disk, so the restored file is the original byte for byte.
+
+- Incremental runs read the dependency closure from a pnpm 12 lockfile again. pnpm 12 writes its own environment lockfile as a first YAML document, which made every run report `LockfileUnparseable` and re-test whenever any part of the lockfile changed.
+
+- Releases are versioned by pnpm from this version on. The published code is unchanged.
+
 ## 23.3.0
 
 Declares Node.js 22.12 support alongside 24.13.1 and later, and Node.js 26.

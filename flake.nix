@@ -20,6 +20,7 @@
     # own lock. Only the `gritlint` package and the dev shell reference it.
     gritlint.url = "github:systemfsoftware/gritlint";
     dprint.url = "github:systemfsoftware/dprint";
+    dependency-cruiser.url = "github:systemfsoftware/dependency-cruiser";
     # One `pnpm pack` tarball per workspace package, built offline from the
     # lockfile by the same builder systemfsoftware uses.
     pnpm-release-management = {
@@ -28,7 +29,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, comment-checker, importPnpmLock, gritlint, dprint, pnpm-release-management }:
+  outputs = { self, nixpkgs, comment-checker, importPnpmLock, gritlint, dprint, dependency-cruiser, pnpm-release-management }:
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-linux" ];
@@ -38,7 +39,7 @@
           inherit pkgs;
           src = self;
           pname = "stryker-js-effect";
-          pnpm = pkgs.pnpm_11;
+          pnpm = pkgs.pnpm_12;
         };
     in
     {
@@ -55,6 +56,7 @@
               src = self;
             };
             deno = pkgs.deno;
+            depcruise = dependency-cruiser.packages.${pkgs.stdenv.hostPlatform.system}.dependency-cruiser;
             comment-checker = sandboxed;
             comment-checker-unwrapped = unwrapped;
             # The bwrap-sandboxed upstream `gritlint` needs unprivileged user
@@ -67,10 +69,6 @@
         assert clashes == [ ] || throw "flake.nix: workspace packages ${lib.concatStringsSep ", " clashes} collide with flake packages";
         workspace // own);
 
-      # pnpm_11 is the pnpm `workspaceOf` builds with, and mkPnpmWorkspacePackages
-      # fails evaluation unless `packageManager` pins that exact version, so the
-      # shell's pnpm is the pinned one. The reusable release workflow needs it:
-      # its workspace reader spawns `pnpm ls` and `pnpm config get`.
       devShells = forEachSystem (pkgs:
         let
           system = pkgs.stdenv.hostPlatform.system;
@@ -80,11 +78,12 @@
             packages = [
               dprint.packages.${system}.default
               self.packages.${system}.comment-checker
+              self.packages.${system}.depcruise
               self.packages.${system}.gritlint
               pkgs.nodejs_26
               pkgs.deno
               pkgs.process-compose
-              pkgs.pnpm_11
+              pkgs.pnpm_12
               # version-management and github-release-management, which the
               # reusable release workflow runs through `nix develop --command`
               pnpm-release-management.packages.${system}.release-tools

@@ -8,10 +8,19 @@
   dir: packages/toolchain/oxlint-ignorer-config
   intents:
     - effect-rc116-and-toolchain-bump
+"@systemfsoftware/oxlint-ignorer-config@0.3.0":
+  dir: packages/toolchain/oxlint-ignorer-config
+  intents:
+    - dark-yaks-search
+    - smart-insects-shake
 "@systemfsoftware/stryker-framework-interface@0.0.0":
   dir: packages/frameworks/interface
   intents:
     - stryker-framework-interface-debut
+"@systemfsoftware/stryker-framework-interface@0.0.5":
+  dir: packages/frameworks/interface
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-ignorer-angular@0.1.0":
   dir: packages/ignorers/angular
   intents:
@@ -25,6 +34,10 @@
   dir: packages/ignorers/angular
   intents:
     - sparkly-feet-own
+"@systemfsoftware/stryker-ignorer-angular@0.1.7":
+  dir: packages/ignorers/angular
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-ignorer-effect-schema-declarations@0.1.0":
   dir: packages/ignorers/effect-schema-declarations
   intents:
@@ -39,6 +52,10 @@
   dir: packages/ignorers/effect-schema-declarations
   intents:
     - ignorer-schema-declaration-coverage
+"@systemfsoftware/stryker-ignorer-effect-schema-declarations@0.3.4":
+  dir: packages/ignorers/effect-schema-declarations
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-ignorer-in-source-vitest-block@0.1.0":
   dir: packages/ignorers/in-source-vitest-block
   intents:
@@ -49,6 +66,10 @@
   dir: packages/ignorers/in-source-vitest-block
   intents:
     - effect-rc116-and-toolchain-bump
+"@systemfsoftware/stryker-ignorer-in-source-vitest-block@0.1.6":
+  dir: packages/ignorers/in-source-vitest-block
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-ignorer-interface@0.1.0":
   dir: packages/ignorers/interface
   intents:
@@ -58,6 +79,10 @@
   dir: packages/ignorers/interface
   intents:
     - effect-rc116-and-toolchain-bump
+"@systemfsoftware/stryker-ignorer-interface@0.2.0":
+  dir: packages/ignorers/interface
+  intents:
+    - vast-books-switch
 "@systemfsoftware/stryker-ignorer-kit@0.1.0":
   dir: packages/ignorers/kit
   intents:
@@ -67,10 +92,18 @@
   dir: packages/ignorers/kit
   intents:
     - effect-rc116-and-toolchain-bump
+"@systemfsoftware/stryker-ignorer-kit@0.1.6":
+  dir: packages/ignorers/kit
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-js-angular@0.0.0":
   dir: packages/frameworks/angular
   intents:
     - stryker-js-angular-debut
+"@systemfsoftware/stryker-js-angular@0.0.5":
+  dir: packages/frameworks/angular
+  intents:
+    - free-clowns-hide
 "@systemfsoftware/stryker-js-cli-contract@0.1.0":
   dir: packages/stryker-js-cli-contract
   intents:
@@ -90,6 +123,10 @@
     - shard-plan-schema
     - stream-worker-line
     - trivial-compiler-equivalence
+"@systemfsoftware/stryker-js-cli-contract@4.0.1":
+  dir: packages/stryker-js-cli-contract
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-js-cli@9.0.0":
   dir: apps/stryker-js-cli
   intents:
@@ -148,6 +185,10 @@
   dir: packages/stryker-js-html-reporter
   intents:
     - effect-4-stable
+"@systemfsoftware/stryker-js-html-reporter@8.0.1":
+  dir: packages/stryker-js-html-reporter
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-js-instrumenter@10.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -173,6 +214,10 @@
   dir: packages/stryker-js-instrumenter
   intents:
     - instrumenter-location-types-at-root
+"@systemfsoftware/stryker-js-instrumenter@17.0.1":
+  dir: packages/stryker-js-instrumenter
+  intents:
+    - free-clowns-hide
 "@systemfsoftware/stryker-js-instrumenter@7.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -255,6 +300,10 @@
   dir: packages/stryker-js-plugin-interface
   intents:
     - mutant-timeout-starts-at-first-test
+"@systemfsoftware/stryker-js-plugin-interface@21.0.1":
+  dir: packages/stryker-js-plugin-interface
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-js-plugin-interface@5.0.0":
   dir: packages/stryker-js-plugin-interface
   intents:
@@ -341,6 +390,10 @@
   dir: packages/stryker-js-plugin-runtime
   intents:
     - effect-4-stable
+"@systemfsoftware/stryker-js-plugin-runtime@9.0.5":
+  dir: packages/stryker-js-plugin-runtime
+  intents:
+    - dark-yaks-search
 "@systemfsoftware/stryker-js-svelte@0.0.0":
   dir: packages/frameworks/svelte
   intents:
@@ -349,6 +402,15 @@
   dir: packages/frameworks/svelte
   intents:
     - sparkly-feet-own
+"@systemfsoftware/stryker-js-svelte@0.0.6":
+  dir: packages/frameworks/svelte
+  intents:
+    - dark-yaks-search
+"@systemfsoftware/stryker-js-typescript-checker@10.0.5":
+  dir: packages/stryker-js-typescript-checker
+  intents:
+    - free-clowns-hide
+    - funny-melons-live
 "@systemfsoftware/stryker-js-typescript-checker@6.0.0":
   dir: packages/stryker-js-typescript-checker
   intents:
@@ -414,6 +476,12 @@
   dir: packages/stryker-js-typescript-checker
   intents:
     - trivial-compiler-equivalence
+"@systemfsoftware/stryker-js-vitest-runner@10.2.1":
+  dir: packages/stryker-js-vitest-runner
+  intents:
+    - free-clowns-hide
+    - slimy-zoos-fry
+    - tiny-pianos-act
 "@systemfsoftware/stryker-js-vitest-runner@5.0.0":
   dir: packages/stryker-js-vitest-runner
   intents:
@@ -649,6 +717,13 @@
   intents:
     - plan-costs-only-reruns
     - shard-costs-union
+"@systemfsoftware/stryker-js@23.3.1":
+  dir: packages/stryker-js
+  intents:
+    - free-clowns-hide
+    - heavy-lamps-bet
+    - lucky-bees-draw
+    - pnpm-versioning
 "@systemfsoftware/stryker-js@5.0.0":
   dir: packages/stryker-js
   intents:

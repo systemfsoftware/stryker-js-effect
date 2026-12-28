@@ -1,7 +1,7 @@
 import * as Boolean from 'effect/Boolean'
 import * as Match from 'effect/Match'
 import * as S from 'effect/Schema'
-import * as SchemaTransformation from 'effect/SchemaTransformation'
+import * as SchemaGetter from 'effect/SchemaGetter'
 
 import { Trace } from '@systemfsoftware/stryker-js-plugin-interface'
 
@@ -37,22 +37,21 @@ const sampledFlagOf = (sampled: boolean) => Boolean.match(sampled, { onTrue: () 
 
 const sampledOf = (traceFlags: number) => (traceFlags & SAMPLED_FLAG) === SAMPLED_FLAG
 
+export const effectSpanIdentityOf = (parts: Trace.TraceContextParts): EffectSpanIdentity => ({
+  traceId: parts.traceId,
+  spanId: parts.spanId,
+  sampled: sampledOf(parts.traceFlags),
+})
+
 export const TraceContextPartsFromEffectSpan: S.Codec<Trace.TraceContextParts, EffectSpanIdentity> = EffectSpanShape
   .pipe(
-    S.decodeTo(
-      Trace.TraceContextPartsSchema,
-      SchemaTransformation.transform({
-        decode: (span) => ({
-          version: CURRENT_VERSION,
-          traceId: span.traceId,
-          spanId: span.spanId,
-          traceFlags: sampledFlagOf(span.sampled),
-        }),
-        encode: (parts) => ({
-          traceId: parts.traceId,
-          spanId: parts.spanId,
-          sampled: sampledOf(parts.traceFlags),
-        }),
-      }),
-    ),
+    S.decodeTo(Trace.TraceContextPartsSchema, {
+      decode: SchemaGetter.transform((span) => ({
+        version: CURRENT_VERSION,
+        traceId: span.traceId,
+        spanId: span.spanId,
+        traceFlags: sampledFlagOf(span.sampled),
+      })),
+      encode: SchemaGetter.forbidden(() => 'an Effect span keeps only the sampled flag of trace context parts'),
+    }),
   )

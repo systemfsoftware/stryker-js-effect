@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-ignorer-interface
 
+## 0.2.0
+
+### Minor Changes
+
+- Update the inlined @oxc-project/types vocabulary to the 0.162 AST types.
+
 ## 0.1.5
 
 Development type definitions now target Node.js 26.

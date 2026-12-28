@@ -8,9 +8,8 @@
   "branch": "changeset-release/main",
   "changesetDir": ".changeset",
   "changelogDir": ".changeset/changelogs",
-  "versioning": {
-    "strategy": "changesets",
-  },
+  // pnpm plans and writes versions. A push to `beta` releases prereleases.
+  "versioning": {},
   "gate": { "strategy": "turbo", "task": "typecheck" },
   "pr": {
     "title": "chore(release): version packages",

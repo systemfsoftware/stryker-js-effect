@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-ignorer-angular
 
+## 0.1.7
+
+### Patch Changes
+
+- Refresh dependency resolution with the consolidated Dependabot updates.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-ignorer-interface@0.2.0
+
 ## 0.1.6
 
 Development type definitions now target Node.js 26.

@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-js-angular
 
+## 0.0.5
+
+### Patch Changes
+
+- Consolidate dependency updates: Oxc parser 0.162, Angular HTML parser 10.13, Svelte 5.61 and Vitest 5.1.2.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@0.0.5
+
 ## 0.0.4
 
 Development type definitions now target Node.js 26.

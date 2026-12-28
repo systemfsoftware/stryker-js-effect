@@ -62,10 +62,10 @@ describe('inSourceSchemaLaws', () => {
     const byModule = yield* outcomesByModule
     yield* expect(byModule['src/expr.schema.ts']).toEqual([
       '∀s_ExprDeepShare_≠Zero: passed',
+      '∀s_ExprNesting_≤MaxDepth1: passed',
       '∀s_ExprVariants_⊇Declared: passed',
       '∀v_Expr_DepthPlusOne: passed',
       '∀x_ExprEnc_=x: passed',
-      '∀x_ExprNesting_≤MaxDepth1: passed',
       '∀x_Expr_=x: passed',
     ])
   })

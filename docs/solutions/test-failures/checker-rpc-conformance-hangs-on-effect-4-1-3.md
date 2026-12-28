@@ -1,50 +1,39 @@
 ---
-title: The checker RPC conformance scenarios hang on effect 4.1.3 and 4.1.4
+title: Scenarios that hang only on a newer effect can be the simulation kernel losing a fiber, not the product
 date: 2026-11-13
+last_updated: 2026-12-23
 category: test-failures
 module: stryker-js
 problem_type: test_failure
 component: testing_framework
 severity: high
 applies_when:
-  - "Moving the workspace's effect lock past 4.1.2"
+  - "An effect upgrade makes kernel-driven scenarios deadlock or time out while the product code is unchanged"
+  - "An effect version is about to be pinned to make such scenarios pass"
 symptoms:
-  - "tests/checker-rpc.integration.test.ts, tests/mutant-deadline and tests/worker-connection-loss scenarios fail with `Test timed out in 120000ms`"
-  - "The same files pass when the lock resolves effect 4.1.2"
+  - "The checker RPC, mutant-deadline and worker-connection-loss scenarios time out, or fail with KernelFailure: deadlocked, on effect 4.1.3 and newer"
+  - "The same scenarios pass on effect 4.1.2"
 root_cause: dependency_behavior_change
 resolution_type: dependency_update
-tags: [effect, effect-rpc, checker, pnpm-overrides]
+tags: [effect, effect-sim-kernel, conformance, scheduler, pnpm-overrides]
 ---
 
-# The checker RPC conformance scenarios hang on effect 4.1.3 and 4.1.4
+# Scenarios that hang only on a newer effect can be the simulation kernel losing a fiber, not the product
 
-## Problem
+## Context: the wrong assumption
 
-The e2e harness needs effect-microsandbox 6.1.0, whose effect peer range is
-`^4.1.2`. Re-resolving the lock for it took effect 4.1.4. From then on the
-checker RPC conformance scenarios, the mutant-deadline scenarios and the
-worker-connection-loss scenarios timed out after 120 s.
+"The hang moved with the `effect` version, so `effect/rpc` or the worker protocol is at fault; pin `effect` until it is isolated."
 
-## What is proven
+The bisect was right about the version and silent about which dependency of the test run reacted to it. The simulation kernel drives the fibers under test, so a change in how `effect` schedules a resumed fiber changes what the kernel observes. Since effect 4.1.3 a resumed fiber runs one instruction before it asks the scheduler whether to yield. A child started by that instruction was taken for the step's own fiber, the resumed fiber was never sliced again, and the run ended at its step budget.
 
-- A clean clone of main with only the lock moved to effect 4.1.4 reproduces
-  the timeouts. The same clone at effect 4.1.2 passes every one of those files.
-- 4.1.3 also hangs.
-- Between 4.1.2 and 4.1.3, `effect/rpc/RpcServer` changed how it ends a
-  client's queue on disconnect and how it dispatches decoded requests.
-  `effect/rpc/RpcClient` and `effect/Queue` changed too. Which of these
-  changes the worker protocol depends on is not isolated yet.
+## How to spot it
 
-## Fix
+The failures are confined to scenarios the kernel schedules, and they arrive with a version of `effect` that changed scheduling. Upgrading `effect-sim-kernel` alone, with `effect` held at the failing version, separates the kernel from the product in one run.
 
-`pnpm-workspace.yaml` overrides pin effect, `@effect/vitest`,
-`@effect/opentelemetry`, `@effect/platform-node` and
-`@effect/platform-node-shared` at 4.1.2. That is the newest release that
-passes the scenarios and the oldest the microVM packages accept. Package
-manifests keep their `^4.1.0` ranges.
+## What would have caught it
 
-## Rule
+Trying a newer `effect-sim-kernel` before pinning `effect`. These scenarios pass on effect 4.1.4 with `effect-sim-kernel` 2.1.6, so the pin at 4.1.2 is gone.
 
-Remove the pin only together with a fix for the hang. The fix is in this
-repository's worker protocol or upstream in effect, and the scenarios above
-pass on the newer effect.
+## Invariant
+
+A scheduler that attributes work to fibers must take ownership from the fiber it resumed, never from whichever fiber it sees first. A version pin that hides a harness fault also blocks every upgrade behind it.
