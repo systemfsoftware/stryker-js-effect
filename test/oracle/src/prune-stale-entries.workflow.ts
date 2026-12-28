@@ -13,7 +13,7 @@ export class PruneStaleEntriesCommand
   static readonly [Workflow.InstrumentationBrand] = {} as const
 }
 
-const PrunableEntryTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-integration/PrunableEntry')
+const PrunableEntryTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-oracle/PrunableEntry')
 type PrunableEntryTypeId = typeof PrunableEntryTypeId
 
 export class PrunableEntry

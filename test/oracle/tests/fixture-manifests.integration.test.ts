@@ -52,7 +52,7 @@ const readBackOf = (document: FixtureDocument): string =>
     onSuccess: (manifest) => JSON.stringify(manifest),
   })
 
-Feature('Reading e2e fixture manifests')
+Feature('Reading fixture manifests')
   .withLayer(PORTS)
   .live('the committed fixture manifests are read from the repository, offline')
   .body(({ scenario, scenarioOutline }) => {
