@@ -23,25 +23,30 @@ const WORKSPACE_URL = new URL('../../../pnpm-workspace.yaml', import.meta.url)
 
 const MANIFEST_FILE = 'package.json'
 
-const manifestsUnder = (root: string, relativeDirectory: string) =>
+const manifestsUnder = (
+  root: string,
+  relativeDirectory: string,
+): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const entries = yield* fs.readDirectory(path.join(root, relativeDirectory))
-    const batches = yield* Effect.forEach(entries, (entry) => {
-      if (entry === 'node_modules') {
-        return Effect.succeed([])
-      }
-      const relativePath = path.join(relativeDirectory, entry)
-      const absolutePath = path.join(root, relativePath)
-      return Effect.gen(function*() {
-        const info = yield* Effect.option(fs.stat(absolutePath))
-        if (Option.exists(info, (stat) => stat.type === 'Directory')) {
-          return yield* manifestsUnder(root, relativePath)
-        }
-        return entry === MANIFEST_FILE ? [relativePath] : []
-      })
-    })
+    const entries = yield* Effect.orDie(fs.readDirectory(path.join(root, relativeDirectory)))
+    const batches = yield* Effect.forEach(
+      entries,
+      (entry): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
+        Effect.gen(function*() {
+          if (entry === 'node_modules') {
+            return []
+          }
+          const relativePath = path.join(relativeDirectory, entry)
+          const absolutePath = path.join(root, relativePath)
+          const info = yield* Effect.option(fs.stat(absolutePath))
+          if (Option.exists(info, (stat) => stat.type === 'Directory')) {
+            return yield* manifestsUnder(root, relativePath)
+          }
+          return entry === MANIFEST_FILE ? [relativePath] : []
+        }),
+    )
     return batches.flat()
   })
 
