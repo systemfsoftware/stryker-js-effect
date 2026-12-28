@@ -2,7 +2,9 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
+import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Match from 'effect/Match'
@@ -401,22 +403,64 @@ const filesOfEntry = Effect.fnUntraced(function*(
     : [pathService.normalize(entry)]
 })
 
+const hexOf = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+
+const sha256HexOfBytes = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> => {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+  return hexOf(new Uint8Array(digest))
+}
+
+const sha256HexOfFiles = (
+  manifestPath: string,
+  manifestText: string,
+  files: ReadonlyArray<string>,
+  contents: ReadonlyArray<Uint8Array>,
+): Effect.Effect<string, EngineIdentityUnreadable> => {
+  const encoder = new TextEncoder()
+  const chunks: Array<Uint8Array> = [encoder.encode(manifestText)]
+  Arr.zip(files, contents).forEach(([file, bytes]) => {
+    chunks.push(encoder.encode(`\u0000${file}\u0000`), bytes)
+  })
+  const input = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0))
+  let offset = 0
+  chunks.forEach((chunk) => {
+    input.set(chunk, offset)
+    offset += chunk.length
+  })
+  return Effect.tryPromise({
+    try: () => sha256HexOfBytes(input),
+    catch: (cause) => EngineIdentityUnreadable.make({ manifest: manifestPath, cause }),
+  })
+}
+
+const sha256HexOfDigestList = (
+  digests: ReadonlyArray<string>,
+): Effect.Effect<string, EngineIdentityUnreadable> =>
+  Effect.tryPromise({
+    try: () => sha256HexOfBytes(new TextEncoder().encode(digests.join('\u0000'))),
+    catch: (cause) => EngineIdentityUnreadable.make({ manifest: ENGINE_PACKAGE_SPECIFIERS.join(', '), cause }),
+  })
+
 export const packageDigestOf = Effect.fnUntraced(function*(
   fs: FileSystem.FileSystem,
   pathService: Path.Path,
   manifestPath: string,
 ): Effect.fn.Return<string, EngineIdentityUnreadable> {
   const root = pathService.dirname(manifestPath)
-  return yield* Effect.gen(function*() {
+  const packageContent = yield* Effect.gen(function*() {
     const manifestText = yield* fs.readFileString(manifestPath)
     const manifest = yield* S.decodeEffect(S.fromJsonString(EngineManifestSchema))(manifestText)
     const declared = yield* Effect.forEach(manifest.files, (entry) => filesOfEntry(fs, pathService, root, entry))
     const files = Arr.sort(Arr.dedupe(declared.flat()), Order.String)
     const contents = yield* Effect.forEach(files, (file) => fs.readFile(pathService.join(root, file)))
-    const hash = sha256.create().update(utf8ToBytes(manifestText))
-    Arr.zip(files, contents).forEach(([file, bytes]) => hash.update(utf8ToBytes(`\u0000${file}\u0000`)).update(bytes))
-    return bytesToHex(hash.digest())
+    return { manifestText, files, contents }
   }).pipe(Effect.mapError((cause) => EngineIdentityUnreadable.make({ manifest: manifestPath, cause })))
+  return yield* sha256HexOfFiles(
+    manifestPath,
+    packageContent.manifestText,
+    packageContent.files,
+    packageContent.contents,
+  )
 })
 
 const manifestPathOf = (pathService: Path.Path, specifier: string): Effect.Effect<string, EngineIdentityUnreadable> =>
@@ -431,10 +475,10 @@ const manifestPathOf = (pathService: Path.Path, specifier: string): Effect.Effec
     ),
   )
 
-export const engineDigestOf = Effect.fnUntraced(function*(
+const uncachedEngineDigestOf = Effect.fnUntraced(function*(
   fs: FileSystem.FileSystem,
   pathService: Path.Path,
-): Effect.fn.Return<string, never> {
+): Effect.fn.Return<string, EngineIdentityUnreadable> {
   const digests = yield* Effect.forEach(
     ENGINE_PACKAGE_SPECIFIERS,
     (specifier) =>
@@ -442,8 +486,53 @@ export const engineDigestOf = Effect.fnUntraced(function*(
         Effect.flatMap((manifestPath) => packageDigestOf(fs, pathService, manifestPath)),
         Effect.map((digest) => `${specifier}\u0000${digest}`),
       ),
-  ).pipe(Effect.orDie)
-  return sha256HexOf(digests.join('\u0000'))
+  )
+  return yield* sha256HexOfDigestList(digests)
+})
+
+type EngineDigestState = string | Deferred.Deferred<string, EngineIdentityUnreadable> | undefined
+
+let engineDigestState: EngineDigestState = undefined
+
+const isDigestString = (state: EngineDigestState): state is string => typeof state === 'string'
+
+const isDigestPending = (
+  state: EngineDigestState,
+): state is Deferred.Deferred<string, EngineIdentityUnreadable> => typeof state === 'object'
+
+const engineDigestAttemptOf = (
+  fs: FileSystem.FileSystem,
+  pathService: Path.Path,
+): Effect.Effect<string, EngineIdentityUnreadable> => {
+  const result = Deferred.makeUnsafe<string, EngineIdentityUnreadable>()
+  engineDigestState = result
+  return uncachedEngineDigestOf(fs, pathService).pipe(
+    Effect.onExit((exit) =>
+      Exit.match(exit, {
+        onSuccess: (digest) =>
+          Effect.sync(() => {
+            engineDigestState = digest
+          }).pipe(Effect.andThen(Deferred.succeed(result, digest)), Effect.asVoid),
+        onFailure: (cause) =>
+          Effect.sync(() => {
+            engineDigestState = undefined
+          }).pipe(Effect.andThen(Deferred.failCause(result, cause)), Effect.asVoid),
+      })
+    ),
+  )
+}
+
+export const engineDigestOf = Effect.fnUntraced(function*(
+  fs: FileSystem.FileSystem,
+  pathService: Path.Path,
+): Effect.fn.Return<string, never> {
+  return yield* Effect.orDie(
+    Match.value(engineDigestState).pipe(
+      Match.when(isDigestString, (digest) => Effect.succeed(digest)),
+      Match.when(isDigestPending, (pending) => Deferred.await(pending)),
+      Match.orElse(() => engineDigestAttemptOf(fs, pathService)),
+    ),
+  )
 })
 
 if (import.meta.vitest !== void 0) {
@@ -563,10 +652,13 @@ if (import.meta.vitest !== void 0) {
 
   it.effect.prop(
     '∀s_String_≡AnUnbuiltShippedDirectoryRefusesThePackageDigest',
-    { of: [S.String], subject: installedDigestOf },
-    (subject, [changelog]) =>
+    { of: [S.String, FileStem], subject: installedDigestOf },
+    (subject, [changelog, stem]) =>
       Effect.map(
-        Effect.all([subject([['CHANGELOG.md', changelog]]), subject([['CHANGELOG.md', changelog], [SHIPPED, '']])]),
+        Effect.all([
+          subject([['CHANGELOG.md', changelog]]),
+          subject([['CHANGELOG.md', changelog], [`dist/${stem}.mjs`, '']]),
+        ]),
         ([unbuilt, built]) => Option.isNone(unbuilt) && Option.isSome(built),
       ),
   )
