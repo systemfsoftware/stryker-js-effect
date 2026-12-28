@@ -46,6 +46,7 @@ Feature('Failing the break threshold on survived mutants', { timeout: 900_000 })
               fixture: ENTERPRISE_FIXTURE_URL,
               label: 'enterprise-monorepo-fixture',
               args: ['run', 'stryker.sabotage.config.ts'],
+              expectedExitCode: 1,
             }),
         ),
         When('the stdout event stream decodes to run events')(
