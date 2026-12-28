@@ -18,7 +18,7 @@ import {
   PruneStaleEntriesCommand,
   resolvedManifestText,
   type WorkspaceCatalogs,
-} from '../core/mod.js'
+} from '@systemfsoftware/stryker-oracle'
 import type { RunWorkspace } from '../harness/run-workspace.js'
 import { cloneFixtureWorkspace } from '../harness/workspace-clone.js'
 import type { BakeOutcome, FixtureKeys, WorkspacePackage } from './fixture-cache.schema.js'
@@ -787,7 +787,7 @@ const bakeEnvironment = Effect.gen(function*() {
   const cacheRoot = path.join(packageDir, 'node_modules', '.cache', 'stryker-integration')
   const environment: BakeEnvironment = {
     repoRoot: path.resolve(packageDir, '..', '..'),
-    resourcesDir: path.join(packageDir, 'testResources'),
+    resourcesDir: path.join(packageDir, '..', 'fixtures'),
     bakedCacheRoot: path.join(cacheRoot, 'baked'),
     compositionCacheRoot: path.join(cacheRoot, 'composition'),
   }

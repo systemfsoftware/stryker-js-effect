@@ -28,7 +28,7 @@ import {
   PlacementClosureCommand,
   type SourcedAnnotation,
   type SourceLine,
-} from '../src/core/mod.js'
+} from '@systemfsoftware/stryker-oracle'
 import type { PlacementSlice } from './__fixtures__/placement-slice.schema.js'
 import type { SliceMutators } from './__fixtures__/slice-mutators.js'
 import { type SliceFixture, sliceFixtures, type SliceSource } from './__fixtures__/slice-sources.js'

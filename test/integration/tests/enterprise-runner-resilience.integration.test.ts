@@ -1,14 +1,20 @@
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
+import {
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  readCheckpointOf,
+  readReportOf,
+  runStryker,
+  terminalEvent,
+  verdictEvent,
+  verifyAnnotatedRun,
+} from '@systemfsoftware/stryker-test-harness'
 import type { Check, Expect } from '@systemfsoftware/vitest'
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { verifyAnnotatedRun } from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, terminalEvent, verdictEvent } from './__fixtures__/machine-stream.fixture.js'
-import { readCheckpointOf, readReportOf } from './__fixtures__/run-artifacts.fixture.js'
 
-const ENTERPRISE_FIXTURE_URL = new URL('../testResources/enterprise-monorepo-fixture', import.meta.url)
+const ENTERPRISE_FIXTURE_URL = new URL('../../fixtures/enterprise-monorepo-fixture', import.meta.url)
 const RESILIENCE_SLICE = 'stryker.resilience.config.ts'
 const CHECKPOINT_FILE = 'reports/stryker-incremental.json'
 const TRAP_FILE = 'packages/services/src/nontermination.ts'

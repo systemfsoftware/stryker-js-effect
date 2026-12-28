@@ -1,14 +1,18 @@
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
+import {
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  readReportOf,
+  runStryker,
+  verdictEvent,
+  verifyAnnotatedRun,
+} from '@systemfsoftware/stryker-test-harness'
 import type { Check, Expect } from '@systemfsoftware/vitest'
 import { Effect } from 'effect'
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { verifyAnnotatedRun } from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, verdictEvent } from './__fixtures__/machine-stream.fixture.js'
-import { readReportOf } from './__fixtures__/run-artifacts.fixture.js'
 
-const VM_FIXTURE_URL = new URL('../testResources/vm-vitest-fixture', import.meta.url)
+const VM_FIXTURE_URL = new URL('../../fixtures/vm-vitest-fixture', import.meta.url)
 
 interface NamedNoCoverageMutant {
   readonly name: string

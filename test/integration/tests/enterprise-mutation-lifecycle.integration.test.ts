@@ -4,17 +4,23 @@ import { Contract } from '@systemfsoftware/trace-spec'
 import type { Check, Expect } from '@systemfsoftware/vitest'
 import { Effect } from 'effect'
 
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { compareAnnotatedRun, statusesOf } from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, runIdsIn, verdictEvent } from './__fixtures__/machine-stream.fixture.js'
-import { readReportOf } from './__fixtures__/run-artifacts.fixture.js'
-import { NON_TERMINAL_RUN_KINDS, TERMINAL_RUN_KINDS } from './__fixtures__/run-event-kinds.fixture.js'
-import { strykerLifecycleContract } from './__fixtures__/stryker-trace.fixture.js'
-import { TraceObservationLive } from './__fixtures__/trace-observation.fixture.js'
+import {
+  compareAnnotatedRun,
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  NON_TERMINAL_RUN_KINDS,
+  readReportOf,
+  runIdsIn,
+  statusesOf,
+  strykerLifecycleContract,
+  TERMINAL_RUN_KINDS,
+  TraceObservationLive,
+  verdictEvent,
+} from '@systemfsoftware/stryker-test-harness'
 
 const ENTERPRISE_FIXTURE = 'enterprise-monorepo-fixture'
-const ENTERPRISE_FIXTURE_URL = new URL('../testResources/enterprise-monorepo-fixture', import.meta.url)
+const ENTERPRISE_FIXTURE_URL = new URL('../../fixtures/enterprise-monorepo-fixture', import.meta.url)
 const ENTERPRISE_FIXTURE_LABEL = 'enterprise-lifecycle-fixture'
 const LIFECYCLE_SLICE = 'stryker.config.ts'
 const LIFECYCLE_TIMEOUT_MILLIS = 2_400_000

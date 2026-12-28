@@ -78,11 +78,6 @@ const probes: readonly Probe[] = [
     specifier: '@systemfsoftware/stryker-js',
   },
   {
-    rule: 'integration-reaches-no-stryker-implementation',
-    dir: 'test/integration/src',
-    specifier: '@systemfsoftware/stryker-js',
-  },
-  {
     rule: 'ignorer-kit-root-reaches-no-parser',
     dir: 'packages/ignorers/kit/src',
     specifier: 'oxc-parser',

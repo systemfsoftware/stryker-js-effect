@@ -17,7 +17,7 @@ import {
   type PackedManifest,
   type PackedMember,
   type StagedFixtureManifest,
-} from '../src/core/mod.js'
+} from '@systemfsoftware/stryker-oracle'
 import { type NpmLockfile, NpmLockfileJson, NpmManifestJson } from './__fixtures__/npm-closure.schema.js'
 
 const Feature = makeFeature({ it })

@@ -4,7 +4,7 @@ import { MutatorCatalog, MutatorProvider } from '@systemfsoftware/stryker-js-plu
 import * as Effect from 'effect/Effect'
 import * as S from 'effect/Schema'
 
-import { type CatalogEntryRef } from '../../src/core/mod.js'
+import { type CatalogEntryRef } from '@systemfsoftware/stryker-oracle'
 import { PlacementFixtureUnreadable, PlacementSliceUndecodable } from './placement-failure.schema.js'
 import type { PlacementSlice } from './placement-slice.schema.js'
 import { renderedFailureOf } from './rendered-failure.js'

@@ -1,7 +1,7 @@
 import { annotatedSampleSlice } from './annotated/slice.js'
 import type { PlacementSliceEncoded } from './placement-slice.schema.js'
 
-const ENTERPRISE_FIXTURE_DIR = 'test/integration/testResources/enterprise-monorepo-fixture'
+const ENTERPRISE_FIXTURE_DIR = 'test/fixtures/enterprise-monorepo-fixture'
 
 const ENTERPRISE_PACKAGE_GLOBS: ReadonlyArray<string> = [
   'packages/core',
@@ -64,7 +64,7 @@ export const enterpriseResilienceSlice: PlacementSliceEncoded = {
 
 export const calcFixtureSlice: PlacementSliceEncoded = {
   id: 'stryker.config.ts',
-  fixtureDir: 'test/integration/testResources/calc-fixture',
+  fixtureDir: 'test/fixtures/calc-fixture',
   mutateFiles: ['src/**/*.ts', '!src/**/*.test.ts'],
   packageGlobs: [],
   excludedMutations: [],
@@ -76,7 +76,7 @@ export const calcFixtureSlice: PlacementSliceEncoded = {
 
 export const svelteAppFixtureSlice: PlacementSliceEncoded = {
   id: 'stryker.config.ts',
-  fixtureDir: 'test/integration/testResources/svelte-app-fixture',
+  fixtureDir: 'test/fixtures/svelte-app-fixture',
   mutateFiles: ['src/**/*.svelte', 'src/**/*.ts', '!src/**/*.test.ts'],
   packageGlobs: [],
   excludedMutations: [],
@@ -88,7 +88,7 @@ export const svelteAppFixtureSlice: PlacementSliceEncoded = {
 
 export const vitestNestedDescribeFixtureSlice: PlacementSliceEncoded = {
   id: 'stryker.config.ts',
-  fixtureDir: 'test/integration/testResources/vitest-nested-describe-fixture',
+  fixtureDir: 'test/fixtures/vitest-nested-describe-fixture',
   mutateFiles: ['src/**/*.ts'],
   packageGlobs: [],
   excludedMutations: [],
@@ -100,7 +100,7 @@ export const vitestNestedDescribeFixtureSlice: PlacementSliceEncoded = {
 
 export const vmVitestFixtureSlice: PlacementSliceEncoded = {
   id: 'stryker.config.ts',
-  fixtureDir: 'test/integration/testResources/vm-vitest-fixture',
+  fixtureDir: 'test/fixtures/vm-vitest-fixture',
   mutateFiles: ['src/**/*.ts', '!src/**/*.test.ts'],
   packageGlobs: [],
   excludedMutations: [],
@@ -110,7 +110,7 @@ export const vmVitestFixtureSlice: PlacementSliceEncoded = {
   waivers: [],
 }
 
-const CHECKER_FIXTURE_DIR = 'test/integration/testResources/typescript-checker-fixture'
+const CHECKER_FIXTURE_DIR = 'test/fixtures/typescript-checker-fixture'
 
 export const checkerReferencesSlice: PlacementSliceEncoded = {
   id: 'stryker.references.config.ts',

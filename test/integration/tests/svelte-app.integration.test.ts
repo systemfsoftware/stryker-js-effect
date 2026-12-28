@@ -1,14 +1,18 @@
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
+import {
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  readReportOf,
+  runStryker,
+  verdictEvent,
+  verifyAnnotatedRun,
+} from '@systemfsoftware/stryker-test-harness'
 import type { Check, Expect } from '@systemfsoftware/vitest'
 import { Effect } from 'effect'
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { verifyAnnotatedRun } from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, verdictEvent } from './__fixtures__/machine-stream.fixture.js'
-import { readReportOf } from './__fixtures__/run-artifacts.fixture.js'
 
-const SVELTE_FIXTURE_URL = new URL('../testResources/svelte-app-fixture', import.meta.url)
+const SVELTE_FIXTURE_URL = new URL('../../fixtures/svelte-app-fixture', import.meta.url)
 
 type FormatsEvent = Extract<RunEvent.RunEvent, { readonly _tag: 'formats' }>
 

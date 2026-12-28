@@ -1,13 +1,17 @@
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
+import {
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  readReportOf,
+  runStryker,
+  verdictEvent,
+  verifyAnnotatedRun,
+} from '@systemfsoftware/stryker-test-harness'
 import type { Check, Expect } from '@systemfsoftware/vitest'
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { verifyAnnotatedRun } from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, verdictEvent } from './__fixtures__/machine-stream.fixture.js'
-import { readReportOf } from './__fixtures__/run-artifacts.fixture.js'
 
-const FIXTURE_URL = new URL('../testResources/vitest-nested-describe-fixture', import.meta.url)
+const FIXTURE_URL = new URL('../../fixtures/vitest-nested-describe-fixture', import.meta.url)
 
 const GREETING_MUTATOR = 'StringLiteral'
 const GREETING_FILE_SUFFIX = 'nested.ts'

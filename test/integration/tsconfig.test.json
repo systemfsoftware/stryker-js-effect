@@ -26,21 +26,20 @@
   },
   "include": [
     "tests",
-    "scripts",
-    "src"
+    "scripts"
   ],
   "references": [
     {
-      "path": "../../packages/stryker-js-instrumenter/tsconfig.app.json"
+      "path": "../harness/tsconfig.app.json"
+    },
+    {
+      "path": "../oracle/tsconfig.app.json"
     },
     {
       "path": "../../packages/stryker-js-plugin-interface/tsconfig.app.json"
     },
     {
       "path": "../../packages/stryker-js-cli-contract/tsconfig.app.json"
-    },
-    {
-      "path": "../../packages/stryker-js-typescript-checker/tsconfig.app.json"
     }
   ]
 }

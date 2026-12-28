@@ -1,0 +1,76 @@
+{
+  "name": "@systemfsoftware/stryker-test-harness",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Host-process test harness for the integration journeys: fixture cache, CLI runner and in-process OTLP receiver.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/systemfsoftware/stryker-js-effect.git",
+    "directory": "test/harness"
+  },
+  "homepage": "https://github.com/systemfsoftware/stryker-js-effect/tree/main/test/harness",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsdown",
+    "fixtures:lock": "tsx --conditions=@systemfsoftware/source scripts/lock-fixtures.ts",
+    "lint": "f=${OXLINT_FORMAT:-${AGENT:+agent}}; effect-tsgo oxlint . --format=${f:-default}",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@systemfsoftware/stryker-js-cli-contract": "workspace:^",
+    "@systemfsoftware/stryker-js-plugin-interface": "workspace:^",
+    "@systemfsoftware/stryker-oracle": "workspace:^",
+    "@systemfsoftware/stryker-process-coverage": "workspace:^",
+    "@systemfsoftware/trace-spec": "catalog:",
+    "@systemfsoftware/trace-taxonomy": "catalog:",
+    "@systemfsoftware/vitest": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "catalog:",
+    "@systemfsoftware/oxlint-config-recommended": "catalog:",
+    "@systemfsoftware/tsconfig": "catalog:",
+    "@systemfsoftware/tsdown-config": "workspace:^",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "tsdown": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.13.1 || >=26.0.0"
+  },
+  "exports": {
+    ".": {
+      "@systemfsoftware/source": "./src/mod.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./global-setup": {
+      "@systemfsoftware/source": "./src/fixtures/global-setup.ts",
+      "types": "./dist/global-setup.d.mts",
+      "default": "./dist/global-setup.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./global-setup": {
+        "types": "./dist/global-setup.d.mts",
+        "default": "./dist/global-setup.mjs"
+      },
+      "./package.json": "./package.json"
+    }
+  }
+}

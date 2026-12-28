@@ -2,14 +2,19 @@ import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gh
 import type { Check, Expect } from '@systemfsoftware/vitest'
 import { Effect } from 'effect'
 
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { compareAnnotatedRun, statusesOf } from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, verdictEvent } from './__fixtures__/machine-stream.fixture.js'
-import { readReportOf } from './__fixtures__/run-artifacts.fixture.js'
+import {
+  compareAnnotatedRun,
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  readReportOf,
+  runStryker,
+  statusesOf,
+  verdictEvent,
+} from '@systemfsoftware/stryker-test-harness'
 
 const ENTERPRISE_FIXTURE = 'enterprise-monorepo-fixture'
-const ENTERPRISE_FIXTURE_URL = new URL('../testResources/enterprise-monorepo-fixture', import.meta.url)
+const ENTERPRISE_FIXTURE_URL = new URL('../../fixtures/enterprise-monorepo-fixture', import.meta.url)
 const CHECKER_SLICE = 'stryker.checker.config.ts'
 
 const verifyExit = (expect: Expect, run: ExecResult): Check =>

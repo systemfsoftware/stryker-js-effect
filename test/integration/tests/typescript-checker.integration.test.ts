@@ -1,19 +1,23 @@
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
-import { Effect } from 'effect'
-import { verifyAnnotatedRun } from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, runIdsIn, terminalEvent, verdictEvent } from './__fixtures__/machine-stream.fixture.js'
-import { readReportOf } from './__fixtures__/run-artifacts.fixture.js'
 import {
+  decodeStream,
   FIXTURE_NAME,
   FIXTURE_URL,
+  IntegrationHarnessLive,
+  readReportOf,
   reportEnvelopeOf,
+  runIdsIn,
+  runStryker,
+  terminalEvent,
+  verdictEvent,
+  verifyAnnotatedRun,
   verifyBrokenCheckerError,
   verifyDiskStream,
   verifyProcessAndStreamIntegrity,
   verifyReportEnvelope,
   verifyRunIds,
-} from './__fixtures__/typescript-checker.fixture.js'
+} from '@systemfsoftware/stryker-test-harness'
+import { Effect } from 'effect'
 
 const CHECKER_TIMEOUT_MS = 300_000
 

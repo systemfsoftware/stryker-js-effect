@@ -1,7 +1,7 @@
+import type { MalformedFixtureManifest, UnresolvedCatalogSpec } from '@systemfsoftware/stryker-oracle'
 import type { Config } from 'effect'
 import { Schema } from 'effect'
 import type { PlatformError } from 'effect/PlatformError'
-import type { MalformedFixtureManifest, UnresolvedCatalogSpec } from '../core/mod.js'
 
 export class ExitFailure extends Schema.TaggedError<ExitFailure>()('ExitFailure', {
   step: Schema.String,

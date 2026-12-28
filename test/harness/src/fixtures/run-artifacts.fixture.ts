@@ -2,7 +2,7 @@ import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Effect, Schema } from 'effect'
 
-import type { WorkspaceReadFailure } from '../../src/fixtures/harness-failure.schema.js'
+import type { WorkspaceReadFailure } from './harness-failure.schema.js'
 import type { StrykerReadFile } from './integration-harness.fixture.js'
 import { MachineStreamError } from './machine-stream.fixture.js'
 

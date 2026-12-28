@@ -65,11 +65,7 @@ module.exports = {
         'The integration suite decodes the packed CLI through contracts and never imports a Stryker implementation package.',
       severity: 'error',
       from: {
-        path: '^test/integration/(?:tests|src)/',
-        pathNot: [
-          '^test/integration/tests/(?:analyzer\\.differential\\.test|concurrency-checker\\.integration\\.test|fixture-manifests\\.integration\\.test|install-closure\\.integration\\.test|placement\\.integration\\.test|status-closure\\.integration\\.test)\\.ts$',
-          '^test/integration/tests/__fixtures__/(?:annotated/|ast-analyzer\\.ts|diagnostics\\.ts|effect-concurrency/|metamorphic\\.ts|npm-closure\\.schema\\.ts|placement-failure\\.schema\\.ts|placement-slice\\.schema\\.ts|placement-slices\\.ts|rendered-failure\\.ts|slice-mutators\\.ts|slice-sources\\.ts|types\\.ts)',
-        ],
+        path: '^test/integration/tests/',
       },
       to: { path: strykerImplementationPackage },
     },
@@ -85,7 +81,7 @@ module.exports = {
     doNotFollow: { path: 'node_modules' },
     exclude: {
       path:
-        '^(?:(?:packages|test)/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+)/(?:dist|build|coverage)|test/integration/testResources)/',
+        '^(?:(?:packages|test)/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+)/(?:dist|build|coverage)|test/fixtures)/',
     },
     tsPreCompilationDeps: 'specify',
     enhancedResolveOptions: {

@@ -1,11 +1,15 @@
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
+import {
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  runStryker,
+  terminalEvent,
+} from '@systemfsoftware/stryker-test-harness'
 import type { Check, Expect } from '@systemfsoftware/vitest'
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, terminalEvent } from './__fixtures__/machine-stream.fixture.js'
 
-const ENTERPRISE_FIXTURE_URL = new URL('../testResources/enterprise-monorepo-fixture', import.meta.url)
+const ENTERPRISE_FIXTURE_URL = new URL('../../fixtures/enterprise-monorepo-fixture', import.meta.url)
 
 const verifySabotageBreach = (
   expect: Expect,

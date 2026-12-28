@@ -4,17 +4,18 @@ import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import type { Check, Expect } from '@systemfsoftware/vitest'
 import { Effect, Equal, Result, Schema } from 'effect'
 
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
 import {
+  type ExecResult,
+  IntegrationHarnessLive,
   type PersistedAnnotationObservation,
   persistedAnnotationsOf,
+  readPersistedReport,
   reportMutantsOf,
-} from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive, runStrykerGuest } from './__fixtures__/integration-harness.fixture.js'
-import { readPersistedReport } from './__fixtures__/run-artifacts.fixture.js'
+  runStrykerGuest,
+} from '@systemfsoftware/stryker-test-harness'
 
 const FIXTURE = 'diff-scope-fixture'
-const FIXTURE_URL = new URL('../testResources/diff-scope-fixture', import.meta.url)
+const FIXTURE_URL = new URL('../../fixtures/diff-scope-fixture', import.meta.url)
 const SLICE = 'stryker.config.ts'
 const TARGET_FILE = 'src/target.ts'
 const OTHER_FILE = 'src/other.ts'

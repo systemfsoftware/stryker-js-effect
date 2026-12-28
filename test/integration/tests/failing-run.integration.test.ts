@@ -1,13 +1,17 @@
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
+import {
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  runStryker,
+  terminalEvent,
+} from '@systemfsoftware/stryker-test-harness'
 import type { Check, Expect } from '@systemfsoftware/vitest'
 import { Effect } from 'effect'
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, terminalEvent } from './__fixtures__/machine-stream.fixture.js'
 
 const FAILING_DRY_RUN_RUNTIME_ERROR_CODE = 3
-const FAILING_FIXTURE_URL = new URL('../testResources/failing-fixture', import.meta.url)
+const FAILING_FIXTURE_URL = new URL('../../fixtures/failing-fixture', import.meta.url)
 const FAILING_TEST_NAME = 'isEven reports three as even'
 
 const verifyFailingDryRunExit = (expect: Expect, run: ExecResult): Check =>

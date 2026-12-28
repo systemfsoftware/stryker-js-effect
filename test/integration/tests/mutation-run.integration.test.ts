@@ -1,15 +1,22 @@
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
+import {
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  MachineStreamError,
+  NON_TERMINAL_RUN_KINDS,
+  readReportOf,
+  runIdsIn,
+  runStryker,
+  TERMINAL_RUN_KINDS,
+  verdictEvent,
+  verifyAnnotatedRun,
+} from '@systemfsoftware/stryker-test-harness'
 import type { Check, Expect } from '@systemfsoftware/vitest'
 import { Effect } from 'effect'
-import type { ExecResult } from '../src/harness/exec-result.schema.js'
-import { verifyAnnotatedRun } from './__fixtures__/annotation-oracle.fixture.js'
-import { IntegrationHarnessLive, runStryker } from './__fixtures__/integration-harness.fixture.js'
-import { decodeStream, MachineStreamError, runIdsIn, verdictEvent } from './__fixtures__/machine-stream.fixture.js'
-import { readReportOf } from './__fixtures__/run-artifacts.fixture.js'
-import { NON_TERMINAL_RUN_KINDS, TERMINAL_RUN_KINDS } from './__fixtures__/run-event-kinds.fixture.js'
 
-const CALC_FIXTURE_URL = new URL('../testResources/calc-fixture', import.meta.url)
+const CALC_FIXTURE_URL = new URL('../../fixtures/calc-fixture', import.meta.url)
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[`)
 const STDERR_TAIL_CHARS = 3_000
 

@@ -1,12 +1,5 @@
 import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import type { Mutant, Report } from '@systemfsoftware/stryker-js-plugin-interface'
-import type { Check, Expect } from '@systemfsoftware/vitest'
-import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import * as Match from 'effect/Match'
-import * as Path from 'effect/Path'
-import * as Result from 'effect/Result'
-import * as S from 'effect/Schema'
 import {
   type AnnotationParseFailure,
   confirmAnnotations,
@@ -19,7 +12,14 @@ import {
   type ReportMutant,
   type SourcedAnnotation,
   type SourceLine,
-} from '../../src/core/mod.js'
+} from '@systemfsoftware/stryker-oracle'
+import type { Check, Expect } from '@systemfsoftware/vitest'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Match from 'effect/Match'
+import * as Path from 'effect/Path'
+import * as Result from 'effect/Result'
+import * as S from 'effect/Schema'
 
 export interface AnnotatedRun {
   readonly fixture: string
@@ -195,7 +195,7 @@ const fixtureDirectoryOf = (
   fixture: string,
 ): Effect.Effect<string, AnnotationOracleUnreadable> =>
   Effect.mapError(
-    path.fromFileUrl(new URL('../../testResources/', import.meta.url)),
+    path.fromFileUrl(new URL('../../../fixtures/', import.meta.url)),
     (cause) => AnnotationOracleUnreadable.make({ fixture, file: '', reason: cause.message }),
   ).pipe(Effect.map((base) => path.join(base, fixture)))
 

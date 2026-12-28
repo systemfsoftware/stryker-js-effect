@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": [
+    "@systemfsoftware/tsconfig/tsc/no-dom/library",
+    "@systemfsoftware/tsconfig/node"
+  ],
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.app.tsbuildinfo",
+    "outDir": "node_modules/.cache/tsc/app",
+    "customConditions": [
+      "@systemfsoftware/source"
+    ],
+    "verbatimModuleSyntax": false,
+    "isolatedModules": false,
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
+    "noPropertyAccessFromIndexSignature": false,
+    "noImplicitOverride": false,
+    "skipLibCheck": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "@effect/platform-node-shared/NodeChildProcessSpawner",
+          "@effect/platform-node/NodeCrypto",
+          "@effect/platform-node/NodeFileSystem",
+          "@effect/platform-node/NodePath",
+          "@effect/platform-node/NodeServices",
+          "effect/Arbitrary",
+          "effect/FileSystem",
+          "effect/Path",
+          "effect/Schema",
+          "effect/crypto/Digest",
+          "effect/crypto/SecureRandom",
+          "effect/process/ChildProcess",
+          "effect/process/ChildProcessSpawner"
+        ]
+      }
+    ]
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../oracle/tsconfig.app.json"
+    },
+    {
+      "path": "../../packages/stryker-js-cli-contract/tsconfig.app.json"
+    },
+    {
+      "path": "../../packages/stryker-js-plugin-interface/tsconfig.app.json"
+    },
+    {
+      "path": "../../packages/toolchain/process-coverage/tsconfig.app.json"
+    }
+  ]
+}

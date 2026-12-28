@@ -1,7 +1,7 @@
 import { Mutant, Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as S from 'effect/Schema'
 
-import { PlacementWaiver } from '../../src/core/mod.js'
+import { PlacementWaiver } from '@systemfsoftware/stryker-oracle'
 
 export const PlacementSlice = S.Struct({
   id: S.NonEmptyString,

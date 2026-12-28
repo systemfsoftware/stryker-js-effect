@@ -19,7 +19,7 @@ import {
   StatusJourneyUnusable,
   WitnessRegistry,
   witnessRegistry,
-} from '../src/core/mod.js'
+} from '@systemfsoftware/stryker-oracle'
 
 const Feature = makeFeature({ it })
 

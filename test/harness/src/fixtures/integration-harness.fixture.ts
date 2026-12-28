@@ -5,14 +5,14 @@ import { VitestTestContext } from '@systemfsoftware/vitest'
 import { Effect, Option, Result, Schema } from 'effect'
 import type { Scope } from 'effect'
 
-import { BakedFixtureCache } from '../../src/fixtures/fixture-cache.service.js'
-import type { BakePlatform } from '../../src/fixtures/fixture-cache.service.js'
-import type { HarnessError, WorkspaceReadFailure } from '../../src/fixtures/harness-failure.schema.js'
-import type { ExecResult } from '../../src/harness/exec-result.schema.js'
-import { HarnessPlatformLive, HarnessServicesLive, IntegrationHarnessLive } from '../../src/harness/harness-layers.js'
-import { OtlpReceiver } from '../../src/harness/otlp-receiver.js'
-import type { WorkspaceFileReader } from '../../src/harness/run-workspace.js'
-import { StrykerCliRunner } from '../../src/harness/stryker-cli-runner.service.js'
+import type { ExecResult } from '../harness/exec-result.schema.js'
+import { HarnessPlatformLive, HarnessServicesLive, IntegrationHarnessLive } from '../harness/harness-layers.js'
+import { OtlpReceiver } from '../harness/otlp-receiver.js'
+import type { WorkspaceFileReader } from '../harness/run-workspace.js'
+import { StrykerCliRunner } from '../harness/stryker-cli-runner.service.js'
+import { BakedFixtureCache } from './fixture-cache.service.js'
+import type { BakePlatform } from './fixture-cache.service.js'
+import type { HarnessError, WorkspaceReadFailure } from './harness-failure.schema.js'
 
 export { HarnessPlatformLive, HarnessServicesLive, IntegrationHarnessLive }
 

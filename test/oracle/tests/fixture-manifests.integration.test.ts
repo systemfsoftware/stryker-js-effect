@@ -1,18 +1,18 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
+import { parseFixtureManifest, parseWorkspaceCatalogs, resolvedManifestText } from '@systemfsoftware/stryker-oracle'
 import * as Arr from 'effect/Array'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as Result from 'effect/Result'
-import { parseFixtureManifest, parseWorkspaceCatalogs, resolvedManifestText } from '../src/core/mod.js'
 
 const Feature = makeFeature({ it })
 
 const PORTS = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
-const RESOURCES_URL = new URL('../testResources', import.meta.url)
+const RESOURCES_URL = new URL('../../fixtures', import.meta.url)
 
 const WORKSPACE_URL = new URL('../../../pnpm-workspace.yaml', import.meta.url)
 
@@ -59,7 +59,7 @@ Feature('Reading e2e fixture manifests')
     scenario(
       'Every committed fixture manifest resolves against the workspace catalogs',
       Gherkin.Do.pipe(
-        Given('the integration fixtures under test/integration/testResources')(
+        Given('the fixtures under test/fixtures')(
           'resources',
           () => Effect.succeed(RESOURCES_URL.href),
         ),

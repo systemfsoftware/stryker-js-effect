@@ -14,7 +14,7 @@ const implementationPackages = [
 const implementationImportGroups = implementationPackages.flatMap((name) => [name, `${name}/*`])
 
 const IMPLEMENTATION_IMPORT_MESSAGE =
-  'tests/ decode the packed CLI through contracts: import test/integration/src/core, @systemfsoftware/stryker-js-cli-contract or @systemfsoftware/stryker-js-plugin-interface, never a Stryker implementation.'
+  'tests/ decode the packed CLI through contracts: import @systemfsoftware/stryker-test-harness, @systemfsoftware/stryker-oracle, @systemfsoftware/stryker-js-cli-contract or @systemfsoftware/stryker-js-plugin-interface, never a Stryker implementation.'
 
 const journeyFiles = [
   'tests/diff-scoped-plan.integration.test.ts',
