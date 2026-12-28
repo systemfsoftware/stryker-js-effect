@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 import { Cause, Context, Effect, Exit, Layer, Ref } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
@@ -14,8 +14,8 @@ export interface StreamedExecResult extends ExecResult {
 }
 
 const STDERR_TAIL_CHARS = 4000
-const COVERAGE_PRELOAD_PATH = fileURLToPath(
-  new URL('../../../../packages/toolchain/process-coverage/dist/preload.mjs', import.meta.url),
+const COVERAGE_PRELOAD_PATH = createRequire(import.meta.url).resolve(
+  '@systemfsoftware/stryker-process-coverage/preload',
 )
 
 const nodeOptionsWithPreload = (): string => {
