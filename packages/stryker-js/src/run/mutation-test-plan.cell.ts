@@ -6,6 +6,7 @@ import * as Effect from 'effect/Effect'
 import * as Match from 'effect/Match'
 import * as MutableHashMap from 'effect/MutableHashMap'
 import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import * as Record from 'effect/Record'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
@@ -112,11 +113,25 @@ type MutantTestPlanRaw = typeof MutantTestPlanCommand.Encoded & {
 
 const readPlanCommand = Effect.fn(SpanTaxonomy.Spans.mutationTestPlanRead.name)(
   function*(input: MutationTestPlanInput) {
+    const path = yield* Path.Path
+    const separator = path.sep === '\\' ? '\\' : '/'
+    const filePairs = yield* sandboxFilesOf({
+      sandbox: input.sandbox,
+      fileNames: [...input.project.filesToMutate.keys()],
+    })
     const sandboxFileByName: Record<string, string> = Object.fromEntries(
-      yield* sandboxFilesOf({
-        sandbox: input.sandbox,
-        fileNames: [...input.project.filesToMutate.keys()],
-      }),
+      yield* Effect.forEach(filePairs, ([nativeFileName, sandboxFileName]) =>
+        Effect.fromResult(
+          Result.mapError(
+            Mutant.canonicalFileNameOf(nativeFileName, separator),
+            (cause) =>
+              StageError.make({
+                stage: 'mutationTest',
+                reason: `Cannot match project file "${nativeFileName}" with its mutants: ${cause.message}`,
+                cause,
+              }),
+          ),
+        ).pipe(Effect.map((fileName): readonly [string, string] => [fileName, sandboxFileName]))),
     )
     const planningMutants = input.mutants.map(planningMutantOf)
     const command = planCommandOf(

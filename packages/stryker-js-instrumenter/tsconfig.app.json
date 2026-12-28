@@ -23,6 +23,7 @@
           "@effect/platform-node/NodeFileSystem",
           "effect/Arbitrary",
           "effect/FileSystem",
+          "effect/Path",
           "effect/PlatformError"
         ]
       }

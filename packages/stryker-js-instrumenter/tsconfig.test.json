@@ -21,8 +21,10 @@
         "name": "@effect/language-service",
         "allowedUnstableApis": [
           "@effect/platform-node/NodeFileSystem",
+          "@effect/platform-node/NodePath",
           "effect/Arbitrary",
           "effect/FileSystem",
+          "effect/Path",
           "effect/PlatformError"
         ]
       }

@@ -1,6 +1,6 @@
 import { type Cell, Sandwich } from '@systemfsoftware/effect-cell-types'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
-import { Options, type Plugin, Reporter, type TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
+import { Mutant, Options, type Plugin, Reporter, type TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Clock from 'effect/Clock'
@@ -33,6 +33,7 @@ import { type RunEvents, WorkerReports } from '../run-events.service.js'
 import { StageError } from '../Run.schema.js'
 import { originalFileFor, sandboxFileFor, type SandboxHandle } from '../Sandbox.handle.js'
 import type { SourceParser } from '../source-parser.service.js'
+import { StrykerError } from '../stryker-error.schema.js'
 import type { TestCoverage } from '../test-coverage.schema.js'
 import { buildTestRunner, makeChildProcessTestRunner } from '../TestRunner.blueprint.js'
 import { testRunnerConfigOf } from '../vm-runner.js'
@@ -107,26 +108,49 @@ const workerSpawnOf = (
       }),
   )
 
-const mutatableFilesOf = (command: InstrumentDone): readonly string[] => {
+const mutatableFilesOf = (
+  command: InstrumentDone,
+  separator: '/' | '\\',
+): Result.Result<readonly string[], StrykerError> => {
   const mutated = MutableHashSet.fromIterable(command.mutants.map((mutant) => mutant.fileName))
-  return [...command.project.filesToMutate.keys()].filter((name) => MutableHashSet.has(mutated, name))
+  return Result.map(
+    Result.all(
+      [...command.project.filesToMutate.keys()].map((name) =>
+        Result.mapError(
+          Mutant.canonicalFileNameOf(name, separator),
+          (cause) =>
+            StrykerError.make({
+              message: `Cannot match project file "${name}" with its mutants: ${cause.message}`,
+              cause,
+            }),
+        ).pipe(Result.map((canonical) => ({ name, canonical })))
+      ),
+    ),
+    (entries) => entries.filter(({ canonical }) => MutableHashSet.has(mutated, canonical)).map(({ name }) => name),
+  )
 }
 
-const buildDryRunFiles = (command: InstrumentDone) =>
+const buildDryRunFiles = (command: InstrumentDone, separator: '/' | '\\') =>
   Result.flatMap(
-    sandboxPathsOf(command.sandbox, mutatableFilesOf(command)),
-    (files) =>
-      Result.map(
-        Boolean.match(command.options.testFiles.length === 0, {
-          onTrue: () => Result.succeed<readonly string[] | undefined>(undefined),
-          onFalse: () => sandboxPathsOf(command.sandbox, command.project.testFiles),
-        }),
-        (testFiles) => ({ files, testFiles }),
+    mutatableFilesOf(command, separator),
+    (fileNames) =>
+      Result.flatMap(
+        sandboxPathsOf(command.sandbox, fileNames),
+        (files) =>
+          Result.map(
+            Boolean.match(command.options.testFiles.length === 0, {
+              onTrue: () => Result.succeed<readonly string[] | undefined>(undefined),
+              onFalse: () => sandboxPathsOf(command.sandbox, command.project.testFiles),
+            }),
+            (testFiles) => ({ files, testFiles }),
+          ),
       ),
   )
 
 const resolveDryRunFiles = Effect.fn(SpanTaxonomy.Spans.dryRunResolveFiles.name)(function*(command: InstrumentDone) {
-  return yield* Effect.fromResult(buildDryRunFiles(command)).pipe(
+  const path = yield* Path.Path
+  const separator = path.sep === '\\' ? '\\' : '/'
+  return yield* Effect.fromResult(buildDryRunFiles(command, separator)).pipe(
     Effect.mapError((cause) => StageError.make({ stage: 'dryRun', reason: 'Failed to resolve sandbox files', cause })),
   )
 })

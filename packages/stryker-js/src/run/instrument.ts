@@ -1,5 +1,6 @@
 import { RunEvent, SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
+import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Boolean } from 'effect'
 import * as Array from 'effect/Array'
 import * as Effect from 'effect/Effect'
@@ -68,7 +69,7 @@ const mergeInstrumentedFile = (input: { readonly project: Project; readonly file
 const withInstrumentedFiles = (
   project: Project,
   instrumented: Iterable<{ readonly name: string; readonly content: string }>,
-  separator: string,
+  separator: '/' | '\\',
 ): Project =>
   Array.reduce(
     [...instrumented],
@@ -76,7 +77,7 @@ const withInstrumentedFiles = (
     (current, { name, content }) =>
       Option.getOrElse(
         Option.map(
-          Option.fromUndefinedOr(current.files.get(name.replaceAll('/', separator))),
+          Option.fromUndefinedOr(current.files.get(Mutant.nativeFileNameOf(name, separator))),
           (existing) => mergeInstrumentedFile({ project: current, file: { ...existing, content } }),
         ),
         () => current,
@@ -134,11 +135,12 @@ export const instrumentFiles = Effect.fnUntraced(function*(
     ),
   )
   const instrumentResult = yield* instrumentSources(command, filesToMutate)
+  const separator = path.sep === '\\' ? '\\' : '/'
 
   return {
     filesToMutate,
     instrumentResult,
-    instrumentedProject: withInstrumentedFiles(command.project, instrumentResult.files, path.sep),
+    instrumentedProject: withInstrumentedFiles(command.project, instrumentResult.files, separator),
   }
 })
 
