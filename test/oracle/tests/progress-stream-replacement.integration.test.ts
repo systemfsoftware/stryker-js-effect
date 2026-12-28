@@ -6,7 +6,6 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import * as Ref from 'effect/Ref'
-import * as Stdio from 'effect/Stdio'
 import * as Stream from 'effect/Stream'
 
 const Feature = makeFeature({ it })
@@ -73,8 +72,8 @@ Feature('Progress stream replacement')
             Effect.gen(function*() {
               const openedFlags = yield* Ref.make<ReadonlyArray<string | undefined>>([])
               const platform = Layer.mergeAll(
+                Engine.nodePlatformLayer,
                 recordingFileSystemLayer(openedFlags),
-                Stdio.layerTest({}),
                 windowsSeparatorPathLayer,
               )
               return yield* Effect.scoped(Effect.gen(function*() {
