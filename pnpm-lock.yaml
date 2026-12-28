@@ -1793,7 +1793,7 @@ importers:
         version: 12.2.7(effect@4.2.2)
       '@systemfsoftware/stryker-js':
         specifier: workspace:^
-        version: link:../../packages/stryker-js
+        version: link:../../apps/stryker-js
       '@systemfsoftware/stryker-js-svelte':
         specifier: workspace:^
         version: link:../../packages/frameworks/svelte
