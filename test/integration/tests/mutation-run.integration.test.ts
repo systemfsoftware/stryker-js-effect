@@ -4,7 +4,6 @@ import {
   decodeStream,
   type ExecResult,
   IntegrationHarnessLive,
-  MachineStreamError,
   NON_TERMINAL_RUN_KINDS,
   readReportOf,
   runIdsIn,
@@ -18,7 +17,6 @@ import { Effect } from 'effect'
 
 const CALC_FIXTURE_URL = new URL('../../fixtures/calc-fixture', import.meta.url)
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[`)
-const STDERR_TAIL_CHARS = 3_000
 
 const terminalIndexesIn = (kinds: ReadonlyArray<string>): ReadonlyArray<number> =>
   kinds
@@ -127,15 +125,7 @@ Feature('Running one mutation run through the packed CLI')
         Then('the process protocol and stream invariants hold')((s, expect) =>
           verifyStreamAndExit(expect, s.run.output.result, s.events)
         ),
-        When('the terminal verdict of the decoded stream is read')('verdict', (s) =>
-          verdictEvent(s.events).pipe(
-            Effect.mapError((error) =>
-              new MachineStreamError({
-                line: error.line,
-                detail: `${error.detail}\nstderr tail: ${s.run.output.result.stderr.slice(-STDERR_TAIL_CHARS)}`,
-              })
-            ),
-          )),
+        When('the terminal verdict of the decoded stream is read')('verdict', (s) => verdictEvent(s.events)),
         When('the report the verdict names is read and decoded')(
           'report',
           (s) => readReportOf(s.verdict, s.run.output.readFile),

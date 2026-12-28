@@ -10,6 +10,7 @@ import {
   type FileBytes,
   type FixtureInput,
   fixtureKeyBytes,
+  isSampleAppDirectory,
   missingFixtures as missingFixturesWorkflow,
   MissingFixturesCommand,
   parseFixtureManifest,
@@ -21,6 +22,7 @@ import {
 } from '@systemfsoftware/stryker-oracle'
 import type { RunWorkspace } from '../harness/run-workspace.js'
 import { cloneFixtureWorkspace } from '../harness/workspace-clone.js'
+import { fixturesDirectory, harnessPackageDirectory, repositoryRoot } from '../harness/workspace-paths.js'
 import type { BakeOutcome, FixtureKeys, WorkspacePackage } from './fixture-cache.schema.js'
 import { FixtureKeys as FixtureKeysSchema } from './fixture-cache.schema.js'
 import {
@@ -220,8 +222,8 @@ const listFixtureIds = (environment: BakeEnvironment) =>
     const kept = yield* Effect.forEach(
       entries,
       (entry) =>
-        Effect.map(fs.exists(path.join(environment.resourcesDir, entry, MANIFEST_FILE_NAME)), (exists) =>
-          Boolean.match(exists, {
+        Effect.map(isSampleAppDirectory(path.join(environment.resourcesDir, entry)), (isFixture) =>
+          Boolean.match(isFixture, {
             onTrue: () => [entry],
             onFalse: () => [],
           })),
@@ -783,11 +785,10 @@ const bake = (environment: BakeEnvironment): Effect.Effect<BakeOutcome, HarnessE
 
 const bakeEnvironment = Effect.gen(function*() {
   const path = yield* Path.Path
-  const packageDir = yield* path.fromFileUrl(new URL('../../', import.meta.url)).pipe(Effect.orDie)
-  const cacheRoot = path.join(packageDir, 'node_modules', '.cache', 'stryker-integration')
+  const cacheRoot = path.join(harnessPackageDirectory, 'node_modules', '.cache', 'stryker-integration')
   const environment: BakeEnvironment = {
-    repoRoot: path.resolve(packageDir, '..', '..'),
-    resourcesDir: path.join(packageDir, '..', 'fixtures'),
+    repoRoot: repositoryRoot,
+    resourcesDir: fixturesDirectory,
     bakedCacheRoot: path.join(cacheRoot, 'baked'),
     compositionCacheRoot: path.join(cacheRoot, 'composition'),
   }

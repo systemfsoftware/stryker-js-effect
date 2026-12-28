@@ -1,10 +1,15 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
-import { parseFixtureManifest, parseWorkspaceCatalogs, resolvedManifestText } from '@systemfsoftware/stryker-oracle'
-import * as Arr from 'effect/Array'
+import {
+  isSampleAppDirectory,
+  parseFixtureManifest,
+  parseWorkspaceCatalogs,
+  resolvedManifestText,
+} from '@systemfsoftware/stryker-oracle'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import * as Result from 'effect/Result'
 
@@ -18,17 +23,43 @@ const WORKSPACE_URL = new URL('../../../pnpm-workspace.yaml', import.meta.url)
 
 const MANIFEST_FILE = 'package.json'
 
-const isFixtureManifest = (relativePath: string): boolean => {
-  const segments = relativePath.split('/')
-  return segments.at(-1) === MANIFEST_FILE && !segments.includes('node_modules')
-}
+const manifestsUnder = (
+  root: string,
+  relativeDirectory: string,
+): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const entries = yield* Effect.orDie(fs.readDirectory(path.join(root, relativeDirectory)))
+    const batches = yield* Effect.forEach(
+      entries,
+      (entry): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
+        Effect.gen(function*() {
+          if (entry === 'node_modules') {
+            return []
+          }
+          const relativePath = path.join(relativeDirectory, entry)
+          const absolutePath = path.join(root, relativePath)
+          const info = yield* Effect.option(fs.stat(absolutePath))
+          if (Option.exists(info, (stat) => stat.type === 'Directory')) {
+            return yield* manifestsUnder(root, relativePath)
+          }
+          return entry === MANIFEST_FILE ? [relativePath] : []
+        }),
+    )
+    return batches.flat()
+  })
 
 const resolveEveryFixtureManifest = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const resources = yield* path.fromFileUrl(RESOURCES_URL)
   const catalogs = parseWorkspaceCatalogs(yield* fs.readFileString(yield* path.fromFileUrl(WORKSPACE_URL)))
-  const manifests = Arr.filter(yield* fs.readDirectory(resources, { recursive: true }), isFixtureManifest)
+  const sampleApps = yield* Effect.forEach(
+    yield* fs.readDirectory(resources),
+    (entry) => Effect.map(isSampleAppDirectory(path.join(resources, entry)), (isApp) => (isApp ? [entry] : [])),
+  )
+  const manifests = (yield* Effect.forEach(sampleApps.flat(), (app) => manifestsUnder(resources, app))).flat()
   const outcomes = yield* Effect.forEach(manifests, (manifest) =>
     Effect.map(
       fs.readFile(path.join(resources, manifest)),
@@ -52,7 +83,7 @@ const readBackOf = (document: FixtureDocument): string =>
     onSuccess: (manifest) => JSON.stringify(manifest),
   })
 
-Feature('Reading e2e fixture manifests')
+Feature('Reading fixture manifests')
   .withLayer(PORTS)
   .live('the committed fixture manifests are read from the repository, offline')
   .body(({ scenario, scenarioOutline }) => {

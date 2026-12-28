@@ -2,9 +2,10 @@ import type { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import type { Check, Expect } from '@systemfsoftware/vitest'
 import type { ExecResult } from '../harness/exec-result.schema.js'
+import { fixtureUrlOf } from '../harness/workspace-paths.js'
 import { RUN_EVENT_KINDS, TERMINAL_RUN_KINDS } from './run-event-kinds.fixture.js'
 
-export const FIXTURE_URL = new URL('../../../fixtures/typescript-checker-fixture', import.meta.url)
+export const FIXTURE_URL = fixtureUrlOf('typescript-checker-fixture')
 export const FIXTURE_NAME = 'typescript-checker-fixture'
 export const REQUIRED_EVENT_KINDS: ReadonlyArray<string> = ['stream', 'phase', 'plan', 'mutantTested', 'verdict']
 

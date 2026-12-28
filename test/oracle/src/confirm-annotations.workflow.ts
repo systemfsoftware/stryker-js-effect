@@ -19,7 +19,7 @@ export class ConfirmAnnotationsCommand
   static readonly [Workflow.InstrumentationBrand] = {} as const
 }
 
-const OutcomeTallyTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-integration/OutcomeTally')
+const OutcomeTallyTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-oracle/OutcomeTally')
 type OutcomeTallyTypeId = typeof OutcomeTallyTypeId
 
 export class OutcomeTally extends S.TaggedClass<OutcomeTally, { readonly brand: unique symbol }>()('OutcomeTally', {

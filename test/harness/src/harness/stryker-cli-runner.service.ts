@@ -1,10 +1,14 @@
-import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 
 import { Cause, Context, Effect, Exit, Layer, Ref } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Queue from 'effect/Queue'
 import * as Stream from 'effect/Stream'
 
+import { COVERAGE_DIR_ENV, COVERAGE_PACKAGES_ENV, COVERAGE_ROOTS_ENV } from '@systemfsoftware/stryker-process-coverage'
+
+import { BakedFixtureCache } from '../fixtures/fixture-cache.service.js'
 import { type HarnessError, SignaledFailure } from '../fixtures/harness-failure.schema.js'
 import type { ExecResult } from './exec-result.schema.js'
 import type { RunWorkspace, WorkspaceFileReader } from './run-workspace.js'
@@ -14,33 +18,50 @@ export interface StreamedExecResult extends ExecResult {
 }
 
 const STDERR_TAIL_CHARS = 4000
-const COVERAGE_PRELOAD_PATH = fileURLToPath(
-  new URL('../../../../packages/toolchain/process-coverage/dist/preload.mjs', import.meta.url),
+const coveragePackageDirectory = dirname(
+  createRequire(import.meta.url).resolve('@systemfsoftware/stryker-process-coverage/package.json'),
 )
+const COVERAGE_PRELOAD_PATH = join(coveragePackageDirectory, 'dist', 'preload.mjs')
 
-const nodeOptionsWithPreload = (): string => {
-  const existing = process.env['NODE_OPTIONS']
-  const preload = `--import=${COVERAGE_PRELOAD_PATH}`
-  if (existing === undefined || existing.trim() === '') {
-    return preload
+const nodeOptionsWithPreload = (): string => `--import=${COVERAGE_PRELOAD_PATH}`
+
+const hostEnv = (name: string): string => {
+  const value = process.env[name]
+  if (value === undefined) {
+    throw new Error(`required host environment variable is not set: ${name}`)
   }
-  if (existing.includes(preload)) {
-    return existing
-  }
-  return `${existing} ${preload}`
+  return value
 }
 
 const environmentOf = (
+  workspace: RunWorkspace,
   runEnvironment: Readonly<Record<string, string>> | undefined,
-): Record<string, string> => ({
-  STRYKER_MODE: 'machine',
-  ALLOW_LOCAL_MUTATION: '1',
-  NO_COLOR: '1',
-  OTEL_ENABLED: 'false',
-  OTEL_SERVICE_NAME: 'stryker-integration',
-  ...(runEnvironment ?? {}),
-  NODE_OPTIONS: nodeOptionsWithPreload(),
-})
+): Record<string, string> => {
+  const supplied = runEnvironment ?? {}
+  const suppliedNodeOptions = supplied['NODE_OPTIONS']
+  const nodeOptions = suppliedNodeOptions === undefined || suppliedNodeOptions.trim() === ''
+    ? nodeOptionsWithPreload()
+    : `${nodeOptionsWithPreload()} ${suppliedNodeOptions}`
+  return {
+    PATH: hostEnv('PATH'),
+    HOME: workspace.homeDirectory,
+    TMPDIR: workspace.tmpDirectory,
+    [BakedFixtureCache.BAKED_ROOT_ENV]: hostEnv(BakedFixtureCache.BAKED_ROOT_ENV),
+    [BakedFixtureCache.BAKED_KEYS_ENV]: hostEnv(BakedFixtureCache.BAKED_KEYS_ENV),
+    [BakedFixtureCache.COMPOSITION_DIR_ENV]: hostEnv(BakedFixtureCache.COMPOSITION_DIR_ENV),
+    [BakedFixtureCache.PACKAGES_ENV]: hostEnv(BakedFixtureCache.PACKAGES_ENV),
+    [COVERAGE_DIR_ENV]: hostEnv(COVERAGE_DIR_ENV),
+    [COVERAGE_ROOTS_ENV]: hostEnv(COVERAGE_ROOTS_ENV),
+    [COVERAGE_PACKAGES_ENV]: hostEnv(COVERAGE_PACKAGES_ENV),
+    STRYKER_MODE: 'machine',
+    ALLOW_LOCAL_MUTATION: '1',
+    NO_COLOR: '1',
+    OTEL_ENABLED: 'false',
+    OTEL_SERVICE_NAME: 'stryker-integration',
+    ...supplied,
+    NODE_OPTIONS: nodeOptions,
+  }
+}
 
 const cliArgvOf = (
   args: ReadonlyArray<string>,
@@ -86,7 +107,7 @@ const spawnHandle = (
       ChildProcess.make(command, args, {
         cwd: workspace.directory,
         env,
-        extendEnv: true,
+        extendEnv: false,
       }),
     )
   })
@@ -100,7 +121,7 @@ const execInWorkspace = (
 ): Effect.Effect<ExecResult, HarnessError, ChildProcessSpawner.ChildProcessSpawner> =>
   Effect.scoped(
     Effect.gen(function*() {
-      const env = environmentOf(runEnvironment)
+      const env = environmentOf(workspace, runEnvironment)
       const handle = yield* spawnHandle(argv, workspace, env)
       const [stdout, stderr] = yield* Effect.all(
         [textOf(handle.stdout), textOf(handle.stderr)] as const,
@@ -124,7 +145,7 @@ const streamInWorkspace = (
 ): Effect.Effect<StreamedExecResult, HarnessError, ChildProcessSpawner.ChildProcessSpawner> =>
   Effect.scoped(
     Effect.gen(function*() {
-      const env = environmentOf(runEnvironment)
+      const env = environmentOf(workspace, runEnvironment)
       const handle = yield* spawnHandle(cliArgvOf(args, workspace), workspace, env)
       const state = yield* Ref.make<StreamState>({ interrupted: false })
       const lines = yield* Queue.unbounded<string, Cause.Done>()
