@@ -436,7 +436,6 @@
           "packages/**/__tests__/**",
           "packages/**/tests/**",
           "packages/**/testResources/**",
-          "packages/toolchain/process-coverage/**",
           "apps/stryker-package/testResources/**",
           "**/*.test.ts",
           "**/*.spec.ts",

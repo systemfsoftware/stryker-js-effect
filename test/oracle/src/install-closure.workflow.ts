@@ -19,7 +19,7 @@ export class InstallClosureCommand
   static readonly [Workflow.InstrumentationBrand] = {} as const
 }
 
-const ClosureInstallTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-integration/ClosureInstall')
+const ClosureInstallTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-oracle/ClosureInstall')
 type ClosureInstallTypeId = typeof ClosureInstallTypeId
 
 export class ClosureInstall

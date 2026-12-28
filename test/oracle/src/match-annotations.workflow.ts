@@ -17,7 +17,7 @@ import {
 } from './annotation.schema.js'
 import { ReportMutant } from './match.schema.js'
 
-const MatchedAnnotationTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-integration/MatchedAnnotation')
+const MatchedAnnotationTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-oracle/MatchedAnnotation')
 type MatchedAnnotationTypeId = typeof MatchedAnnotationTypeId
 
 export class MatchedAnnotation

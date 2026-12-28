@@ -68,7 +68,7 @@ export type MutatorTarget = typeof MutatorTarget.Type
 export const SourceLine = S.Struct({ number: S.Int, text: S.String })
 export type SourceLine = typeof SourceLine.Type
 
-const AnnotationTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-integration/Annotation')
+const AnnotationTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-oracle/Annotation')
 type AnnotationTypeId = typeof AnnotationTypeId
 
 export class Annotation extends S.TaggedClass<Annotation, { readonly brand: unique symbol }>()('Annotation', {

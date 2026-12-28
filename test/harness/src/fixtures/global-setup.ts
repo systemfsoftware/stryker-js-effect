@@ -1,5 +1,4 @@
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 import { Cause, Exit, ManagedRuntime } from 'effect'
 
@@ -10,10 +9,10 @@ import {
 } from '@systemfsoftware/stryker-process-coverage'
 
 import { HarnessPlatformLive } from '../harness/harness-layers.js'
+import { harnessPackageDirectory } from '../harness/workspace-paths.js'
 import { BakedFixtureCache } from './fixture-cache.service.js'
 
-const packageDir = fileURLToPath(new URL('../../', import.meta.url))
-const coverageParent = join(packageDir, 'node_modules', '.cache', 'stryker-integration', 'coverage')
+const coverageParent = join(harnessPackageDirectory, 'node_modules', '.cache', 'stryker-integration', 'coverage')
 
 export default async function setup(): Promise<() => Promise<void>> {
   const disposeCoverage = setupCoverageDirectory({ rootDirectory: coverageParent })

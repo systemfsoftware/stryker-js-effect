@@ -32,6 +32,7 @@ export default defineConfig({
         '**/test/fixtures/**',
         '**/test/harness/**',
         '**/test/oracle/**',
+        '**/test/process-coverage/**',
         '**/test/integration/**',
       ],
       reporter: ['text', 'json'],

@@ -17,7 +17,7 @@ export class MissingFixturesCommand
   static readonly [Workflow.InstrumentationBrand] = {} as const
 }
 
-const MissingFixtureTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-integration/MissingFixture')
+const MissingFixtureTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-oracle/MissingFixture')
 type MissingFixtureTypeId = typeof MissingFixtureTypeId
 
 export class MissingFixture
