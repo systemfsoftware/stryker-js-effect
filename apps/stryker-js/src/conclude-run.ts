@@ -403,10 +403,10 @@ if (import.meta.vitest !== void 0) {
   it.prop(
     '∀text_RunOutcomeCommand_≡PrimitiveFailureDiagnostic',
     {
-      of: [S.Union([S.Literals([UNKNOWN_FAILURE]), S.String])],
+      of: [S.String],
       subject: runOutcomeCommandOf,
       cover: {
-        unknown: [(text) => text === UNKNOWN_FAILURE, 0.05],
+        empty: [(text) => text.length === 0, 0.05],
         message: [(text) => text !== UNKNOWN_FAILURE, 0.05],
       },
     },

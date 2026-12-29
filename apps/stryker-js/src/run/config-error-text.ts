@@ -140,7 +140,7 @@ if (import.meta.vitest !== void 0) {
   const Arbitrary = await import('effect/Arbitrary')
   const S = await import('effect/Schema')
 
-  const errorsArb = Arbitrary.array(Arbitrary.schema(S.String), { maxLength: 2 })
+  const errorsArb = S.String.pipe(S.Array, Arbitrary.schema)
 
   const issueArb = Arbitrary.schema(
     S.Struct({
