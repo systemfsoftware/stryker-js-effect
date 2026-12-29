@@ -6,7 +6,7 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Queue from 'effect/Queue'
 import * as Stream from 'effect/Stream'
 
-import { COVERAGE_DIR_ENV, COVERAGE_PACKAGES_ENV, COVERAGE_ROOTS_ENV } from '@systemfsoftware/stryker-process-coverage'
+import { COVERAGE_DIR_ENV } from '@systemfsoftware/stryker-process-coverage'
 
 import { BakedFixtureCache } from '../fixtures/fixture-cache.service.js'
 import { type HarnessError, SignaledFailure } from '../fixtures/harness-failure.schema.js'
@@ -49,10 +49,7 @@ const environmentOf = (
     [BakedFixtureCache.BAKED_ROOT_ENV]: hostEnv(BakedFixtureCache.BAKED_ROOT_ENV),
     [BakedFixtureCache.BAKED_KEYS_ENV]: hostEnv(BakedFixtureCache.BAKED_KEYS_ENV),
     [BakedFixtureCache.COMPOSITION_DIR_ENV]: hostEnv(BakedFixtureCache.COMPOSITION_DIR_ENV),
-    [BakedFixtureCache.PACKAGES_ENV]: hostEnv(BakedFixtureCache.PACKAGES_ENV),
     [COVERAGE_DIR_ENV]: hostEnv(COVERAGE_DIR_ENV),
-    [COVERAGE_ROOTS_ENV]: hostEnv(COVERAGE_ROOTS_ENV),
-    [COVERAGE_PACKAGES_ENV]: hostEnv(COVERAGE_PACKAGES_ENV),
     STRYKER_MODE: 'machine',
     ALLOW_LOCAL_MUTATION: '1',
     NO_COLOR: '1',
