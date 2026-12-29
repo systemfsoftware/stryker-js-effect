@@ -10,7 +10,7 @@ import type { PlatformError } from 'effect/PlatformError'
 import * as Result from 'effect/Result'
 import * as Stdio from 'effect/Stdio'
 
-const PACKAGE_MODULES = decodeURIComponent(new URL('../node_modules', import.meta.url).pathname)
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
@@ -30,21 +30,8 @@ const TEST_FILES = { passes: testFileOf(2), fails: testFileOf(3) } as const
 
 const writeProject = (
   tests: keyof typeof TEST_FILES,
-): Effect.Effect<string, PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.makeTempDirectory()
-    yield* fs.symlink(PACKAGE_MODULES, path.join(root, 'node_modules'))
-    yield* fs.makeDirectory(path.join(root, 'src'), { recursive: true })
-    yield* fs.makeDirectory(path.join(root, 'test'), { recursive: true })
-    yield* fs.writeFileString(
-      path.join(root, 'src/math.ts'),
-      'export const add = (left: number, right: number): number => left + right\n',
-    )
-    yield* fs.writeFileString(path.join(root, 'test/math.test.mjs'), TEST_FILES[tests])
-    return root
-  })
+): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  copyTemplate(tests === 'passes' ? 'clean-temp-dir/passes' : 'clean-temp-dir/fails')
 
 const removeProject = (root: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.ignore(FileSystem.FileSystem.pipe(Effect.flatMap((fs) => fs.remove(root, { recursive: true }))))

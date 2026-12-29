@@ -11,28 +11,11 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
-
-const SOURCE = `export const add = (a, b) => a + b
-export const isPositive = (n) => n > 0
-`
-
-const CONSUMER_PACKAGE = '{ "name": "break-threshold-consumer", "type": "module", "private": true }\n'
-
-const configWithBreak = (breakThreshold: number | null) =>
-  `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  reporters: ['clear-text'],
-  thresholds: { high: 80, low: 60, break: ${String(breakThreshold)} },
-}
-`
 
 const decodeVerdictLine = S.decodeUnknownEffect(S.fromJsonString(RunEvent.VerdictReached))
 
@@ -44,23 +27,7 @@ interface RunOutcome {
 const prepareProject = (
   breakThreshold: number | null,
 ): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const binaryPresent = yield* fs.exists(STRYKER_BIN)
-    yield* Effect.when(
-      Effect.die(new Error('dist/main.mjs is missing — build the package first')),
-      Effect.succeed(!binaryPresent),
-    )
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-break-threshold-' }))
-    yield* fs.makeDirectory(path.join(root, 'node_modules', '@systemfsoftware'), { recursive: true })
-    yield* fs.symlink(PACKAGE_ROOT, path.join(root, 'node_modules', '@systemfsoftware', 'stryker-js'))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.writeFileString(path.join(root, 'package.json'), CONSUMER_PACKAGE)
-    yield* fs.writeFileString(path.join(root, 'src', 'add.js'), SOURCE)
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), configWithBreak(breakThreshold))
-    return root
-  }).pipe(Effect.orDie)
+  copyTemplate(breakThreshold === null ? 'break-threshold/null' : 'break-threshold/100')
 
 const runStryker = (
   root: string,

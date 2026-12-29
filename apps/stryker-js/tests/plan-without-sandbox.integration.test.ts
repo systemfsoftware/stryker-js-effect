@@ -14,32 +14,11 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
-
-const CONSUMER_PACKAGE = '{ "name": "plan-without-sandbox-consumer", "type": "module", "private": true }\n'
-
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  reporters: [],
-  cleanTempDir: false,
-}
-`
-
-const MUTABLE_SOURCES: readonly string[] = [
-  '(a, b) => a + b',
-  '(a, b) => a > b ? a : b',
-  '(a, b) => a && b',
-  '(a, b) => `${a}-${b}`',
-]
-
-const sourceOf = (index: number): string =>
-  MUTABLE_SOURCES.map((expression, fn) => `export const fn${index}_${fn} = ${expression}\n`).join('')
 
 interface ExecOutcome {
   readonly exitCode: number
@@ -95,20 +74,7 @@ interface Fixture {
 }
 
 const makeFixture = (): Effect.Effect<Fixture, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-plan-sandbox-' }))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.writeFileString(path.join(root, 'package.json'), CONSUMER_PACKAGE)
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), CONFIG)
-    yield* Effect.forEach(
-      Array.from({ length: 40 }, (_, index) => index),
-      (index) => fs.writeFileString(path.join(root, 'src', `mod${index}.js`), sourceOf(index)),
-      { discard: true },
-    )
-    return { root }
-  }).pipe(Effect.orDie)
+  Effect.map(copyTemplate('plan-without-sandbox/project'), (root) => ({ root }))
 
 const sandboxArtifactsIn = (root: string): Effect.Effect<readonly string[], never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {

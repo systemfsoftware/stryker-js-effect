@@ -22,6 +22,7 @@ export default defineConfig({
   test: {
     ...sharedConfig.test,
     env: { ...sharedConfig.test?.env, ALLOW_LOCAL_MUTATION: '1' },
+    globalSetup: ['./tests/__fixtures__/global-setup.ts'],
     include: [
       'tests/**/*.integration.test.ts',
       'tests/**/*.differential.test.ts',
@@ -30,6 +31,7 @@ export default defineConfig({
     ],
     includeSource: ['src/**/*.ts'],
     passWithNoTests: false,
+    hookTimeout: 600_000,
     testTimeout: 60_000,
   },
 })

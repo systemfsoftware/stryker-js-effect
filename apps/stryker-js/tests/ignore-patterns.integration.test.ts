@@ -10,10 +10,9 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 
 import { type ProjectFiles, runCli, scratchDirectory, writeFiles } from './__fixtures__/cli-project.fixture.js'
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
-
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 
 const ALWAYS_IGNORED: ReadonlyArray<readonly [pattern: string, sample: string]> = [
   ['node_modules', 'node_modules/left-pad/index.js'],
@@ -50,31 +49,6 @@ const NAMED_OUTPUTS = [
 
 const FOREIGN_REPORT = 'reports/coverage/lcov.info'
 
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  coverageAnalysis: 'off',
-  mutate: ['src/**/*.ts'],
-  checkers: [],
-  reporters: ['html', 'json', 'sarif'],
-  concurrency: 1,
-  cleanTempDir: 'always',
-  incremental: true,
-  ignorePatterns: [],
-  tempDirName: '.stryker-scratch',
-  incrementalFile: 'out/incremental.json',
-  progressStreamFile: 'out/stream.jsonl',
-  htmlReporter: { fileName: 'out/report.html' },
-  jsonReporter: { fileName: 'out/report.json' },
-}
-`
-
-const PROJECT: ProjectFiles = [
-  ['package.json', '{ "name": "ignore-consumer", "type": "module", "private": true }\n'],
-  ['stryker.config.mjs', CONFIG],
-  ['src/math.ts', 'export const add = (left: number, right: number): number => left + right\n'],
-]
-
 const ALWAYS_IGNORED_LIST = /always ignored: \[([^\]]*)\]/
 
 const OUTPUT_LIST = /own output files are always excluded too: (.*?)\. Other files under `reports\/` are not ignored\./
@@ -86,17 +60,9 @@ const eventsOf = (output: string): ReadonlyArray<RunEvent.RunEvent> =>
 
 const placeholdersAt = (files: ReadonlyArray<string>): ProjectFiles => files.map((file) => [file, `${file}\n`])
 
-const prepareProject: Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> = Effect.gen(
-  function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* scratchDirectory
-    yield* fs.makeDirectory(path.join(root, 'node_modules', '@systemfsoftware'), { recursive: true })
-    yield* fs.symlink(PACKAGE_ROOT, path.join(root, 'node_modules', '@systemfsoftware', 'stryker-js'))
-    yield* writeFiles(root, PROJECT)
-    return root
-  },
-).pipe(Effect.orDie)
+const prepareProject: Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> = copyTemplate(
+  'ignore-patterns/project',
+)
 
 interface ReuseRun {
   readonly exitCode: number

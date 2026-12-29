@@ -10,9 +10,10 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
 const REPORT_FILE = 'reports/mutation/mutation.json'
@@ -29,18 +30,6 @@ const PENDING_ONE = '5e5e5e5e5e5e5e5e'
 const PENDING_TWO = '6f6f6f6f6f6f6f6f'
 const KILLED_ONE = '7a7a7a7a7a7a7a7a'
 const SURVIVED_ONE = '8b8b8b8b8b8b8b8b'
-
-const CONSUMER_PACKAGE = '{ "name": "gate-consumer", "type": "module", "private": true }\n'
-
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  reporters: ['clear-text'],
-}
-`
 
 const mutantLine = (id: string, line: number, status: string): string =>
   `    { "id": "${id}", "mutatorName": "ArithmeticOperator", "replacement": "-", "status": "${status}", "location": { "start": { "line": ${line}, "column": 26 }, "end": { "line": ${line}, "column": 27 } } }`
@@ -161,32 +150,13 @@ const prepareProject = (
   report = reportJsonOf('null'),
 ): Effect.Effect<GateProject, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
+    const root = yield* copyTemplate('gate/project')
+    const files: [string, string][] = [[REPORT_FILE, report]]
+    if (baseline !== null) files.push([COMMITTED_BASELINE, baseline])
+    if (budgetBaseline !== null) files.push([COMMITTED_BUDGET_BASELINE, budgetBaseline])
+    yield* writeFilesTo(root, files)
     const path = yield* Path.Path
-    const binaryPresent = yield* fs.exists(STRYKER_BIN)
-    yield* Effect.when(
-      Effect.die(new Error('dist/main.mjs is missing — build the package first')),
-      Effect.succeed(!binaryPresent),
-    )
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-gate-' }))
-    yield* fs.makeDirectory(path.join(root, 'node_modules', '@systemfsoftware'), { recursive: true })
-    yield* fs.symlink(PACKAGE_ROOT, path.join(root, 'node_modules', '@systemfsoftware', 'stryker-js'))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.writeFileString(path.join(root, 'package.json'), CONSUMER_PACKAGE)
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), CONFIG)
-    yield* fs.writeFileString(path.join(root, 'src', 'sum.js'), 'export const sum = (a, b) => a + b\n')
-    const reportPath = path.join(root, REPORT_FILE)
-    yield* fs.makeDirectory(path.dirname(reportPath), { recursive: true })
-    yield* fs.writeFileString(reportPath, report)
-    yield* Effect.when(
-      fs.writeFileString(path.join(root, COMMITTED_BASELINE), baseline ?? ''),
-      Effect.succeed(baseline !== null),
-    )
-    yield* Effect.when(
-      fs.writeFileString(path.join(root, COMMITTED_BUDGET_BASELINE), budgetBaseline ?? ''),
-      Effect.succeed(budgetBaseline !== null),
-    )
-    return { root, reportPath }
+    return { root, reportPath: path.join(root, REPORT_FILE) }
   }).pipe(Effect.orDie)
 
 const runGate = (

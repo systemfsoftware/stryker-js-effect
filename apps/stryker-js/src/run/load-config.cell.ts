@@ -6,7 +6,7 @@ import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { describedConfigErrorOf } from '../modules/configuration.js'
 import { resolveConfig } from '../modules/configuration.js'
 import type { StageInput } from '../modules/files.js'
-import { emitPreparePhaseEntered, failConfigWith, readLoadConfig } from './load-config.js'
+import { emitPreparePhaseEntered, failConfigWith, readLoadConfig, resolveOptionPaths } from './load-config.js'
 import { RunEnvironment } from './RunEnvironment.service.js'
 
 export type { ConfigDocumentReadError as ConfigReadError } from '../modules/configuration.js'
@@ -19,7 +19,7 @@ const readRunConfig = Effect.fn(SpanTaxonomy.Spans.configReadRun.name)(function*
   const env = yield* RunEnvironment
   const raw = yield* readLoadConfig({
     cliOptions: input.cliOptions,
-    invocation: { command: 'run', mode: env.resolvedMode.mode },
+    invocation: { command: 'run', mode: env.resolvedMode.mode, basePath: env.basePath },
   }).pipe(Effect.tapCause(() => emitPreparePhaseEntered))
   return {
     ...raw,
@@ -34,21 +34,21 @@ export const loadConfigCell = Sandwich.named(SpanTaxonomy.Spans.loadConfig.name)
   .decide(resolveConfig)
   .write({
     ConfigFromFile: ({ options }, raw) =>
-      Effect.succeed({
-        options,
+      Effect.map(resolveOptionPaths(raw.basePath, options), (resolved) => ({
+        options: resolved,
         targetMutatePatterns: raw.targetMutatePatterns,
         plannedDiff: raw.plannedDiff,
         plannedMutantsFile: raw.plannedMutantsFile,
         basePath: raw.basePath,
-      }),
+      })),
     ConfigFromDefaults: ({ options }, raw) =>
-      Effect.succeed({
-        options,
+      Effect.map(resolveOptionPaths(raw.basePath, options), (resolved) => ({
+        options: resolved,
         targetMutatePatterns: raw.targetMutatePatterns,
         plannedDiff: raw.plannedDiff,
         plannedMutantsFile: raw.plannedMutantsFile,
         basePath: raw.basePath,
-      }),
+      })),
     ConfigOptionsRefused: ({ message }) => failConfigWith(describedConfigErrorOf({ message }).text),
     CommandRejected: ({ issue }) => failConfigWith(issue),
   })

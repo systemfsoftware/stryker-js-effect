@@ -63,7 +63,7 @@ const rewriteTsconfigTree = (
 const makeTSConfigPreprocessor = (options: Options.StrykerOptions, basePath: string): FilePreprocessor => (project) =>
   Effect.flatMap(
     Path.Path,
-    (pathService) => rewriteTsconfigTree(project, pathService.resolve(options.tsconfigFile), basePath),
+    (pathService) => rewriteTsconfigTree(project, pathService.resolve(basePath, options.tsconfigFile), basePath),
   )
 
 const preprocess = (spec: SandboxSpec, preprocessors: readonly FilePreprocessor[]) =>

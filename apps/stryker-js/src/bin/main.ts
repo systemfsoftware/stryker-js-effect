@@ -189,9 +189,9 @@ const boundedErrorText = (text: string): string =>
 const failureTextOf = (failure: FailedRunOutcome, captured: string): string => {
   const envelope = errorEnvelopeFromOutcome({ error: failure, captured })
   return Match.value(envelope.remediation).pipe(
-    Match.when('', () => boundedErrorText(envelope.error)),
-    Match.when((remediation) => remediation.includes(envelope.error), (remediation) => boundedErrorText(remediation)),
-    Match.orElse((remediation) => `${boundedErrorText(envelope.error)} — ${remediation}`),
+    Match.when('', () => envelope.error),
+    Match.when((remediation) => remediation.includes(envelope.error), (remediation) => remediation),
+    Match.orElse((remediation) => `${envelope.error} — ${remediation}`),
   )
 }
 
@@ -266,7 +266,7 @@ const strykerProgram = Effect.gen(function*() {
         yield* Effect.annotateCurrentSpan({
           'stryker.run.outcome': classified._tag,
           'stryker.run.exit_code': runExitCodeFromOutcome(classified).code,
-          'stryker.run.error': errorText,
+          'stryker.run.error': boundedErrorText(errorText),
         })
         return yield* concludeRunCell.run({
           mode,

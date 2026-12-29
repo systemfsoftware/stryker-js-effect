@@ -12,7 +12,7 @@ import * as Ref from 'effect/Ref'
 import type * as Scope from 'effect/Scope'
 import * as Stdio from 'effect/Stdio'
 
-const PACKAGE_MODULES = decodeURIComponent(new URL('../node_modules', import.meta.url).pathname)
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
@@ -53,31 +53,8 @@ interface RivalledRun {
   readonly removals: RemovalCounts
 }
 
-const writeProject = (): Effect.Effect<string, PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.makeTempDirectory()
-    yield* fs.symlink(PACKAGE_MODULES, path.join(root, 'node_modules'))
-    yield* fs.makeDirectory(path.join(root, 'src'), { recursive: true })
-    yield* fs.makeDirectory(path.join(root, 'test'), { recursive: true })
-    yield* fs.writeFileString(
-      path.join(root, 'src/math.ts'),
-      'export const add = (left: number, right: number): number => left + right\n',
-    )
-    yield* fs.writeFileString(
-      path.join(root, 'test/math.test.mjs'),
-      [
-        "import { expect, test } from 'vitest'",
-        "import { add } from '../src/math.ts'",
-        '',
-        "test('adds one and one', () => {",
-        '  expect(add(1, 1)).toBe(2)',
-        '})',
-      ].join('\n'),
-    )
-    return root
-  })
+const writeProject = (): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  copyTemplate('sandbox-cleanup-race/project')
 
 const inProject = <A, E, R>(
   body: (parent: string) => Effect.Effect<A, E, R>,

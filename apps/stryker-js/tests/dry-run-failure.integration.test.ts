@@ -14,36 +14,13 @@ import * as S from 'effect/Schema'
 import * as Stdio from 'effect/Stdio'
 
 import { DryRunFailedCause, type DryRunFailedView } from './__fixtures__/dry-run-failure.schema.js'
-
-const PACKAGE_MODULES = decodeURIComponent(new URL('../node_modules', import.meta.url).pathname)
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
-const PASSING_TEST = 'accepts a correct sum'
 const FIRST_FAILING_TEST = 'rejects a wrong sum of one and one'
 const SECOND_FAILING_TEST = 'rejects a wrong sum of two and two'
 const FAILING_TEST_NAMES = [FIRST_FAILING_TEST, SECOND_FAILING_TEST]
-
-const SOURCE_FILE = 'src/math.ts'
-const SOURCE_CONTENT = 'export const add = (left: number, right: number): number => left + right\n'
-
-const TEST_FILE = 'test/math.test.mjs'
-const TEST_CONTENT = [
-  "import { expect, test } from 'vitest'",
-  "import { add } from '../src/math.ts'",
-  '',
-  `test('${PASSING_TEST}', () => {`,
-  '  expect(add(1, 1)).toBe(2)',
-  '})',
-  '',
-  `test('${FIRST_FAILING_TEST}', () => {`,
-  '  expect(add(1, 1)).toBe(3)',
-  '})',
-  '',
-  `test('${SECOND_FAILING_TEST}', () => {`,
-  '  expect(add(2, 2)).toBe(5)',
-  '})',
-].join('\n')
 
 interface LogEntry {
   readonly level: string
@@ -55,18 +32,8 @@ interface ProjectFixture {
   readonly logs: Array<LogEntry>
 }
 
-const writeProject = (): Effect.Effect<ProjectFixture, PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.makeTempDirectory()
-    yield* fs.symlink(PACKAGE_MODULES, path.join(root, 'node_modules'))
-    yield* fs.makeDirectory(path.join(root, 'src'), { recursive: true })
-    yield* fs.makeDirectory(path.join(root, 'test'), { recursive: true })
-    yield* fs.writeFileString(path.join(root, SOURCE_FILE), SOURCE_CONTENT)
-    yield* fs.writeFileString(path.join(root, TEST_FILE), TEST_CONTENT)
-    return { root, logs: [] }
-  })
+const writeProject = (): Effect.Effect<ProjectFixture, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.map(copyTemplate('dry-run-failure/project'), (root) => ({ root, logs: [] }))
 
 const removeProject = (root: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.ignore(FileSystem.FileSystem.pipe(

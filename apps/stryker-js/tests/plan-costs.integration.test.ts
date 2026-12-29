@@ -14,26 +14,12 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 import { recordedDryRunMsOf } from './__fixtures__/recorded-dry-run.schema.js'
 
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
-
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
-
-const PARTICIPANT = '{ "type": "commonjs" }\n'
-
-const CONFIG = `export default {
-  testRunner: 'vm',
-  testFiles: ['test/**/*.mjs'],
-  mutate: ['src/**/*.js'],
-  reporters: [],
-  checkers: [],
-  concurrency: 1,
-  cleanTempDir: 'always',
-}
-`
 
 const ALPHA_SOURCE = [
   'function add(left, right) {',
@@ -45,39 +31,6 @@ const ALPHA_SOURCE = [
   '}',
   '',
   'module.exports = { add, label };',
-  '',
-].join('\n')
-
-const BETA_SOURCE = [
-  'function double(value) {',
-  '  return value * 2;',
-  '}',
-  '',
-  'module.exports = { double };',
-  '',
-].join('\n')
-
-const ALPHA_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import alpha from '../src/alpha.js'",
-  '',
-  "test('adds two numbers', () => {",
-  '  expect(alpha.add(1, 2)).toBe(3)',
-  '})',
-  '',
-  "test('labels the alpha module', () => {",
-  "  expect(alpha.label()).toBe('alpha')",
-  '})',
-  '',
-].join('\n')
-
-const BETA_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import beta from '../src/beta.js'",
-  '',
-  "test('doubles a number', () => {",
-  '  expect(beta.double(2)).toBe(4)',
-  '})',
   '',
 ].join('\n')
 
@@ -159,35 +112,7 @@ interface Fixture {
 }
 
 const makeFixture = (): Effect.Effect<Fixture, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-plan-costs-' }))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.makeDirectory(path.join(root, 'test'))
-    yield* fs.writeFileString(path.join(root, 'package.json'), PARTICIPANT)
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), CONFIG)
-    yield* fs.writeFileString(path.join(root, 'src', 'alpha.js'), ALPHA_SOURCE)
-    yield* fs.writeFileString(path.join(root, 'src', 'beta.js'), BETA_SOURCE)
-    yield* fs.writeFileString(path.join(root, 'test', 'alpha.test.mjs'), ALPHA_TEST)
-    yield* fs.writeFileString(path.join(root, 'test', 'beta.test.mjs'), BETA_TEST)
-    yield* fs.makeDirectory(path.join(root, 'node_modules'), { recursive: true })
-    const installed = yield* fs.readDirectory(path.join(PACKAGE_ROOT, 'node_modules'))
-    yield* Effect.forEach(
-      installed,
-      (entry) =>
-        Effect.gen(function*() {
-          const target = path.join(root, 'node_modules', entry)
-          const present = yield* fs.exists(target)
-          yield* Effect.when(
-            fs.symlink(path.join(PACKAGE_ROOT, 'node_modules', entry), target),
-            Effect.succeed(!present),
-          )
-        }),
-      { discard: true },
-    )
-    return { root }
-  }).pipe(Effect.orDie)
+  Effect.map(copyTemplate('plan-costs/project'), (root) => ({ root }))
 
 interface CostsOutcome {
   readonly run: ExecOutcome

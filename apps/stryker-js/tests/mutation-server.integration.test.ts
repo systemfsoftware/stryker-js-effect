@@ -9,7 +9,6 @@ import * as Fiber from 'effect/Fiber'
 import * as FileSystem from 'effect/FileSystem'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
-import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as Ref from 'effect/Ref'
 import * as Result from 'effect/Result'
@@ -20,6 +19,7 @@ import * as Socket from 'effect/socket/Socket'
 import * as Stdio from 'effect/Stdio'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 import {
   ConfigureResult,
   DiscoveredFiles,
@@ -35,12 +35,6 @@ import {
 const Feature = makeFeature({ it })
 
 const TARGET_FILE = 'src/mäth.js'
-const TARGET_SOURCE = [
-  'export const add = (left, right) => left + right',
-  '',
-  "export const label = 'héllo'",
-  '',
-].join('\n')
 
 const BUSY_CODE = -32000
 const BUSY_MESSAGE = 'a mutation test is already running'
@@ -51,18 +45,6 @@ const EXPOSURE_MARKER = 'not loopback'
 const LINE_WAIT = '60 seconds'
 const PROBE_WAIT = '30 seconds'
 const LOOPBACK_HOSTS: ReadonlyArray<string> = ['127.0.0.1', '::1', 'localhost']
-
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['${TARGET_FILE}'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  checkers: [],
-  reporters: [],
-  cleanTempDir: 'always',
-}
-`
 
 const UTF8 = new TextEncoder()
 const DECODE = new TextDecoder()
@@ -388,16 +370,9 @@ const everyProgressIsNative = (notifications: ReadonlyArray<ProgressNotification
   notifications.every((notification) => Object.keys(notification.params.files).length > 0)
 
 const writeWorkspace = (): Effect.Effect<Workspace, never, never> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-msp-' }))
-    yield* fs.writeFileString(path.join(directory, 'package.json'), '{ "name": "msp-consumer", "type": "module" }\n')
-    yield* fs.writeFileString(path.join(directory, 'stryker.config.mjs'), CONFIG)
-    yield* fs.makeDirectory(path.join(directory, 'src'), { recursive: true })
-    yield* fs.writeFileString(path.join(directory, TARGET_FILE), TARGET_SOURCE)
-    return { directory }
-  }).pipe(Effect.orDie, Effect.provide(Engine.nodePlatformLayer))
+  Effect.map(copyTemplate('mutation-server/project'), (directory) => ({ directory })).pipe(
+    Effect.provide(Engine.nodePlatformLayer),
+  )
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, never> =>
   Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(directory, { recursive: true, force: true })).pipe(

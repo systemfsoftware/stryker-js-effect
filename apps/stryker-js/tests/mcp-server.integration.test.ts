@@ -15,35 +15,16 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 import { CallToolResult, JsonRpcResponse, SurvivorList, ToolsListed } from './__fixtures__/mcp-server.schema.js'
 
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 const PROTOCOL_VERSION = '2025-06-18'
-const TARGET_FILE = 'src/target.ts'
-const TARGET_SOURCE = [
-  'export const target = (value: number): number => {',
-  '  const doubled = value * 2',
-  '  return doubled + 1',
-  '}',
-  '',
-].join('\n')
 
 const FEEDBACK_FILE = 'reports/mutation/feedback.jsonl'
 const REPORT_FILE = 'reports/mutation/mutation.json'
-
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['${TARGET_FILE}'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  checkers: [],
-  reporters: ['json'],
-  cleanTempDir: 'always',
-}
-`
 
 const UTF8 = new TextEncoder()
 
@@ -89,16 +70,9 @@ interface Client {
 }
 
 const writeWorkspace = (): Effect.Effect<Workspace, never, never> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-mcp-' }))
-    yield* fs.writeFileString(path.join(directory, 'package.json'), '{ "name": "mcp-consumer", "type": "module" }\n')
-    yield* fs.writeFileString(path.join(directory, 'stryker.config.mjs'), CONFIG)
-    yield* fs.makeDirectory(path.join(directory, 'src'), { recursive: true })
-    yield* fs.writeFileString(path.join(directory, TARGET_FILE), TARGET_SOURCE)
-    return { directory }
-  }).pipe(Effect.orDie, Effect.provide(Engine.nodePlatformLayer))
+  Effect.map(copyTemplate('mcp-server/project'), (directory) => ({ directory })).pipe(
+    Effect.provide(Engine.nodePlatformLayer),
+  )
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, never> =>
   Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(directory, { recursive: true, force: true })).pipe(

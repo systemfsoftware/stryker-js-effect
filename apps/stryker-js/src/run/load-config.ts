@@ -4,7 +4,7 @@ import * as Config from 'effect/Config'
 import * as Effect from 'effect/Effect'
 import type * as FileSystem from 'effect/FileSystem'
 import { dual } from 'effect/Function'
-import type * as Path from 'effect/Path'
+import * as Path from 'effect/Path'
 import * as S from 'effect/Schema'
 
 import { type OutputMode, SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
@@ -22,6 +22,7 @@ export type { ValidationSchemaDocument } from '../modules/configuration.js'
 export interface ConfigInvocation {
   readonly command: 'run' | 'merge'
   readonly mode: OutputMode.OutputMode
+  readonly basePath: string
 }
 
 export interface LoadedConfig {
@@ -30,6 +31,9 @@ export interface LoadedConfig {
 }
 
 const isCiValue = (value: string): boolean => ['', '0', 'false'].includes(value.trim().toLowerCase()) === false
+
+const resolveConfiguredPath = (value: string, resolvePath: (path: string) => string): string =>
+  value === '' ? '' : resolvePath(value)
 
 const isCiEnvironment: Effect.Effect<boolean> = Config.String('CI').pipe(
   Effect.map(isCiValue),
@@ -67,7 +71,11 @@ export const readLoadConfig = Effect.fn(SpanTaxonomy.Spans.configLoad.name)(func
     mode: input.invocation.mode,
     isDryRun: input.cliOptions['dryRunOnly'] === true,
   })
-  const loaded = yield* readConfigDocument({ cliOptions: input.cliOptions, configEnv })
+  const loaded = yield* readConfigDocument({
+    cliOptions: input.cliOptions,
+    configEnv,
+    basePath: input.invocation.basePath,
+  })
   const command: typeof LoadConfigCommand.Encoded = {
     _tag: 'LoadConfigCommand',
     document: loaded.document,
@@ -85,6 +93,36 @@ export const loadConfig = Sandwich.named(SpanTaxonomy.Spans.configRead.name)(rea
       Effect.fail(ConfigError.make({ message: describedConfigErrorOf({ message }).text })),
     CommandRejected: ({ issue }) => Effect.fail(ConfigError.make({ message: issue })),
   })
+
+export const resolveOptionPaths: {
+  (
+    options: Options.StrykerOptions,
+  ): (basePath: string) => Effect.Effect<Options.StrykerOptions, never, Path.Path>
+  (
+    basePath: string,
+    options: Options.StrykerOptions,
+  ): Effect.Effect<Options.StrykerOptions, never, Path.Path>
+} = dual(2, (basePath: string, options: Options.StrykerOptions) =>
+  Effect.map(Path.Path, (pathService) => {
+    const priorReport = options['survivorsPriorReport']
+    const htmlReporter = options.htmlReporter
+    const jsonReporter = options.jsonReporter
+    return {
+      ...options,
+      incrementalFile: pathService.resolve(basePath, options.incrementalFile),
+      incrementalSources: options.incrementalSources.map((pattern) => pathService.resolve(basePath, pattern)),
+      progressStreamFile: resolveConfiguredPath(
+        options.progressStreamFile,
+        (streamPath) => pathService.resolve(basePath, streamPath),
+      ),
+      tempDirName: pathService.resolve(basePath, options.tempDirName),
+      htmlReporter: { ...htmlReporter, fileName: pathService.resolve(basePath, htmlReporter.fileName) },
+      jsonReporter: { ...jsonReporter, fileName: pathService.resolve(basePath, jsonReporter.fileName) },
+      ...(typeof priorReport === 'string'
+        ? { survivorsPriorReport: pathService.resolve(basePath, priorReport) }
+        : {}),
+    }
+  }))
 
 export const readConfig: {
   (
@@ -107,5 +145,7 @@ export const readConfig: {
 } = dual(
   2,
   (cliOptions: Options.PartialStrykerOptions, invocation: ConfigInvocation) =>
-    loadConfig.run({ cliOptions, invocation }),
+    loadConfig.run({ cliOptions, invocation }).pipe(
+      Effect.flatMap((options) => resolveOptionPaths(invocation.basePath, options)),
+    ),
 )

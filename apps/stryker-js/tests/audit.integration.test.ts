@@ -12,21 +12,12 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const CONSUMER_PACKAGE = '{ "name": "audit-consumer", "type": "module", "private": true }\n'
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  reporters: ['clear-text'],
-}
-`
 const SOURCE_FILE = 'src/sign.js'
 const SOURCE = 'export const isPositive = (n) => n > 0\n'
 const NAMED_TEST = 'test/sign.test.js#isPositive keeps zero out'
@@ -71,24 +62,7 @@ const matrixJson = (root: string, mutants: ReadonlyArray<MatrixRecord>, mutantSe
   }\n`
 
 const prepareProject = (): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const binaryPresent = yield* fs.exists(STRYKER_BIN)
-    yield* Effect.when(
-      Effect.die(new Error('dist/main.mjs is missing - build the package first')),
-      Effect.succeed(!binaryPresent),
-    )
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-audit-' }))
-    yield* fs.makeDirectory(path.join(root, 'node_modules', '@systemfsoftware'), { recursive: true })
-    yield* fs.symlink(PACKAGE_ROOT, path.join(root, 'node_modules', '@systemfsoftware', 'stryker-js'))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.makeDirectory(path.join(root, MATRIX_DIR))
-    yield* fs.writeFileString(path.join(root, 'package.json'), CONSUMER_PACKAGE)
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), CONFIG)
-    yield* fs.writeFileString(path.join(root, SOURCE_FILE), SOURCE)
-    return root
-  }).pipe(Effect.orDie)
+  copyTemplate('audit/project').pipe(Effect.orDie)
 
 const writeMatrix = (
   root: string,

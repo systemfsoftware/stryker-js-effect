@@ -9,6 +9,8 @@ import * as Path from 'effect/Path'
 import * as S from 'effect/Schema'
 import * as fc from 'fast-check'
 
+import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+
 import {
   type NodeResolution,
   type NodeResolutions,
@@ -97,21 +99,10 @@ const writeProject = (
   files: ReadonlyArray<readonly [string, string]>,
 ): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.makeTempDirectory({ prefix: 'stryker-manifest-target-' })
-    yield* Effect.forEach(
-      files,
-      ([relative, content]) =>
-        fs.makeDirectory(path.dirname(path.join(root, relative)), { recursive: true }).pipe(
-          Effect.andThen(fs.writeFileString(path.join(root, relative), content)),
-        ),
-      { discard: true },
-    )
-    yield* fs.makeDirectory(path.join(root, 'node_modules', '@fx'), { recursive: true })
-    yield* fs.symlink(path.join(root, 'pkgs', 'lib'), path.join(root, 'node_modules', '@fx', 'lib'))
+    const root = yield* copyTemplate('manifest-target/base')
+    yield* writeFilesTo(root, files)
     return root
-  }).pipe(Effect.orDie)
+  })
 
 const removeProject = (root: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.ignore(FileSystem.FileSystem.pipe(Effect.flatMap((fs) => fs.remove(root, { recursive: true }))))
