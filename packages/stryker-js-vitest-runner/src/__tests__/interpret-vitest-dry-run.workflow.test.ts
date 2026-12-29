@@ -18,7 +18,9 @@ const outcomeOf = (command: VitestDryRunCommand) =>
     onSuccess: (outcome) => outcome,
   })
 
-const namesWorkerExit = (value: unknown): boolean =>
+type DryRunOutcome = ReturnType<typeof outcomeOf>
+
+const namesWorkerExit = (value: DryRunOutcome): boolean =>
   S.is(DryRunExternalError)(value) &&
   value.errorMessage === 'An error occurred outside of a test run: worker exited'
 

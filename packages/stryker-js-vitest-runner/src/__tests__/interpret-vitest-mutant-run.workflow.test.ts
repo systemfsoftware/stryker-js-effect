@@ -66,33 +66,36 @@ const outcomeOf = (command: VitestMutantRunCommand) =>
     onSuccess: (outcome) => outcome,
   })
 
-const isTimeoutWithHitLimitReason = (value: unknown): boolean =>
+type MutantRunOutcome = ReturnType<typeof outcomeOf>
+
+const isTimeoutWithHitLimitReason = (value: MutantRunOutcome): boolean =>
   S.is(MutantTimeout)(value) &&
   value.tests.length === 0 &&
   value.reason === 'Hit limit reached (1/0)' &&
   value.reason.startsWith(TestRunner.HitLimitReasonPrefix.literal)
 
-const isTimeoutWithEmptyTests = (value: unknown): boolean => S.is(MutantTimeout)(value) && value.tests.length === 0
+const isTimeoutWithEmptyTests = (value: MutantRunOutcome): boolean =>
+  S.is(MutantTimeout)(value) && value.tests.length === 0
 
-const isKillWithoutTimeout = (value: unknown): boolean =>
+const isKillWithoutTimeout = (value: MutantRunOutcome): boolean =>
   S.is(MutantKilled)(value) && !S.is(MutantTimeout)(value) && value.tests.length === 0
 
-const isNotTimeout = (value: unknown): boolean => !S.is(MutantTimeout)(value)
+const isNotTimeout = (value: MutantRunOutcome): boolean => !S.is(MutantTimeout)(value)
 
-const isKillWithEmptyTests = (value: unknown): boolean => S.is(MutantKilled)(value) && value.tests.length === 0
+const isKillWithEmptyTests = (value: MutantRunOutcome): boolean => S.is(MutantKilled)(value) && value.tests.length === 0
 
-const isKillNamingFailedTest = (failed: TestRunner.TestResult) => (value: unknown): boolean =>
+const isKillNamingFailedTest = (failed: TestRunner.TestResult) => (value: MutantRunOutcome): boolean =>
   S.is(MutantKilled)(value) &&
   value.killerIds?.includes(failed.id) === true &&
   value.failureMessage === 'boom'
 
-const isSurvivor = (value: unknown): boolean => S.is(MutantSurvived)(value)
+const isSurvivor = (value: MutantRunOutcome): boolean => S.is(MutantSurvived)(value)
 
-const isDryErrorNamingWorkerExit = (value: unknown): boolean =>
+const isDryErrorNamingWorkerExit = (value: MutantRunOutcome): boolean =>
   S.is(MutantDryError)(value) &&
   value.errorMessage === 'An error occurred outside of a test run: worker exited'
 
-const isSurvivorReportingOnly = (executed: TestRunner.TestResult) => (value: unknown): boolean =>
+const isSurvivorReportingOnly = (executed: TestRunner.TestResult) => (value: MutantRunOutcome): boolean =>
   S.is(MutantSurvived)(value) &&
   value.executedTests.length === 1 &&
   value.executedTests.every((test) => test.id === executed.id && test.timeSpentMs === executed.timeSpentMs)
