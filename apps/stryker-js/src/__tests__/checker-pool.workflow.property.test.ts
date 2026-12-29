@@ -152,11 +152,17 @@ const crashTagOf = (error: StageError | CheckerCrash): string =>
     Match.orElse(() => 'StageError'),
   )
 
-const poolBoundVerdictOf = (observed: {
-  readonly peak: number
-  readonly acquires: number
-  readonly highestSlot: number
-}) => holds([observed.peak === 2, observed.acquires === 2, observed.highestSlot === 2])
+const poolBoundVerdictOf = (
+  observed: {
+    readonly peak: number
+    readonly acquires: number
+    readonly highestSlot: number
+  },
+  planCount: number,
+) => {
+  const expectedPeak = Math.min(planCount, 2)
+  return holds([observed.peak === expectedPeak, observed.acquires <= 2, observed.highestSlot <= 2])
+}
 
 const crashVerdictOf = (observed: {
   readonly crashed: string
@@ -187,10 +193,25 @@ const backgroundReleaseVerdictOf = (observed: {
 const failedReleaseVerdictOf = (observed: { readonly failed: boolean; readonly released: number }) =>
   holds([observed.failed, observed.released === 1])
 
-const groupPlansOf = (prefix: string, seed: number) => {
-  const count = 2 + Math.abs(seed) % 4
-  return Array.makeBy(count, (index) => runPlanOf(`${prefix}${index}`, index + 1))
-}
+const distinctMutantsOf = (mutants: readonly Mutant.Mutant[]): readonly Mutant.Mutant[] =>
+  Array.dedupeWith(mutants, (left, right) => left.id === right.id)
+
+const uniqueMutantCount = (mutants: readonly Mutant.Mutant[]): number => distinctMutantsOf(mutants).length
+
+const plansOfMutants = (mutants: readonly Mutant.Mutant[]): readonly Mutant.MutantRunPlan[] =>
+  distinctMutantsOf(mutants).map((mutant, netTime) => ({
+    plan: 'Run',
+    mutant,
+    netTime,
+    runOptions: {
+      timeout: 0,
+      disableBail: false,
+      activeMutant: mutant,
+      sandboxFileName: mutant.fileName,
+      mutantActivation: 'runtime',
+      reloadEnvironment: false,
+    },
+  }))
 
 const crashOf = (tag: string) =>
   tag === 'OutOfMemoryError'
@@ -225,11 +246,19 @@ const reportedOf = (split: {
 
 describe('checker pool', () => {
   it.effect.prop(
-    '∀seed_CheckerFanOut_⊆PoolBound',
-    { of: [S.Int], subject: checkPlans },
-    (subject, [seed]) =>
+    '∀mutants_CheckerFanOut_⊆PoolBound',
+    {
+      of: [S.Array(Mutant.Mutant)],
+      subject: checkPlans,
+      runs: 300,
+      cover: {
+        fewerThanPool: [(mutants) => uniqueMutantCount(mutants) < 2, 0.05],
+        moreThanPool: [(mutants) => uniqueMutantCount(mutants) > 2, 0.05],
+      },
+    },
+    (subject, [mutants]) =>
       Effect.gen(function*() {
-        const plans = groupPlansOf('2', seed)
+        const plans = plansOfMutants(mutants)
         const inFlight = yield* Ref.make(0)
         const peak = yield* Ref.make(0)
         const slotNumbers = yield* Ref.make<ReadonlyArray<number>>([])
@@ -257,13 +286,20 @@ describe('checker pool', () => {
         const peakObserved = yield* Ref.get(peak)
         const acquiresObserved = yield* Ref.get(acquires)
         const highestSlot = (yield* Ref.get(slotNumbers)).reduce((largest, slot) => Math.max(largest, slot), 0)
-        return poolBoundVerdictOf({ peak: peakObserved, acquires: acquiresObserved, highestSlot })
+        return poolBoundVerdictOf({ peak: peakObserved, acquires: acquiresObserved, highestSlot }, plans.length)
       }),
   )
 
   it.effect.prop(
     '∀crash_CheckerSlot_≠Reused',
-    { of: [S.Literals(['OutOfMemoryError', 'ChildProcessCrashedError'])], subject: checkPlans },
+    {
+      of: [S.Literals(['OutOfMemoryError', 'ChildProcessCrashedError'])],
+      subject: checkPlans,
+      cover: {
+        outOfMemoryError: [(crashTag) => crashTag === 'OutOfMemoryError', 0.05],
+        childProcessCrashedError: [(crashTag) => crashTag === 'ChildProcessCrashedError', 0.05],
+      },
+    },
     (subject, [crashTag]) =>
       Effect.gen(function*() {
         const plans = [runPlanOf('0', 1)]
@@ -307,6 +343,11 @@ describe('checker pool', () => {
     {
       of: [S.Literals(['CheckerFailed', 'CheckerAnsweredUnrequested', 'CheckerSkippedRequested'])],
       subject: checkPlans,
+      cover: {
+        checkerFailed: [(breachTag) => breachTag === 'CheckerFailed', 0.05],
+        checkerAnsweredUnrequested: [(breachTag) => breachTag === 'CheckerAnsweredUnrequested', 0.05],
+        checkerSkippedRequested: [(breachTag) => breachTag === 'CheckerSkippedRequested', 0.05],
+      },
     },
     (subject, [breachTag]) =>
       Effect.gen(function*() {
@@ -339,7 +380,15 @@ describe('checker pool', () => {
 
   it.effect.prop(
     '∀mode_CheckerRelease_⊨Once',
-    { of: [S.Literals(['finished', 'failed', 'interrupted'])], subject: inOwnScope },
+    {
+      of: [S.Literals(['finished', 'failed', 'interrupted'])],
+      subject: inOwnScope,
+      cover: {
+        finished: [(mode) => mode === 'finished', 0.05],
+        failed: [(mode) => mode === 'failed', 0.05],
+        interrupted: [(mode) => mode === 'interrupted', 0.05],
+      },
+    },
     (subject, [mode]) =>
       Effect.gen(function*() {
         const released = yield* Ref.make(0)
@@ -393,16 +442,21 @@ describe('checker pool', () => {
   )
 
   it.effect.prop(
-    '∀seed_ChainedCheckers_≠FailedPassed',
+    '∀mutants_ChainedCheckers_≠FailedPassed',
     {
-      of: [S.Int],
+      of: [S.Array(Mutant.Mutant)],
       subject: (handle: CheckerPoolHandle, plans: readonly Mutant.MutantRunPlan[]) =>
         Stream.runCollect(checkPlansStream(handle, plans)),
+      runs: 300,
+      cover: {
+        onlyRefused: [(mutants) => uniqueMutantCount(mutants) === 1, 0.05],
+        someStillPass: [(mutants) => uniqueMutantCount(mutants) > 1, 0.05],
+      },
     },
-    (subject, [seed]) =>
+    (subject, [mutants]) =>
       Effect.gen(function*() {
-        const plans = groupPlansOf('chain', seed)
-        const failingId = Option.getOrThrow(Array.get(plans, Math.abs(seed) % plans.length)).mutant.id
+        const plans = plansOfMutants(mutants)
+        const failingId = Option.getOrUndefined(Option.map(Array.head(plans), (plan) => plan.mutant.id))
         const failingAnswers = (mutants: readonly Checker.CheckerMutantWire[]): Record<string, Checker.CheckResult> =>
           Object.fromEntries(
             mutants.map((mutant): readonly [string, Checker.CheckResult] => [
@@ -429,9 +483,10 @@ describe('checker pool', () => {
         const passedIds = groups.flatMap((group) => group.passedPlans.map((plan) => plan.mutant.id))
         const failedIds = groups.flatMap((group) => group.failedChecks.map(([plan]) => plan.mutant.id))
         return holds([
-          passedIds.length === plans.length - 1,
-          !passedIds.includes(failingId),
-          failedIds.join(',') === failingId,
+          passedIds.length === plans.length - (failingId === undefined ? 0 : 1),
+          failingId === undefined
+            ? failedIds.length === 0
+            : !passedIds.includes(failingId) && failedIds.join(',') === failingId,
           passedIds.join(',') === plans.map((plan) => plan.mutant.id).filter((id) => id !== failingId).join(','),
         ])
       }),
