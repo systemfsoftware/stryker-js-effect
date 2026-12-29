@@ -1,0 +1,28 @@
+import { describe } from '@systemfsoftware/vitest'
+import * as Result from 'effect/Result'
+import * as S from 'effect/Schema'
+
+import { DryRunExternalError, interpretVitestDryRun } from '../interpret-vitest-dry-run.workflow.js'
+import { VitestDryRunCommand } from '../vitest-run-command.schema.js'
+
+const commandWithExternalError = VitestDryRunCommand.make({
+  projectRoot: '/project',
+  tests: [],
+  hasExternalError: true,
+  externalErrorText: 'worker exited',
+})
+
+const outcomeOf = (command: VitestDryRunCommand) =>
+  Result.match(interpretVitestDryRun(command), {
+    onFailure: () => undefined,
+    onSuccess: (outcome) => outcome,
+  })
+
+describe('interpretVitestDryRun', (it) => {
+  it('Should_NameExternalError_When_NoTestFailed', function*({ expect }) {
+    const outcome = outcomeOf(commandWithExternalError)
+    yield* expect(S.is(DryRunExternalError)(outcome) ? outcome.errorMessage : undefined).toEqual(
+      'An error occurred outside of a test run: worker exited',
+    )
+  })
+})
