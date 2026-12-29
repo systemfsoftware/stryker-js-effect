@@ -83,7 +83,7 @@ const acquire = Effect.fnUntraced(function*(spec: CheckerPoolSpec) {
           strategy: {
             run: () => Effect.void,
             onAcquire: () => Effect.void,
-            reclaim: () => Effect.succeed(undefined),
+            reclaim: () => Effect.undefined,
           },
         }),
       ),
