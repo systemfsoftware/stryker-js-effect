@@ -34,7 +34,13 @@ const idTextOf = (survivors: ReadonlyArray<SurvivorRef>): string => Arr.join(sor
 describe('capSurvivors', () => {
   it.prop(
     '∀c_CapSurvivorsCommand_≡SurfacedWithinCapsAndNoVerdictDropped',
-    { of: [CapSurvivorsCommand], subject: capSurvivors },
+    {
+      of: [CapSurvivorsCommand],
+      subject: capSurvivors,
+      cover: {
+        hasSurvivors: [(command) => command.survivors.length > 0, 0.05],
+      },
+    },
     (subject, [command]) => {
       const parts = partsOf(subject(command).pipe(Result.getOrThrow))
       const kept = Arr.appendAll(parts.surfaced, parts.capped)
@@ -50,7 +56,13 @@ describe('capSurvivors', () => {
 
   it.prop(
     '∀c_CapSurvivorsCommand_≡SelectionIsIndependentOfInputOrder',
-    { of: [CapSurvivorsCommand], subject: capSurvivors },
+    {
+      of: [CapSurvivorsCommand],
+      subject: capSurvivors,
+      cover: {
+        hasSurvivors: [(command) => command.survivors.length > 0, 0.05],
+      },
+    },
     (subject, [command]) => {
       const reversed = CapSurvivorsCommand.make({ caps: command.caps, survivors: Arr.reverse(command.survivors) })
       const left = partsOf(subject(command).pipe(Result.getOrThrow))
@@ -61,7 +73,13 @@ describe('capSurvivors', () => {
 
   it.prop(
     '∀c_CapSurvivorsCommand_≡SurvivorsSharingALineSurfaceToTheTightestCap',
-    { of: [CapSurvivorsCommand], subject: capSurvivors },
+    {
+      of: [CapSurvivorsCommand],
+      subject: capSurvivors,
+      cover: {
+        hasSurvivors: [(command) => command.survivors.length > 0, 0.05],
+      },
+    },
     (subject, [command]) => {
       const collapsed = CapSurvivorsCommand.make({
         survivors: Arr.map(
