@@ -4,7 +4,7 @@ export default defineConfig({
   ...sharedConfig,
   test: {
     ...sharedConfig.test,
-    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    include: ['src/**/*.test.ts'],
     typecheck: { enabled: true, tsconfig: './tsconfig.test.json', build: true },
   },
 })

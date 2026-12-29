@@ -1,6 +1,5 @@
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import * as Effect from 'effect/Effect'
-import * as Exit from 'effect/Exit'
 import type * as FileSystem from 'effect/FileSystem'
 import type * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
@@ -26,6 +25,6 @@ export const writeFileAtomic = Effect.fn(SpanTaxonomy.Spans.mutationReportingWri
     yield* ports.fs.writeFileString(temp, content)
     yield* ports.fs.rename(temp, file)
   }).pipe(
-    Effect.onExit((exit) => Exit.isSuccess(exit) ? Effect.void : ports.fs.remove(temp).pipe(Effect.ignore)),
+    Effect.onError(() => ports.fs.remove(temp).pipe(Effect.ignore)),
   )
 })

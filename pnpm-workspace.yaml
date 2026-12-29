@@ -10,7 +10,7 @@ catalog:
   "@commitlint/cli": ^21
   "@commitlint/config-conventional": ^21
   "@commitlint/types": ^21
-  "@effect/tsgo": ^0.63.0
+  "@effect/tsgo": ^0.70.0
   "@effect/platform-node": ^4.2.1
   "@effect/platform-node-shared": ^4.2.1
   "@effect/vitest": ^4.2.1
@@ -59,8 +59,8 @@ catalog:
   lint-staged: ^17
   oxc-parser: ^0.162.0
   oxc-walker: ^1
-  oxlint: ~1.90.0
-  oxlint-tsgolint: 7.0.2005
+  oxlint: ~1.93.0
+  oxlint-tsgolint: 7.0.2007
   rimraf: ^6.1.4
   tsdown: ^0.23.0
   turbo: ^2
@@ -79,6 +79,7 @@ catalogs:
 overrides:
   "@effect/tsgo": "catalog:"
   "@opentelemetry/api": "1.9.1"
+  "@systemfsoftware/oxlint-plugin-test-discipline": 11.0.0-beta.8
 # Three days (minutes); the same in every systemfsoftware repo, so producer and consumer gates agree.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
