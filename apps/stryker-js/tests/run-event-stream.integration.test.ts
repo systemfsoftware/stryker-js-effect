@@ -432,7 +432,8 @@ Feature('Streaming a run to machine readers')
                   Effect.gen(function*() {
                     const fileLogger = yield* Logger.batched(Logger.formatSimple, {
                       window: '1 second',
-                      flush: (messages) => fs.writeFileString(logFile, messages.join(''), { flag: 'a' }),
+                      flush: (messages) =>
+                        fs.writeFileString(logFile, messages.join(''), { flag: 'a' }).pipe(Effect.orDie),
                     })
                     const sink = Sink.mapInput(fs.sink(directory), (chunk: string | Uint8Array) =>
                       typeof chunk === 'string' ? new TextEncoder().encode(chunk) : chunk)
