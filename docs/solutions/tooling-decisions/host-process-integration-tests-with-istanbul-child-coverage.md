@@ -26,7 +26,7 @@ Vitest's coverage provider observes the test worker's own module graph. A spawne
 
 **What would have caught it:** a positive assertion on the merged coverage map for a source file that only a child process can execute. For example, after running a representative CLI scenario, require a key under the CLI package's source (and a worker package's source) with a positive hit count, and require no built bundle keys. Run the same assertion with the child-process merge disabled and watch it fail. Without that check, the quiet loss of child coverage is indistinguishable from a passing suite.
 
-**What to do instead:** measure the child processes where they execute. Build the CLI, plugin and worker bundles with source maps; load a preload in every spawned process that instruments the product bundles against those maps; accumulate counts in the process and write them to a per-process file on exit; merge those files into Vitest's coverage map before the provider reports. Keep each test file serialized with the children that ran under it so a stale run cannot attribute another file's hits. Source maps are the bridge from bundle counters to workspace source keys.
+**What to do instead:** measure the child processes where they execute. Build the CLI, plugin and worker bundles with source maps; instrument those built product bundles once when the fixture composition is baked, before it is marked ready, and include the instrumenter version and coverage options in the composition cache key. Load a preload in every spawned process only to accumulate its coverage counts and write them to a per-process file on exit; merge those files into Vitest's coverage map before the provider reports. Keep each test file serialized with the children that ran under it so a stale run cannot attribute another file's hits. Source maps are the bridge from bundle counters to workspace source keys.
 
 A separate host-runner trap: a cloned run workspace placed inside a package's `node_modules` cache cannot load a TypeScript config, because Node refuses type stripping below `node_modules`; keep run workspaces outside `node_modules`.
 
@@ -44,4 +44,4 @@ In-process coverage silently under-reports exactly the behavior an integration s
 
 Before: the suite enables coverage, runs the CLI, and asserts its verdict; the report contains only test files, and no check fails.
 
-After: the same scenario accumulates coverage in the spawned CLI and its workers, writes it on exit, and the merged report contains the CLI entry and worker source keys with positive hits. The verification fails if those keys disappear or if the child-process merge is removed.
+After: the same scenario runs an instrumented composition, writes each process's coverage on exit, and the merged report contains the CLI entry and worker source keys with positive hits. The verification fails if those keys disappear or if the child-process merge is removed.
