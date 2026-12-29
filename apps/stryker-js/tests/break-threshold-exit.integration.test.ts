@@ -1,9 +1,9 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Engine } from '@systemfsoftware/stryker-js'
+import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as FileSystem from 'effect/FileSystem'
-import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import * as ChildProcess from 'effect/process/ChildProcess'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
@@ -34,7 +34,7 @@ const configWithBreak = (breakThreshold: number | null) =>
 }
 `
 
-const decodeVerdictLine = S.decodeUnknownOption(S.fromJsonString(S.TaggedStruct('verdict', {})))
+const decodeVerdictLine = S.decodeUnknownEffect(S.fromJsonString(RunEvent.VerdictReached))
 
 interface RunOutcome {
   readonly exitCode: number
@@ -86,8 +86,6 @@ const runStryker = (
     }),
   ).pipe(Effect.orDie)
 
-const endsWithVerdict = (line: string): boolean => Option.isSome(decodeVerdictLine(line))
-
 Feature('Failing the build when the mutation score is under the break threshold', { timeout: 180_000 })
   .withLayer(Engine.nodePlatformLayer)
   .live('the built stryker binary runs a consumer project in a real Node process')
@@ -112,10 +110,18 @@ Feature('Failing the build when the mutation score is under the break threshold'
           () => prepareProject(100),
         ),
         When('stryker runs it in machine mode')('ran', (s) => runStryker(s.root, 'machine')),
-        Then('the process exits 1 after writing the verdict envelope')((s, expect) =>
-          expect({ exitCode: s.ran.exitCode, endsWithVerdict: endsWithVerdict(s.ran.lastLine) }).toEqual({
+        When('the last stdout line is decoded as a verdict')('verdict', (s) => decodeVerdictLine(s.ran.lastLine)),
+        Then('the process exits 1 and the verdict reports survivors under the break threshold')((s, expect) =>
+          expect({
+            exitCode: s.ran.exitCode,
+            tag: s.verdict._tag,
+            survivedIsPositive: s.verdict.counts.survived > 0,
+            breakThreshold: s.verdict.thresholds.break,
+          }).toEqual({
             exitCode: 1,
-            endsWithVerdict: true,
+            tag: 'verdict',
+            survivedIsPositive: true,
+            breakThreshold: 100,
           })
         ),
       ),

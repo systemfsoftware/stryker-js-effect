@@ -29,12 +29,14 @@ export const cloneFixtureWorkspace = (
     const workspaceDirectory = path.join(runRoot, fixtureId)
     const homeDirectory = path.join(runRoot, 'h')
     const tmpDirectory = path.join(runRoot, 't')
+    const coverageDirectory = path.join(runRoot, 'c')
     const acquire = Effect.gen(function*() {
       yield* fs.makeDirectory(runRoot, { recursive: true })
       yield* fs.makeDirectory(homeDirectory)
       yield* fs.makeDirectory(tmpDirectory)
+      yield* fs.makeDirectory(coverageDirectory)
       yield* fs.copy(entryDir, workspaceDirectory)
-      return makeRunWorkspace(workspaceDirectory, homeDirectory, tmpDirectory)
+      return makeRunWorkspace(workspaceDirectory, homeDirectory, tmpDirectory, coverageDirectory)
     })
     return yield* Effect.acquireRelease(acquire, (workspace) =>
       fs.remove(path.dirname(workspace.directory), { recursive: true, force: true }).pipe(Effect.ignore))
