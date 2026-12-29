@@ -1,22 +1,20 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then } from '@systemfsoftware/effect-gherkin-spec'
 import * as Arr from 'effect/Array'
 import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
-import * as Path from 'effect/Path'
-import type * as Scope from 'effect/Scope'
 import type { SourceFile } from 'typescript/ast'
 import { API, DiagnosticCategory, type Project, type Snapshot } from 'typescript/async'
+import { type FileSystemCallbacks, serverFS } from 'typescript/fs'
 
 const Feature = makeFeature({ it })
 
-const FILE_AND_PATH = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
+const normalizeFileName = (fileName: string) => fileName.replace(/\\/g, '/')
 
-const TSCONFIG_FILE = 'tsconfig.json'
-const FIRST_FILE = 'first.ts'
-const SECOND_FILE = 'second.ts'
+const VIRTUAL_DIRECTORY = normalizeFileName(decodeURIComponent(new URL('.', import.meta.url).pathname))
+const TSCONFIG_FILE = VIRTUAL_DIRECTORY + 'snapshot-update-pin-tsconfig.json'
+const FIRST_FILE = VIRTUAL_DIRECTORY + 'snapshot-update-pin-first.ts'
+const SECOND_FILE = VIRTUAL_DIRECTORY + 'snapshot-update-pin-second.ts'
 
 const TSCONFIG_SOURCE = JSON.stringify(
   {
@@ -32,14 +30,6 @@ const SECOND_SOURCE = 'export const second: number = 2\n'
 const FIRST_EDITED = 'export const first: number = 11\n'
 const SECOND_EDITED = 'export const second: number = 22\n'
 const FIRST_BROKEN = 'export const first: number = "one"\n'
-
-interface ProjectFiles {
-  readonly directory: string
-  readonly tsconfigFile: string
-  readonly firstFile: string
-  readonly secondFile: string
-  readonly writeFile: (fileName: string, content: string) => Effect.Effect<void, never, never>
-}
 
 const projectOf = (snapshot: Snapshot, tsconfigFile: string): Effect.Effect<Project> =>
   Effect.orDie(
@@ -77,75 +67,61 @@ const errorCountOf = (snapshot: Snapshot, tsconfigFile: string, fileName: string
 const closeApi = (api: API): Effect.Effect<void> =>
   Effect.tryPromise(() => api.close()).pipe(Effect.timeoutOption('1 second'), Effect.ignore)
 
-const withApi = <A>(
-  directory: string,
-  use: (api: API) => Effect.Effect<A>,
-): Effect.Effect<A, never, Scope.Scope> =>
-  Effect.acquireRelease(Effect.sync(() => new API({ cwd: directory })), closeApi).pipe(Effect.flatMap(use))
+const fsOf = (files: Map<string, string>): FileSystemCallbacks => ({
+  readFile: (fileName) => files.get(normalizeFileName(fileName)) ?? serverFS.useOS,
+  fileExists: (fileName) => files.has(normalizeFileName(fileName)) || serverFS.useOS,
+  directoryExists: serverFS.useOS,
+  getAccessibleEntries: serverFS.useOS,
+  realpath: serverFS.useOS,
+  stat: serverFS.useOS,
+  writeFile: serverFS.useOS,
+  removeFile: serverFS.useOS,
+})
 
-const withProject = <A>(
-  use: (project: ProjectFiles) => Effect.Effect<A, never, Scope.Scope>,
-): Effect.Effect<A, never, Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.makeTempDirectory({ prefix: 'stryker-snapshot-update-' })
-    const tsconfigFile = path.join(directory, TSCONFIG_FILE)
-    const firstFile = path.join(directory, FIRST_FILE)
-    const secondFile = path.join(directory, SECOND_FILE)
-    const initialFiles = [
-      [tsconfigFile, TSCONFIG_SOURCE],
-      [firstFile, FIRST_SOURCE],
-      [secondFile, SECOND_SOURCE],
-    ] as const
-    yield* Effect.forEach(
-      initialFiles,
-      ([fileName, content]) => fs.writeFileString(fileName, content),
-      { discard: true },
-    )
-    const project: ProjectFiles = {
-      directory,
-      tsconfigFile,
-      firstFile,
-      secondFile,
-      writeFile: (fileName, content) => fs.writeFileString(path.join(directory, fileName), content).pipe(Effect.orDie),
-    }
-    return yield* use(project).pipe(
-      Effect.ensuring(fs.remove(directory, { recursive: true, force: true }).pipe(Effect.ignore)),
-    )
-  }).pipe(Effect.orDie, Effect.provide(FILE_AND_PATH))
+const withApi = <A>(
+  files: Map<string, string>,
+  use: (api: API) => Effect.Effect<A>,
+): Effect.Effect<A> =>
+  Effect.scoped(
+    Effect.acquireRelease(Effect.sync(() => new API({ fs: fsOf(files) })), closeApi).pipe(Effect.flatMap(use)),
+  )
+
+const projectFilesOf = (): Map<string, string> =>
+  new Map([
+    [TSCONFIG_FILE, TSCONFIG_SOURCE],
+    [FIRST_FILE, FIRST_SOURCE],
+    [SECOND_FILE, SECOND_SOURCE],
+  ])
 
 Feature('Pinning the tsgo snapshot-update contract the checker rounds rest on', { timeout: 120_000 })
-  .withLayer(FILE_AND_PATH)
-  .live('real tsgo API servers spawned over real files in a temporary directory')
+  .withLayer(Layer.empty)
+  .live('real tsgo API servers spawned over an in-memory callback filesystem')
   .body(({ scenario }) => {
     scenario(
       'One snapshot update carries the new text of every changed file',
       Gherkin.Do.pipe(
         Given('a project of two files whose texts both change before a single snapshot update')(
           'observed',
-          () =>
-            withProject((project) =>
-              withApi(project.directory, (api) =>
-                Effect.gen(function*() {
-                  const opened = yield* Effect.promise(() =>
-                    api.createSnapshot({ openProjects: [project.tsconfigFile] })
-                  )
-                  const beforeFirst = yield* textOf(opened, project.tsconfigFile, project.firstFile)
-                  const beforeSecond = yield* textOf(opened, project.tsconfigFile, project.secondFile)
-                  yield* project.writeFile(FIRST_FILE, FIRST_EDITED)
-                  yield* project.writeFile(SECOND_FILE, SECOND_EDITED)
-                  const updated = yield* Effect.promise(() =>
-                    opened.update({
-                      openProjects: [project.tsconfigFile],
-                      fileNotifications: { changed: [project.firstFile, project.secondFile] },
-                    })
-                  )
-                  const afterFirst = yield* textOf(updated, project.tsconfigFile, project.firstFile)
-                  const afterSecond = yield* textOf(updated, project.tsconfigFile, project.secondFile)
-                  return { beforeFirst, beforeSecond, afterFirst, afterSecond }
-                }))
-            ),
+          () => {
+            const files = projectFilesOf()
+            return withApi(files, (api) =>
+              Effect.gen(function*() {
+                const opened = yield* Effect.promise(() => api.createSnapshot({ openProjects: [TSCONFIG_FILE] }))
+                const beforeFirst = yield* textOf(opened, TSCONFIG_FILE, FIRST_FILE)
+                const beforeSecond = yield* textOf(opened, TSCONFIG_FILE, SECOND_FILE)
+                files.set(FIRST_FILE, FIRST_EDITED)
+                files.set(SECOND_FILE, SECOND_EDITED)
+                const updated = yield* Effect.promise(() =>
+                  opened.update({
+                    openProjects: [TSCONFIG_FILE],
+                    fileNotifications: { changed: [FIRST_FILE, SECOND_FILE] },
+                  })
+                )
+                const afterFirst = yield* textOf(updated, TSCONFIG_FILE, FIRST_FILE)
+                const afterSecond = yield* textOf(updated, TSCONFIG_FILE, SECOND_FILE)
+                return { beforeFirst, beforeSecond, afterFirst, afterSecond }
+              }))
+          },
         ),
         Then('the second snapshot serves the edited text of both files, not the first file alone')((s, expect) =>
           expect(s.observed).toEqual({
@@ -163,33 +139,31 @@ Feature('Pinning the tsgo snapshot-update contract the checker rounds rest on', 
       Gherkin.Do.pipe(
         Given('a project whose first file starts valid and is then rewritten broken and valid again')(
           'observed',
-          () =>
-            withProject((project) =>
-              withApi(project.directory, (api) =>
-                Effect.gen(function*() {
-                  const opened = yield* Effect.promise(() =>
-                    api.createSnapshot({ openProjects: [project.tsconfigFile] })
-                  )
-                  const validErrors = yield* errorCountOf(opened, project.tsconfigFile, project.firstFile)
-                  yield* project.writeFile(FIRST_FILE, FIRST_BROKEN)
-                  const broken = yield* Effect.promise(() =>
-                    opened.update({
-                      openProjects: [project.tsconfigFile],
-                      fileNotifications: { changed: [project.firstFile] },
-                    })
-                  )
-                  const brokenErrors = yield* errorCountOf(broken, project.tsconfigFile, project.firstFile)
-                  yield* project.writeFile(FIRST_FILE, FIRST_SOURCE)
-                  const restored = yield* Effect.promise(() =>
-                    broken.update({
-                      openProjects: [project.tsconfigFile],
-                      fileNotifications: { changed: [project.firstFile] },
-                    })
-                  )
-                  const restoredErrors = yield* errorCountOf(restored, project.tsconfigFile, project.firstFile)
-                  return { validErrors, brokenErrors, restoredErrors }
-                }))
-            ),
+          () => {
+            const files = projectFilesOf()
+            return withApi(files, (api) =>
+              Effect.gen(function*() {
+                const opened = yield* Effect.promise(() => api.createSnapshot({ openProjects: [TSCONFIG_FILE] }))
+                const validErrors = yield* errorCountOf(opened, TSCONFIG_FILE, FIRST_FILE)
+                files.set(FIRST_FILE, FIRST_BROKEN)
+                const broken = yield* Effect.promise(() =>
+                  opened.update({
+                    openProjects: [TSCONFIG_FILE],
+                    fileNotifications: { changed: [FIRST_FILE] },
+                  })
+                )
+                const brokenErrors = yield* errorCountOf(broken, TSCONFIG_FILE, FIRST_FILE)
+                files.set(FIRST_FILE, FIRST_SOURCE)
+                const restored = yield* Effect.promise(() =>
+                  broken.update({
+                    openProjects: [TSCONFIG_FILE],
+                    fileNotifications: { changed: [FIRST_FILE] },
+                  })
+                )
+                const restoredErrors = yield* errorCountOf(restored, TSCONFIG_FILE, FIRST_FILE)
+                return { validErrors, brokenErrors, restoredErrors }
+              }))
+          },
         ),
         Then('the file has no error, then an error after the change, then none again after changing back')(
           (s, expect) =>
