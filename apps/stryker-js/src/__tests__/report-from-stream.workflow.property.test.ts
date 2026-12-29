@@ -11,7 +11,7 @@ import {
   ReportFromStreamCommand,
   ReportFromStreamRebuilt,
   StreamVersionMismatch,
-} from '../modules/reporting.js'
+} from '../report-from-stream.workflow.js'
 
 const STREAM_HEADER = '{"_tag":"stream"}'
 const TORN_LINE = '{"_tag":"mutant","id":'

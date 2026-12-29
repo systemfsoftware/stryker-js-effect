@@ -4,13 +4,13 @@ import * as Arr from 'effect/Array'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { UndescribableMutant } from '../modules/checker.js'
+import { UndescribableMutant } from '../Checker/Checker.schema.js'
 import {
   MutantsSkippedWarned,
   NoMutantSkipped,
   warnSkippedMutants,
   WarnSkippedMutantsCommand,
-} from '../modules/checker.js'
+} from '../Checker/warn-skipped-mutants.workflow.js'
 
 const commandArb = Arbitrary.all([
   Arbitrary.schema(S.String),

@@ -8,8 +8,8 @@ import {
   ClassifyWorkerExitCommand,
   type ClassifyWorkerExitDecision,
   OutOfMemoryExitCode,
-} from '../modules/workers.js'
-import { ChildExitCode, ProcessId } from '../modules/workers.js'
+} from '../classify-worker-exit.workflow.js'
+import { ChildExitCode, ProcessId } from '../Worker.schema.js'
 
 const classifiedOf = (subject: typeof classifyWorkerExit, pid: number, exitCode: number) =>
   subject(ClassifyWorkerExitCommand.make({ pid, exitCode }))

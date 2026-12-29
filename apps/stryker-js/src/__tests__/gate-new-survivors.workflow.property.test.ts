@@ -7,7 +7,12 @@ import * as Order from 'effect/Order'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { type GateEntry, GateInputUnusable, gateNewSurvivors, GateNewSurvivorsCommand } from '../modules/verdicts.js'
+import {
+  type GateEntry,
+  GateInputUnusable,
+  gateNewSurvivors,
+  GateNewSurvivorsCommand,
+} from '../gate-new-survivors.workflow.js'
 
 const isSurvivor = (entry: GateEntry): boolean => S.is(Mutant.SurvivorStatusSchema)(entry.status)
 

@@ -10,7 +10,7 @@ import {
   VerdictSchema,
   VerdictsDiffer,
   VerdictsMatch,
-} from '../modules/verdicts.js'
+} from '../verdicts/compare-verdicts.workflow.js'
 
 const idsOf = (report: VerdictReport): readonly string[] =>
   Object.values(report.files).flatMap((file) => file.mutants.map((mutant) => mutant.id))

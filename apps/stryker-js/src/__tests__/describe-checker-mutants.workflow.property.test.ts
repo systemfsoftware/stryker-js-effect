@@ -13,8 +13,8 @@ import {
   MutantDescribed,
   type MutantDescription,
   MutantUndescribable,
-} from '../modules/checker.js'
-import { describeCheckerMutants } from '../modules/checker.js'
+} from '../Checker/Checker.schema.js'
+import { describeCheckerMutants } from '../Checker/describe-checker-mutants.workflow.js'
 
 const corrupted = (mutant: Mutant.Mutant, corruption: Corruption): object =>
   Match.value(corruption).pipe(

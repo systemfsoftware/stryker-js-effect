@@ -10,14 +10,14 @@ import * as Record from 'effect/Record'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { MutantTestPlanCommand } from '../modules/planning.js'
+import { MutantTestPlanCommand } from '../MutantTestPlanCommand.schema.js'
 import {
   CoveredMutantHitCountMissing,
   MutantTimeoutNotFinite,
   planMutantTests,
   PlannedEarlyResultMutant,
   PlannedRunMutant,
-} from '../modules/planning.js'
+} from '../plan-mutant-tests.workflow.js'
 
 const MUTANT_TIMEOUT_FLOOR_MS = 100
 

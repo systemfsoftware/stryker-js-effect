@@ -7,7 +7,7 @@ import {
   LocalMutationRefused,
   refuseLocalMutation,
   RefuseLocalMutationCommand,
-} from '../modules/reporting.js'
+} from '../refuse-local-mutation.workflow.js'
 
 const REFUSAL_MESSAGE = 'mutation runs only on main CI'
 

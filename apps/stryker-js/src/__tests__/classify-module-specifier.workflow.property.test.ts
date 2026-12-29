@@ -1,8 +1,8 @@
 import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 
-import { ClassifyModuleSpecifierCommand, type ModuleSpecifierKind } from '../modules/files.js'
-import { classifyModuleSpecifier } from '../modules/planning.js'
+import { classifyModuleSpecifier } from '../classify-module-specifier.workflow.js'
+import { ClassifyModuleSpecifierCommand, type ModuleSpecifierKind } from '../import-closure.schema.js'
 
 type ClassifySubject = (command: ClassifyModuleSpecifierCommand) => Result.Result<ModuleSpecifierKind, never>
 

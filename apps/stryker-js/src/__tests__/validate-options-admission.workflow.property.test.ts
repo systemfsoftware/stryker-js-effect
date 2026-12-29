@@ -9,7 +9,7 @@ import {
   type OptionsValidationDecision,
   validateOptionsAdmission,
   ValidateOptionsCommand,
-} from '../modules/configuration.js'
+} from '../run/validate-options-admission.workflow.js'
 
 const commandOf = <A>(options: Record<string, A>): ValidateOptionsCommand =>
   ValidateOptionsCommand.make({ options, schema: {} })

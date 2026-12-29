@@ -3,13 +3,13 @@ import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
 import { ConditionCase, FallbackCase, KeyCase } from '../../tests/__fixtures__/select-package-entry.schema.js'
-import { type PackageManifestFields } from '../modules/plugins.js'
+import { type PackageManifestFields } from '../run/package-manifest.schema.js'
 import {
   PackageEntrySelected,
   PackageEntryUnresolved,
   selectPackageEntry,
   SelectPackageEntryCommand,
-} from '../modules/plugins.js'
+} from '../run/select-package-entry.workflow.js'
 
 describe('selectPackageEntry', () => {
   it.prop('∀k_ExportKey_=Literal', { of: [KeyCase], subject: selectPackageEntry }, (subject, [input]) => {

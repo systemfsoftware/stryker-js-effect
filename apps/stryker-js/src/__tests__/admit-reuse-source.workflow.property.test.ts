@@ -2,7 +2,6 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { type ReuseReport, ReuseReportSchema } from '../modules/core.js'
 import {
   admitReuseSource,
   AdmitReuseSourceCommand,
@@ -10,8 +9,9 @@ import {
   ReuseSourceAbsent,
   ReuseSourceDiscarded,
   ReuseSourceKept,
-} from '../modules/planning.js'
-import { INCREMENTAL_CACHE_VERSION } from '../modules/planning.js'
+} from '../admit-reuse-source.workflow.js'
+import { type ReuseReport, ReuseReportSchema } from '../IncrementalDiff.schema.js'
+import { INCREMENTAL_CACHE_VERSION } from '../verdict-semantics.js'
 
 const VERSION = INCREMENTAL_CACHE_VERSION
 

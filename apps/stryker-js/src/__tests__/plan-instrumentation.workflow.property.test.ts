@@ -2,7 +2,12 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { EphemeralInstrument, InPlaceInstrument, InstrumentCommand, planInstrumentation } from '../modules/planning.js'
+import {
+  EphemeralInstrument,
+  InPlaceInstrument,
+  InstrumentCommand,
+  planInstrumentation,
+} from '../plan-instrumentation.workflow.js'
 
 describe('planInstrumentation', () => {
   it.prop(

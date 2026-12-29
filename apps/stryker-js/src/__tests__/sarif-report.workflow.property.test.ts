@@ -14,8 +14,8 @@ import {
   SarifReportRendered,
   SarifReportSuppressed,
   SarifReportTruncated,
-} from '../modules/reporting.js'
-import type { SurvivorRef } from '../modules/reporting.js'
+} from '../Reporter/sarif-report.workflow.js'
+import type { SurvivorRef } from '../surfacing.schema.js'
 
 const GENEROUS_BUDGET = Number.MAX_SAFE_INTEGER
 type Subject = typeof sarifReport

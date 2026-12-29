@@ -10,7 +10,7 @@ import {
   LoadConfigCommand,
   type LoadConfigDecision,
   resolveConfig,
-} from '../modules/configuration.js'
+} from '../run/resolve-config.workflow.js'
 
 const variantIs = (fileFound: boolean) => (outcome: LoadConfigDecision) =>
   Boolean.match(fileFound, {

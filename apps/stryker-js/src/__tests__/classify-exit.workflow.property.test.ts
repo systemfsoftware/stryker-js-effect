@@ -5,7 +5,7 @@ import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { classifyExit, ClassifyExitCommand } from '../modules/reporting.js'
+import { classifyExit, ClassifyExitCommand } from '../classify-exit.workflow.js'
 
 const codeOf = (exitClass: Plugin.ExitClass): number =>
   Match.value(exitClass).pipe(

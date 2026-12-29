@@ -12,7 +12,7 @@ import {
   MutantRunRetryExhausted,
   MutantRunSettled,
   MutantRunTimeoutConfirmed,
-} from '../modules/planning.js'
+} from '../interpret-mutant-run.workflow.js'
 
 const intersects = (covering: readonly string[], executed: readonly string[]): boolean =>
   covering.some((id) => executed.includes(id))

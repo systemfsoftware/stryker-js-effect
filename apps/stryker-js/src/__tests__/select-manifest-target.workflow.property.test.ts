@@ -9,8 +9,8 @@ import {
   PackageExportRequest,
   PackageImportRequest,
   PackageManifestSchema,
-} from '../modules/files.js'
-import { selectManifestTarget } from '../modules/planning.js'
+} from '../import-closure.schema.js'
+import { selectManifestTarget } from '../select-manifest-target.workflow.js'
 
 type SelectSubject = (command: ManifestTargetCommand) => Result.Result<ManifestTarget, never>
 

@@ -10,7 +10,7 @@ import {
   CheckerIgnoredWithoutRule,
   CheckGroupDecision,
   CheckResultDecision,
-} from '../modules/checker.js'
+} from '../admit-checker-answer.workflow.js'
 
 const isSafeKey = (id: string) => !Object.hasOwn(Object.prototype, id)
 

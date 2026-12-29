@@ -14,8 +14,8 @@ import {
   TsconfigParsed,
   TsconfigRewritten,
   TsconfigSkipped,
-} from '../modules/sandbox.js'
-import { type TSConfig, TsConfigSchema } from '../modules/sandbox.js'
+} from '../rewrite-sandbox-tsconfig.workflow.js'
+import { type TSConfig, TsConfigSchema } from '../Sandbox.schema.js'
 
 const rewrittenKeys: ReadonlyArray<string> = ['include', 'exclude', 'files', 'extends', 'references', 'path']
 

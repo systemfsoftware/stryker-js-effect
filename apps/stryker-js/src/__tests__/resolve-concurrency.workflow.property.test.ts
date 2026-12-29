@@ -7,7 +7,7 @@ import {
   resolveConcurrency,
   TestRunnersAndCheckers,
   TestRunnersOnly,
-} from '../modules/lifecycle.js'
+} from '../resolve-concurrency.workflow.js'
 
 const PERCENTAGE = /^(100|[1-9]?[0-9])%$/
 

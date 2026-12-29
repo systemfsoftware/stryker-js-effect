@@ -8,7 +8,7 @@ import {
   ProjectFilesNoneDiscovered,
   ProjectSelectionCommand,
   selectProjectFiles,
-} from '../modules/planning.js'
+} from '../select-project-files.workflow.js'
 
 const segmentArb = Arbitrary.schema(S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,4}$/)))
 

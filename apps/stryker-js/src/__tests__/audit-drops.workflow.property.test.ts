@@ -7,7 +7,6 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { auditDrops, AuditDropsCommand } from '../modules/audit.js'
 import type {
   AuditedDrop,
   AuditedPair,
@@ -15,7 +14,8 @@ import type {
   MatrixMutant,
   MatrixProject,
   PairVerdict,
-} from '../modules/audit.js'
+} from '../audit.schema.js'
+import { auditDrops, AuditDropsCommand } from '../audit/audit-drops.workflow.js'
 
 const IDS = ['0000000000000000', '1111111111111111', '2222222222222222', '3333333333333333'] as const
 const NAMED_TESTS = ['t1', 't2', 't3'] as const

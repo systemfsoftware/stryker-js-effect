@@ -3,7 +3,6 @@ import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { RunOutcomeCommand } from '../modules/core.js'
 import {
   classifyRunOutcome,
   RunConfigFailed,
@@ -15,7 +14,8 @@ import {
   RunParseFailed,
   RunRefused,
   RunSurvivorsRejected,
-} from '../modules/reporting.js'
+} from '../classify-run-outcome.workflow.js'
+import { RunOutcomeCommand } from '../RunOutcomeCommand.schema.js'
 
 const classCode = (exitClass: 'VerdictFail' | 'ConfigError' | 'RuntimeError' | 'InternalError'): number => {
   if (exitClass === 'VerdictFail') {

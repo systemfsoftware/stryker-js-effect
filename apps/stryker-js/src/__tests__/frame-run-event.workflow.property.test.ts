@@ -11,7 +11,7 @@ import {
   frameRunEvent,
   FrameRunEventCommand,
   FramingState,
-} from '../modules/reporting.js'
+} from '../frame-run-event.workflow.js'
 
 const arbitraryTerminalEvent = Arbitrary.schema(
   S.Union([RunEvent.VerdictReached, RunEvent.RunFailed, RunEvent.HelpRendered, RunEvent.Refused]),

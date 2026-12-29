@@ -10,7 +10,7 @@ import {
   OverwriteAllowed,
   OverwriteRefused,
   StreamOverwriteCommand,
-} from '../modules/reporting.js'
+} from '../admit-stream-overwrite.workflow.js'
 
 const commandArb = Arbitrary.schema(StreamOverwriteCommand)
 

@@ -10,7 +10,7 @@ import {
   PluginDeclarationSchema,
   PluginDeclarationsPlanned,
   PluginLoadCommand,
-} from '../modules/plugins.js'
+} from '../plan-plugin-load.workflow.js'
 
 const declarationArb: Arbitrary.Arbitrary<PluginDeclaration> = Arbitrary.schema(PluginDeclarationSchema).pipe(
   Arbitrary.flatMap((declaration) =>

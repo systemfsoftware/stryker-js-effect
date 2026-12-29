@@ -4,7 +4,11 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { classifySandboxDirectory, SandboxDirectoryCommand, type SandboxDirectoryRole } from '../modules/sandbox.js'
+import {
+  classifySandboxDirectory,
+  SandboxDirectoryCommand,
+  type SandboxDirectoryRole,
+} from '../classify-sandbox-directory.workflow.js'
 
 type Role = 'skipped' | 'nodeModules' | 'searchable'
 

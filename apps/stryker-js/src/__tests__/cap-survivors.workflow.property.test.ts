@@ -10,7 +10,7 @@ import {
   type CapSurvivorsDecision,
   type SurfacingCaps,
   SurvivorRef,
-} from '../modules/reporting.js'
+} from '../cap-survivors.workflow.js'
 
 const partsOf = (
   decision: CapSurvivorsDecision,

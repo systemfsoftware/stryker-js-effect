@@ -3,7 +3,12 @@ import * as Arbitrary from 'effect/Arbitrary'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { admitDiscoveredEntry, DiscoveredEntryCommand, EntryIgnored, EntryIncluded } from '../modules/files.js'
+import {
+  admitDiscoveredEntry,
+  DiscoveredEntryCommand,
+  EntryIgnored,
+  EntryIncluded,
+} from '../admit-discovered-entry.workflow.js'
 
 const segmentArb = Arbitrary.schema(S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,4}$/)))
 

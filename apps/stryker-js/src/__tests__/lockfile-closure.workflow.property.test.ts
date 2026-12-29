@@ -22,14 +22,14 @@ import {
   OtherLockfileRead,
   PnpmLockfileRead,
   WholeLockfile,
-} from '../modules/planning.js'
+} from '../lockfile-closure.workflow.js'
 import {
   type PnpmImporter,
   type PnpmImporterDependency,
   type PnpmLockfile,
   PnpmLockfileSchema,
   type PnpmSnapshot,
-} from '../modules/planning.js'
+} from '../pnpm-lock.schema.js'
 
 const IMPORTERS = ['.', 'a', 'b', 'c/d'] as const
 

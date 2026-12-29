@@ -30,17 +30,17 @@ import {
   inOwnScope,
   makeCheckerPoolHandle,
   splitCheckedPlans,
-} from '../modules/checker.js'
-import type { CheckerCrash, CheckerResourceService } from '../modules/checker.js'
+} from '../Checker/checker-pool.handle.js'
+import type { CheckerCrash, CheckerResourceService } from '../Checker/Checker.handle.js'
 import {
   CheckedPlanFailed,
   CheckedPlanPassed,
   partitionCheckedPlans,
   PartitionCheckedPlansCommand,
-} from '../modules/checker.js'
-import { StageError } from '../modules/core.js'
-import { PhaseClock } from '../modules/reporting.js'
-import { ChildProcessCrashedError, OutOfMemoryError } from '../modules/workers.js'
+} from '../Checker/partition-checked-plans.workflow.js'
+import { StageError } from '../core/Run.schema.js'
+import { PhaseClock } from '../run/phase-clock.service.js'
+import { ChildProcessCrashedError, OutOfMemoryError } from '../Worker.schema.js'
 
 type CheckedPlans = readonly (readonly [Mutant.MutantRunPlan, Checker.CheckResult])[]
 

@@ -11,7 +11,7 @@ import {
   CheckedPlanPassed,
   partitionCheckedPlans,
   PartitionCheckedPlansCommand,
-} from '../modules/checker.js'
+} from '../Checker/partition-checked-plans.workflow.js'
 
 const commandOf = (entry: CheckedEntry): PartitionCheckedPlansCommand =>
   PartitionCheckedPlansCommand.make({ checked: [[entry.mutantId, entry.result]] })

@@ -3,7 +3,11 @@ import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 
-import { planSandboxAcquisition, SandboxAcquisitionCommand, type SandboxAcquisitionPlan } from '../modules/sandbox.js'
+import {
+  planSandboxAcquisition,
+  SandboxAcquisitionCommand,
+  type SandboxAcquisitionPlan,
+} from '../plan-sandbox-acquisition.workflow.js'
 
 const restores = (plan: SandboxAcquisitionPlan): boolean =>
   Match.value(plan).pipe(

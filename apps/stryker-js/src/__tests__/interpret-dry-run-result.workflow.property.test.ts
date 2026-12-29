@@ -10,7 +10,7 @@ import {
   MutantRunKilled,
   MutantRunSurvived,
   MutantRunTimedOut,
-} from '../modules/workers.js'
+} from '../interpret-dry-run-result.workflow.js'
 
 it.prop(
   '∀dryRun_InterpretDryRunResult_≡CountsTestsAndReportsKillers',

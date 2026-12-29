@@ -8,7 +8,7 @@ import {
   ExplainFileSkipCommand,
   SkipKnownExplained,
   SkipUnknownExplained,
-} from '../modules/plugins.js'
+} from '../run/explain-file-skip.workflow.js'
 
 const EXTENSION_PATTERN = /^\.[a-z][a-z0-9]{0,5}$/
 const PACKAGE_PATTERN = /^@[a-z]{1,8}\/[a-z]{1,8}$/

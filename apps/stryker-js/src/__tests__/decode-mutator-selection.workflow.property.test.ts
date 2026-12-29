@@ -12,14 +12,14 @@ import {
   DecodeMutatorSelectionCommand,
   MutatorSelectionDecoded,
   MutatorSelectionRefused,
-} from '../modules/planning.js'
+} from '../decode-mutator-selection.workflow.js'
 import {
   type MergedCatalog,
   MutatorCatalogsPlanned,
   planMutatorCatalogs,
   PlanMutatorCatalogsCommand,
   type ProviderCatalog,
-} from '../modules/planning.js'
+} from '../plan-mutator-catalogs.workflow.js'
 
 const stock: MergedCatalog = Effect.runSync(S.decodeEffect(MutatorCatalog.Catalog)(StockCatalog.StockCatalog))
 

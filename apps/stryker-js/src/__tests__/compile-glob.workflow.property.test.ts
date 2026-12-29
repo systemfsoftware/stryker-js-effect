@@ -4,7 +4,7 @@ import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { compileGlob, CompileGlobCommand, type CompileGlobDecision, GlobUnmatchable } from '../modules/files.js'
+import { compileGlob, CompileGlobCommand, type CompileGlobDecision, GlobUnmatchable } from '../compile-glob.workflow.js'
 
 const segmentArb = Arbitrary.schema(S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,5}$/)))
 

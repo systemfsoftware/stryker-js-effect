@@ -20,7 +20,7 @@ import {
   StillSubsumed,
   type SubsumptionRuling,
   Unsettled,
-} from '../modules/planning.js'
+} from '../readmit-subsumed.workflow.js'
 
 type Subject = typeof readmitSubsumed
 

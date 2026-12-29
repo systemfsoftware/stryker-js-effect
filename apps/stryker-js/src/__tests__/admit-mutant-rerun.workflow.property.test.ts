@@ -6,7 +6,12 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { admitMutantRerun, AdmitMutantRerunCommand, RerunAdmitted, RerunRefused } from '../modules/rerun.js'
+import {
+  admitMutantRerun,
+  AdmitMutantRerunCommand,
+  RerunAdmitted,
+  RerunRefused,
+} from '../Rerun/admit-mutant-rerun.workflow.js'
 
 const stringArrayEquivalence = Equivalence.Array(Equivalence.String)
 

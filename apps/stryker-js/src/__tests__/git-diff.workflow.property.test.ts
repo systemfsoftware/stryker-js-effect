@@ -4,8 +4,8 @@ import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { DiffHunk, DiffScopeCommand, DiffScoped, DiffScopeDecision, FullScope } from '../modules/files.js'
-import { gitDiff } from '../modules/files.js'
+import { DiffHunk, DiffScopeCommand, DiffScoped, DiffScopeDecision, FullScope } from '../git-diff.schema.js'
+import { gitDiff } from '../git-diff.workflow.js'
 
 type DiffSubject = (command: DiffScopeCommand) => Result.Result<DiffScopeDecision, never>
 

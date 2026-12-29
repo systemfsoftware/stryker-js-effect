@@ -4,8 +4,8 @@ import * as Arbitrary from 'effect/Arbitrary'
 import * as Equal from 'effect/Equal'
 import * as S from 'effect/Schema'
 
-import { type ConfigDocument, ExtendsStepStateSchema } from '../modules/configuration.js'
-import { mergeConfigs } from '../modules/configuration.js'
+import { type ConfigDocument, ExtendsStepStateSchema } from '../Config.schema.js'
+import { mergeConfigs } from '../config/merge-config.js'
 import {
   extendsStep,
   ExtendsStepCommand,
@@ -13,7 +13,7 @@ import {
   ExtendsStepRead,
   ExtendsStepRefused,
   ExtendsStepResolve,
-} from '../modules/configuration.js'
+} from '../run/extends-step.workflow.js'
 
 const RELATIVE_PREFIXES: readonly string[] = ['./', '../', '/', '\\']
 

@@ -2,14 +2,14 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { type PriorUnderCurrentRoot, PriorUnderCurrentRootSchema } from '../modules/planning.js'
+import { type PriorUnderCurrentRoot, PriorUnderCurrentRootSchema } from '../dry-run-coverage.schema.js'
 import {
   DryRunCoverageReused,
   DryRunCoverageStale,
   dryRunReuse,
   DryRunReuseCommand,
   type DryRunReuseDecision,
-} from '../modules/planning.js'
+} from '../dry-run-reuse.workflow.js'
 
 type ReuseResult = Result.Result<DryRunReuseDecision, never>
 type Prior = DryRunReuseCommand['prior']

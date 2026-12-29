@@ -2,8 +2,8 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 
-import { ImportClosureCommand, type TestFileClosure } from '../modules/files.js'
-import { importClosure } from '../modules/planning.js'
+import { ImportClosureCommand, type TestFileClosure } from '../import-closure.schema.js'
+import { importClosure } from '../import-closure.workflow.js'
 
 type ClosureSubject = (command: ImportClosureCommand) => Result.Result<readonly TestFileClosure[], never>
 

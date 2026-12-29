@@ -3,7 +3,7 @@ import { Report, TestRunner } from '@systemfsoftware/stryker-js-plugin-interface
 import { describe, it } from '@systemfsoftware/vitest'
 import * as S from 'effect/Schema'
 
-import { mutantCostOf, testBodyMsOf } from '../modules/core.js'
+import { mutantCostOf, testBodyMsOf } from '../mutant-cost.js'
 
 const addsUpToTheWallTime = (cost: RunEvent.MutantCost, elapsedMs: number): boolean =>
   Math.abs(cost.fixedOverheadMs + cost.testBodyMs - elapsedMs) <= Number.EPSILON * 4 * elapsedMs

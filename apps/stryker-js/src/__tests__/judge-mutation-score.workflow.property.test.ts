@@ -4,7 +4,7 @@ import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { judgeMutationScore, JudgeMutationScoreCommand, ScoreJudgement } from '../modules/reporting.js'
+import { judgeMutationScore, JudgeMutationScoreCommand, ScoreJudgement } from '../judge-mutation-score.workflow.js'
 
 type BreakThreshold = JudgeMutationScoreCommand['breakingThreshold']
 

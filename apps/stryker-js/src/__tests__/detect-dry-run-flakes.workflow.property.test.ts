@@ -8,8 +8,8 @@ import {
   DetectDryRunFlakesCommand,
   type DryRunFlakeDecision,
   DryRunFlakesDetected,
-} from '../modules/planning.js'
-import { type DryRunPass } from '../modules/planning.js'
+} from '../detect-dry-run-flakes.workflow.js'
+import { type DryRunPass } from '../dry-run-coverage.schema.js'
 
 type FlakeResult = Result.Result<DryRunFlakeDecision, never>
 

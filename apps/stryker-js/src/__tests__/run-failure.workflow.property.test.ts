@@ -10,8 +10,8 @@ import {
   RunParseFailed,
   RunRefused,
   RunSurvivorsRejected,
-} from '../modules/reporting.js'
-import { exitCodeOf } from '../modules/reporting.js'
+} from '../classify-run-outcome.workflow.js'
+import { exitCodeOf } from '../reporting/run-failure.js'
 
 const FROZEN_CONFIG_CODE = 2
 

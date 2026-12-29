@@ -11,7 +11,7 @@ import {
   ConfigFileRequest,
   discoverConfigFile,
   NoConfigFile,
-} from '../modules/configuration.js'
+} from '../run/discover-config-file.workflow.js'
 
 const absentCommandArb = Arbitrary.schema(
   S.Struct({

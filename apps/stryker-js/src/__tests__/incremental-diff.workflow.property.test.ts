@@ -4,15 +4,15 @@ import * as Arr from 'effect/Array'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { type PreviousReuseRecord, ReuseRefusalReasonSchema } from '../modules/core.js'
-import { PreviousReuseRecordSchema } from '../modules/core.js'
 import {
   incrementalDiff,
   IncrementalDiffCommand,
   type IncrementalDiffDecision,
   MutantRemembered,
   MutantToRun,
-} from '../modules/planning.js'
+} from '../incremental-diff.workflow.js'
+import { type PreviousReuseRecord, ReuseRefusalReasonSchema } from '../IncrementalDiff.schema.js'
+import { PreviousReuseRecordSchema } from '../IncrementalDiff.schema.js'
 
 const FILE = Mutant.CanonicalFileName.make('src/subject.ts')
 

@@ -13,8 +13,8 @@ import {
   selectAnnotations,
   SelectAnnotationsCommand,
   SurvivorAnnotation,
-} from '../modules/reporting.js'
-import { SurvivorRef } from '../modules/reporting.js'
+} from '../select-annotations.workflow.js'
+import { SurvivorRef } from '../surfacing.schema.js'
 
 const isSurvivorStatus = (status: string): boolean => status === 'Survived' || status === 'NoCoverage'
 type Subject = typeof selectAnnotations

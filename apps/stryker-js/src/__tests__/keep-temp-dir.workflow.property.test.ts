@@ -2,7 +2,7 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 
-import { keepTempDir, KeepTempDirCommand, type KeepTempDirOutcome } from '../modules/sandbox.js'
+import { keepTempDir, KeepTempDirCommand, type KeepTempDirOutcome } from '../keep-temp-dir.workflow.js'
 
 const removed = (decision: KeepTempDirOutcome): boolean =>
   Match.value(decision).pipe(

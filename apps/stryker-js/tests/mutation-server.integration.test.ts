@@ -1,6 +1,6 @@
 import { NodeSocket } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
-import { Engine } from '@systemfsoftware/stryker-js'
+import { Engine, Serve } from '@systemfsoftware/stryker-js'
 import * as Cause from 'effect/Cause'
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
@@ -19,7 +19,6 @@ import * as Sink from 'effect/Sink'
 import * as Socket from 'effect/socket/Socket'
 import * as Stdio from 'effect/Stdio'
 import * as Stream from 'effect/Stream'
-import { serveMutationServer } from '../src/modules/serve.js'
 
 import {
   ConfigureResult,
@@ -424,7 +423,7 @@ const withDirectory = <A, E, R>(directory: string, use: Effect.Effect<A, E, R>):
 const stdioSessionObserved = (): Effect.Effect<StdioObserved, never, Engine.EnginePorts> =>
   Effect.scoped(Effect.gen(function*() {
     const harness = yield* makeHarness()
-    const server = yield* serveMutationServer({ channel: 'stdio' }).pipe(
+    const server = yield* Serve.serveMutationServer({ channel: 'stdio' }).pipe(
       Effect.provideService(Stdio.Stdio, harness.stdio),
       Effect.scoped,
       Effect.forkScoped,
@@ -474,7 +473,7 @@ const stdioSessionObserved = (): Effect.Effect<StdioObserved, never, Engine.Engi
 const socketSessionObserved = (): Effect.Effect<SocketObserved, never, Engine.EnginePorts> =>
   Effect.scoped(Effect.gen(function*() {
     const harness = yield* makeHarness()
-    const server = yield* serveMutationServer({ channel: 'socket', port: 0 }).pipe(
+    const server = yield* Serve.serveMutationServer({ channel: 'socket', port: 0 }).pipe(
       Effect.provideService(Stdio.Stdio, harness.stdio),
       Effect.scoped,
       Effect.forkScoped,
@@ -498,7 +497,7 @@ const socketSessionObserved = (): Effect.Effect<SocketObserved, never, Engine.En
     yield* Fiber.interrupt(server)
 
     const reboundHarness = yield* makeHarness()
-    const rebound = yield* serveMutationServer({ channel: 'socket', port }).pipe(
+    const rebound = yield* Serve.serveMutationServer({ channel: 'socket', port }).pipe(
       Effect.provideService(Stdio.Stdio, reboundHarness.stdio),
       Effect.scoped,
       Effect.exit,
@@ -539,7 +538,7 @@ const socketSessionObserved = (): Effect.Effect<SocketObserved, never, Engine.En
 const takenPortObserved = (): Effect.Effect<TakenPortObserved, never, Engine.EnginePorts> =>
   Effect.scoped(Effect.gen(function*() {
     const harness = yield* makeHarness()
-    const server = yield* serveMutationServer({ channel: 'socket', port: 0 }).pipe(
+    const server = yield* Serve.serveMutationServer({ channel: 'socket', port: 0 }).pipe(
       Effect.provideService(Stdio.Stdio, harness.stdio),
       Effect.scoped,
       Effect.forkScoped,
@@ -552,7 +551,7 @@ const takenPortObserved = (): Effect.Effect<TakenPortObserved, never, Engine.Eng
     const { host, port } = announcedAddressOf(announced)
 
     const probeHarness = yield* makeHarness()
-    const taken = yield* serveMutationServer({ channel: 'socket', port, address: host }).pipe(
+    const taken = yield* Serve.serveMutationServer({ channel: 'socket', port, address: host }).pipe(
       Effect.provideService(Stdio.Stdio, probeHarness.stdio),
       Effect.scoped,
       Effect.result,
@@ -576,7 +575,7 @@ const takenPortObserved = (): Effect.Effect<TakenPortObserved, never, Engine.Eng
 const exposedAddressObserved = (): Effect.Effect<ExposedObserved, never, Engine.EnginePorts> =>
   Effect.scoped(Effect.gen(function*() {
     const harness = yield* makeHarness()
-    const server = yield* serveMutationServer({ channel: 'socket', port: 0, address: '0.0.0.0' }).pipe(
+    const server = yield* Serve.serveMutationServer({ channel: 'socket', port: 0, address: '0.0.0.0' }).pipe(
       Effect.provideService(Stdio.Stdio, harness.stdio),
       Effect.scoped,
       Effect.forkScoped,

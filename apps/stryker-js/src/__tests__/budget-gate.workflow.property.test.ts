@@ -3,7 +3,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { BudgetExceeded, budgetGate, BudgetGateCommand, BudgetInputUnusable } from '../modules/verdicts.js'
+import { BudgetExceeded, budgetGate, BudgetGateCommand, BudgetInputUnusable } from '../budget-gate.workflow.js'
 
 const allowedSecondsOf = (baselineSeconds: number, tolerance: number): number => baselineSeconds * (1 + tolerance)
 

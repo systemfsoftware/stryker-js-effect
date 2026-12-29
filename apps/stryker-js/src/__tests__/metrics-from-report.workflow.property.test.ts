@@ -1,7 +1,7 @@
 import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import { describe, it } from '@systemfsoftware/vitest'
 
-import { metricsResultFromFiles } from '../modules/reporting.js'
+import { metricsResultFromFiles } from '../reporting/metrics-from-report.js'
 
 type Files = Readonly<Record<string, Report.FileResult>>
 

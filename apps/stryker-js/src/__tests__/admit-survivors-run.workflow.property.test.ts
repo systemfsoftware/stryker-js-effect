@@ -16,7 +16,7 @@ import {
   NoSurvivors,
   PriorReportFacts,
   SurvivorsRejection,
-} from '../modules/reporting.js'
+} from '../admit-survivors-run.workflow.js'
 const stringArrayEquivalence = Equivalence.Array(Equivalence.String)
 
 const SURVIVORS_RUN_FIRST_REMEDIATION = 'run a full `stryker run` first, then re-run with --survivors'

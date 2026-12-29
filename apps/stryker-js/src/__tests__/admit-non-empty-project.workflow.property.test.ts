@@ -3,7 +3,12 @@ import * as Arbitrary from 'effect/Arbitrary'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { admitNonEmptyProject, NonEmptyProjectCommand, ProjectAdmitted, ProjectEmpty } from '../modules/lifecycle.js'
+import {
+  admitNonEmptyProject,
+  NonEmptyProjectCommand,
+  ProjectAdmitted,
+  ProjectEmpty,
+} from '../run/admit-non-empty-project.workflow.js'
 
 const fileCountArb = Arbitrary.schema(S.Int.check(S.isGreaterThanOrEqualTo(0)))
 

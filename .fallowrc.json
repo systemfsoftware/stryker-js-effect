@@ -14,6 +14,17 @@
     "unlisted-dependencies": "error",
     "dev-dependencies-in-production": "error"
   },
+  "overrides": [
+    {
+      "files": [
+        "apps/stryker-js/src/__tests__/**/*.test.ts",
+        "apps/stryker-js/tests/**/*.test.ts"
+      ],
+      "rules": {
+        "boundary-violation": "off"
+      }
+    }
+  ],
   "boundaries": {
     "zones": [
       {
@@ -778,11 +789,10 @@
           "app/stryker-js",
           "engine/shard",
           "libraries",
-          "engine/serve",
-          "engine/mcp",
           "tool-settings"
         ],
         "allowTypeOnly": [
+          "engine/serve",
           "contract/stryker-framework-interface",
           "contract/stryker-ignorer-interface"
         ]

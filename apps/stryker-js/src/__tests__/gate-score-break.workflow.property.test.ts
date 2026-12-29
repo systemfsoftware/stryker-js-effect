@@ -3,7 +3,7 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 
-import { gateScoreBreak, GateScoreBreakCommand, ProjectScore } from '../modules/verdicts.js'
+import { gateScoreBreak, GateScoreBreakCommand, ProjectScore } from '../gate-score-break.workflow.js'
 
 const breakOf = (entry: ProjectScore): number | null =>
   Match.valueTags(entry.thresholds, {

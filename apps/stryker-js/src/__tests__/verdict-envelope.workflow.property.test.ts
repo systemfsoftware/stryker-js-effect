@@ -9,7 +9,7 @@ import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import * as S from 'effect/Schema'
 
-import { actionableMutants, buildVerdictEnvelope, generateRunId } from '../modules/reporting.js'
+import { actionableMutants, buildVerdictEnvelope, generateRunId } from '../reporting/verdict-envelope.js'
 
 const pathService = Effect.runSync(Effect.provide(Path.Path, Path.layer))
 const fixedRunId = generateRunId(DateTime.makeUnsafe(0))

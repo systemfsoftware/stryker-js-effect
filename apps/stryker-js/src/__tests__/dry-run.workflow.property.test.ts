@@ -3,7 +3,7 @@ import * as Equal from 'effect/Equal'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { dryRun, DryRunCommand, DryRunError, DryRunFailed, DryRunPassed } from '../modules/planning.js'
+import { dryRun, DryRunCommand, DryRunError, DryRunFailed, DryRunPassed } from '../dry-run.workflow.js'
 
 describe('dryRun', () => {
   it.prop(

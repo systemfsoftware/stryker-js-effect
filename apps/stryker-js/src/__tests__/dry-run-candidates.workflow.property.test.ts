@@ -10,8 +10,8 @@ import {
   DryRunCandidatesCommand,
   type DryRunCandidatesDecision,
   NoCandidates,
-} from '../modules/planning.js'
-import type { CoverageRoot } from '../modules/planning.js'
+} from '../dry-run-candidates.workflow.js'
+import type { CoverageRoot } from '../dry-run-coverage.schema.js'
 
 type CandidatesResult = Result.Result<DryRunCandidatesDecision, never>
 

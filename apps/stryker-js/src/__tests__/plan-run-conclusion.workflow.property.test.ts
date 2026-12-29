@@ -12,7 +12,7 @@ import {
   RunConclusionEmittedOk,
   RunConclusionQuietFailed,
   RunConclusionQuietOk,
-} from '../modules/reporting.js'
+} from '../plan-run-conclusion.workflow.js'
 
 type ConclusionVariant = 'emitted-ok' | 'emitted-failed' | 'quiet-ok' | 'quiet-failed'
 

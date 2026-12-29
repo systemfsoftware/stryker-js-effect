@@ -3,8 +3,13 @@ import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { HumanReporters, MachineReporters, planReporters, ReporterPlanCommand } from '../modules/reporting.js'
-import { HumanStreamRole, MachineStreamRole } from '../modules/reporting.js'
+import {
+  HumanReporters,
+  MachineReporters,
+  planReporters,
+  ReporterPlanCommand,
+} from '../Reporter/plan-reporters.workflow.js'
+import { HumanStreamRole, MachineStreamRole } from '../Reporter/reporter-role.schema.js'
 
 const STREAM = 'progress-stream'
 const HUMAN = 'clear-text'

@@ -2,7 +2,7 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { HumanOutput, MachineOutput, ResolveModeCommand, resolveOutputMode } from '../modules/reporting.js'
+import { HumanOutput, MachineOutput, ResolveModeCommand, resolveOutputMode } from '../resolve-output-mode.workflow.js'
 
 const CONFLICT_EXPECTED = 'the "--format text" and "--json" flags are mutually exclusive — use one or the other'
 

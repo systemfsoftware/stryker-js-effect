@@ -4,7 +4,7 @@ import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
 import { WarningNameSchema, WarningsSchema } from '../../tests/__fixtures__/config-law.schema.js'
-import { ResolveWarningEnabledCommand, warningEnabled } from '../modules/configuration.js'
+import { ResolveWarningEnabledCommand, warningEnabled } from '../config/warning-enabled.workflow.js'
 
 const decidedTagOf = (
   subject: typeof warningEnabled,

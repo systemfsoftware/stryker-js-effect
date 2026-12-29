@@ -5,8 +5,8 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import type { CountedReport, RunCounts } from '../modules/audit.js'
-import { countRuns, CountRunsCommand } from '../modules/audit.js'
+import type { CountedReport, RunCounts } from '../audit.schema.js'
+import { countRuns, CountRunsCommand } from '../count-runs.workflow.js'
 
 type CountedMutant = CountedReport['files'][string]['mutants'][number]
 

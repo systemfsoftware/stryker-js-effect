@@ -10,8 +10,8 @@ import {
   materializeMutantPlans,
   MutantEarlyResultPlanMaterialized,
   MutantRunPlanMaterialized,
-} from '../modules/planning.js'
-import { PlannedEarlyResultMutant, PlannedRunMutant } from '../modules/planning.js'
+} from '../materialize-mutant-plans.workflow.js'
+import { PlannedEarlyResultMutant, PlannedRunMutant } from '../plan-mutant-tests.workflow.js'
 
 const runCommandArb = Arbitrary.all([Arbitrary.schema(Mutant.Mutant), Arbitrary.schema(PlannedRunMutant)]).pipe(
   Arbitrary.map(([mutant, plan]) => MaterializeMutantPlanCommand.make({ mutant, plan })),

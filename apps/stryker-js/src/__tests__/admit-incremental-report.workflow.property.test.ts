@@ -3,14 +3,14 @@ import * as Arbitrary from 'effect/Arbitrary'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { IncrementalReportSchema } from '../modules/core.js'
 import {
   admitIncrementalReport,
   AdmitIncrementalReportCommand,
   type IncrementalReportDecision,
   IncrementalReportDiscard,
   IncrementalReportKeep,
-} from '../modules/planning.js'
+} from '../admit-incremental-report.workflow.js'
+import { IncrementalReportSchema } from '../IncrementalReport.schema.js'
 
 type Admission = Result.Result<IncrementalReportDecision, never>
 

@@ -11,8 +11,8 @@ import {
   CheckerBusyIntervalSchema,
   checkerBusyMsOf,
   type PhaseMark,
-} from '../modules/reporting.js'
-import { phaseDurations, PhaseDurationsCommand, type PhaseDurationsDecision } from '../modules/reporting.js'
+} from '../phase-durations.schema.js'
+import { phaseDurations, PhaseDurationsCommand, type PhaseDurationsDecision } from '../phase-durations.workflow.js'
 
 const CANONICAL_PHASES: ReadonlyArray<RunEvent.RunPhase> = [
   'prepare',

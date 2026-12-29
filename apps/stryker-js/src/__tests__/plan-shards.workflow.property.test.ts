@@ -4,7 +4,7 @@ import * as Arr from 'effect/Array'
 import * as Equal from 'effect/Equal'
 import * as Result from 'effect/Result'
 
-import { type PlannedMutant, type PlannedShard, planShards, PlanShardsCommand } from '../modules/planning.js'
+import { type PlannedMutant, type PlannedShard, planShards, PlanShardsCommand } from '../plan-shards.workflow.js'
 
 type PlanSubject = (command: PlanShardsCommand) => Result.Result<readonly PlannedShard[], never>
 

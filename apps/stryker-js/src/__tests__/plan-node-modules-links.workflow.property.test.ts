@@ -4,7 +4,11 @@ import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { NodeModulesLinked, NodeModulesSearchCommand, planNodeModulesLinks } from '../modules/sandbox.js'
+import {
+  NodeModulesLinked,
+  NodeModulesSearchCommand,
+  planNodeModulesLinks,
+} from '../plan-node-modules-links.workflow.js'
 
 describe('planNodeModulesLinks', () => {
   it.prop(

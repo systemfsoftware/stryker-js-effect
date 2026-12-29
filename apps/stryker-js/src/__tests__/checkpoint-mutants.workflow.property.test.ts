@@ -10,7 +10,7 @@ import {
   CheckpointMutantsCommand,
   CheckpointPendingMutant,
   CheckpointSettledMutant,
-} from '../modules/reporting.js'
+} from '../checkpoint-mutants.workflow.js'
 
 const SUBJECT_FILE = 'src/subject.ts'
 

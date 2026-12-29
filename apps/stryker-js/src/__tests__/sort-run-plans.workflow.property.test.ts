@@ -1,7 +1,7 @@
 import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 
-import { SortRunPlans, sortRunPlans } from '../modules/planning.js'
+import { SortRunPlans, sortRunPlans } from '../sort-run-plans.workflow.js'
 
 type Plan = (typeof SortRunPlans)['Encoded']['plans'][number]
 

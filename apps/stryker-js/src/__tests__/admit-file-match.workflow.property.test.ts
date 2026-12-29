@@ -2,7 +2,7 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { admitFileMatch, FileMatchCommand, FileMatched } from '../modules/files.js'
+import { admitFileMatch, FileMatchCommand, FileMatched } from '../admit-file-match.workflow.js'
 
 const matched = (result: ReturnType<typeof admitFileMatch>): boolean =>
   Result.isSuccess(result) && S.is(FileMatched)(result.success)

@@ -3,7 +3,7 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Arbitrary from 'effect/Arbitrary'
 import * as Arr from 'effect/Array'
 
-import { staticVerdictOf } from '../modules/reporting.js'
+import { staticVerdictOf } from '../reporting/static-verdict.js'
 
 const runResultsArb = Arbitrary.array(Arbitrary.schema(Mutant.Mutant), { maxLength: 6 }).pipe(
   Arbitrary.map((mutants) =>

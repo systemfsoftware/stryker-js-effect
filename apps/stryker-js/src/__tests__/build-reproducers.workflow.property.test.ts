@@ -11,7 +11,7 @@ import {
   NoMutantsToReproduce,
   type Reproducer,
   ReproducersBuilt,
-} from '../modules/reporting.js'
+} from '../build-reproducers.workflow.js'
 
 type Subject = typeof buildReproducers
 

@@ -9,7 +9,7 @@ import {
   DryRunObservedFailed,
   DryRunObservedTimedOut,
   interpretDryRunObservation,
-} from '../modules/planning.js'
+} from '../interpret-dry-run-observation.workflow.js'
 
 const observationArb = Arbitrary.schema(DryRunObservation)
 

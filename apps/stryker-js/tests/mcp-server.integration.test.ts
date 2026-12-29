@@ -1,5 +1,5 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
-import { Engine } from '@systemfsoftware/stryker-js'
+import { Engine, Mcp } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
@@ -14,7 +14,6 @@ import * as Ref from 'effect/Ref'
 import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
-import { MutantDetail } from '../src/modules/mcp.js'
 
 import { CallToolResult, JsonRpcResponse, SurvivorList, ToolsListed } from './__fixtures__/mcp-server.schema.js'
 
@@ -172,7 +171,7 @@ const toolCallOf = (response: JsonRpcMessage): ToolCall =>
     onNone: () => ({ failed: true, structured: undefined, text: '' }),
     onSome: (call) => ({
       failed: call.isError === true,
-      structured: Option.getOrUndefined(S.decodeUnknownOption(MutantDetail)(call.structuredContent)),
+      structured: Option.getOrUndefined(S.decodeUnknownOption(Mcp.MutantDetail)(call.structuredContent)),
       text: call.content.map((part) => part.text ?? '').join('\n'),
     }),
   })
@@ -311,10 +310,10 @@ Feature('An agent listing, inspecting and re-running mutants over MCP', { timeou
           'every tool answers from the same report, the re-run keeps the id, and one feedback line is recorded',
         )((s, expect) => {
           const shown = Option.getOrUndefined(
-            S.decodeUnknownOption(MutantDetail)(s.observed.shown.structured),
+            S.decodeUnknownOption(Mcp.MutantDetail)(s.observed.shown.structured),
           )
           const rerun = Option.getOrUndefined(
-            S.decodeUnknownOption(MutantDetail)(s.observed.rerun.structured),
+            S.decodeUnknownOption(Mcp.MutantDetail)(s.observed.rerun.structured),
           )
           const id = Option.getOrElse(
             Option.map(Option.fromNullishOr(s.observed.surfaced[0]), (ref) => ref.id),

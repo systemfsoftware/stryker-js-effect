@@ -1,7 +1,7 @@
 import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 
-import { judgeSandboxBuild, SandboxBuildCommand } from '../modules/sandbox.js'
+import { judgeSandboxBuild, SandboxBuildCommand } from '../judge-sandbox-build.workflow.js'
 
 describe('judgeSandboxBuild', () => {
   it.prop(

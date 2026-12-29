@@ -10,7 +10,7 @@ import {
   ConfigImportCodedFailure,
   ConfigImportFailureCode,
   ConfigImportUnclassified,
-} from '../modules/configuration.js'
+} from '../run/classify-config-import-failure.workflow.js'
 
 const fileArb = Arbitrary.schema(ClassifyConfigImportCommand.fields.file)
 const nodeDetailArb = Arbitrary.schema(ConfigImportClassified.fields.nodeDetail)

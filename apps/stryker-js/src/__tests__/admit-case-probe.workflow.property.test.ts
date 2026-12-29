@@ -4,7 +4,7 @@ import * as Arr from 'effect/Array'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { admitCaseProbe, CaseProbeCommand, CaseProbePairs } from '../modules/files.js'
+import { admitCaseProbe, CaseProbeCommand, CaseProbePairs } from '../admit-case-probe.workflow.js'
 
 const commandArb = Arbitrary.schema(CaseProbeCommand)
 

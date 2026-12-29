@@ -9,7 +9,7 @@ import {
   ClassifyEmptyDirectoryRemovalCommand,
   type EmptyDirectoryRemoval,
   RemovalFailed,
-} from '../modules/sandbox.js'
+} from '../classify-empty-directory-removal.workflow.js'
 
 type RemovalArm = 'kept' | 'absent' | 'failed'
 

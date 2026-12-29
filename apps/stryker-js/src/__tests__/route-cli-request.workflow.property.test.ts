@@ -2,7 +2,7 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 
-import { CliRouteCommand } from '../modules/configuration.js'
+import { CliRouteCommand } from '../Cli.schema.js'
 import { routeCliRequest } from '../route-cli-request.workflow.js'
 
 const REFUSED = 'RunPlanWithoutShardRefused'

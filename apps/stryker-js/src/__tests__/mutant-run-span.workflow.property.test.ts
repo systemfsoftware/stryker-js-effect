@@ -3,7 +3,7 @@ import { TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
 import { describe, it } from '@systemfsoftware/vitest'
 import * as S from 'effect/Schema'
 
-import { spanRunStatusOf } from '../modules/reporting.js'
+import { spanRunStatusOf } from '../mutant-run-span.js'
 
 const declaredRunStatus = SpanTaxonomy.Spans.testRunnerMutantRun.attributes['test.suite.run.status']
 

@@ -3,13 +3,13 @@ import * as Arbitrary from 'effect/Arbitrary'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { FormatIdentitySchema } from '../modules/core.js'
 import {
   admitFileIdentity,
   AdmitFileIdentityCommand,
   FileIdentityRecompute,
   FileIdentityReuse,
-} from '../modules/files.js'
+} from '../admit-file-identity.workflow.js'
+import { FormatIdentitySchema } from '../IncrementalDiff.schema.js'
 
 const FILE = 'src/a.ts'
 

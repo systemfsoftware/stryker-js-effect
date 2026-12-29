@@ -6,7 +6,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { FeedbackRecorded, recordFeedback, RecordFeedbackCommand } from '../modules/feedback.js'
+import { FeedbackRecorded, recordFeedback, RecordFeedbackCommand } from '../Feedback/record-feedback.workflow.js'
 
 const commandArb = Arbitrary.schema(RecordFeedbackCommand)
 

@@ -10,7 +10,7 @@ import {
   requireDryRun,
   RequireDryRunCommand,
   type RequireDryRunDecision,
-} from '../modules/planning.js'
+} from '../require-dry-run.workflow.js'
 
 type RequireSubject = (command: RequireDryRunCommand) => Result.Result<RequireDryRunDecision, never>
 

@@ -8,8 +8,8 @@ import {
   MutationTestError,
   MutationTestNoTests,
   MutationTestProceed,
-} from '../modules/planning.js'
-import { MutationTestCommand } from '../modules/planning.js'
+} from '../admit-mutation-test.workflow.js'
+import { MutationTestCommand } from '../MutationTest.schema.js'
 
 describe('admitMutationTest', () => {
   it.prop(
