@@ -22,7 +22,7 @@ import { ChildProcessCrashedError, OutOfMemoryError } from '../Worker.schema.js'
 
 export type CheckedPlans = readonly (readonly [Mutant.MutantRunPlan, Checker.CheckResult])[]
 
-const holds = (conditions: readonly boolean[]) => conditions.every((condition) => condition)
+export const holds = (conditions: readonly boolean[]) => conditions.every((condition) => condition)
 
 export const withPhaseClock = <A, E>(effect: Effect.Effect<A, E, PhaseClock>): Effect.Effect<A, E> =>
   effect.pipe(Effect.provide(PhaseClock.layer(0)))
