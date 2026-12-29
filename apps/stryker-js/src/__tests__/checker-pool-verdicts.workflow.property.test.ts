@@ -132,12 +132,18 @@ function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPl
   return plans
 }
 
+const checkPlansSubject = (handle: CheckerPoolHandle | undefined, plans: readonly Mutant.MutantRunPlan[]) =>
+  checkPlans(handle, plans)
+
+const checkPlansStreamSubject = (handle: CheckerPoolHandle, plans: readonly Mutant.MutantRunPlan[]) =>
+  Stream.runCollect(checkPlansStream(handle, plans))
+
 describe('checker pool verdicts', () => {
   it.effect.prop(
     '∀breach_CheckerBreach_≡StageError',
     {
       of: [S.Literals(['CheckerFailed', 'CheckerAnsweredUnrequested', 'CheckerSkippedRequested'])],
-      subject: checkPlans,
+      subject: checkPlansSubject,
       cover: {
         checkerFailed: [(tag) => tag === 'CheckerFailed', 0.05],
         checkerAnsweredUnrequested: [(tag) => tag === 'CheckerAnsweredUnrequested', 0.05],
@@ -177,8 +183,7 @@ describe('checker pool verdicts', () => {
     '∀seed_ChainedCheckers_≠FailedPassed',
     {
       of: [S.Int],
-      subject: (handle: CheckerPoolHandle, plans: readonly Mutant.MutantRunPlan[]) =>
-        Stream.runCollect(checkPlansStream(handle, plans)),
+      subject: checkPlansStreamSubject,
       cover: { nonNegativeSeed: [(seed) => seed >= 0, 0.05] },
     },
     (subject, [seed]) =>

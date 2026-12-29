@@ -11,6 +11,7 @@ import type * as Scope from 'effect/Scope'
 
 import {
   type CheckerPool,
+  type CheckerPoolHandle,
   type CheckerSlot,
   checkPlans,
   makeCheckerPoolHandle,
@@ -140,12 +141,15 @@ function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPl
   return plans
 }
 
+const checkPlansSubject = (handle: CheckerPoolHandle | undefined, plans: readonly Mutant.MutantRunPlan[]) =>
+  checkPlans(handle, plans)
+
 describe('checker pool', () => {
   it.effect.prop(
     '∀seed_CheckerFanOut_⊆PoolBound',
     {
       of: [S.Int],
-      subject: checkPlans,
+      subject: checkPlansSubject,
       cover: { nonNegativeSeed: [(seed) => seed >= 0, 0.05] },
     },
     (subject, [seed]) =>
@@ -186,7 +190,7 @@ describe('checker pool', () => {
     '∀crash_CheckerSlot_≠Reused',
     {
       of: [S.Literals(['OutOfMemoryError', 'ChildProcessCrashedError'])],
-      subject: checkPlans,
+      subject: checkPlansSubject,
       cover: {
         outOfMemory: [(tag) => tag === 'OutOfMemoryError', 0.05],
         childProcessCrashed: [(tag) => tag === 'ChildProcessCrashedError', 0.05],
