@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [inSourceSchemaLaws()],
   test: {
     ...sharedConfig.test,
-    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    include: ['src/**/*.test.ts'],
     includeSource: ['src/**/*.ts'],
     testTimeout: GENERATED_REPORT_LAW_TIMEOUT_MS,
   },

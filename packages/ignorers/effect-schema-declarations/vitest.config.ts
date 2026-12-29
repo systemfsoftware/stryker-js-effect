@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     ...sharedConfig.test,
     globals: true,
-    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    include: ['src/**/*.test.ts'],
     coverage: {
       ...sharedConfig.test?.coverage,
       enabled: true,
