@@ -2,6 +2,7 @@
   "extends": "@systemfsoftware/tsconfig/node",
   "compilerOptions": {
     "composite": true,
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "tsBuildInfoFile": "node_modules/.cache/tsconfig.node.tsbuildinfo"
   },

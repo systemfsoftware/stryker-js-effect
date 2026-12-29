@@ -1,7 +1,7 @@
 import recommended from '@systemfsoftware/oxlint-config-recommended'
 import { defineConfig } from 'oxlint'
 
-import { workflowPropertyRuleExemptionsFor } from '../../oxlint-workflow-property-exemptions'
+import { workflowPropertyRuleExemptionsFor } from '../../oxlint-workflow-property-exemptions.ts'
 
 const workflowPropertyExemptions = workflowPropertyRuleExemptionsFor('apps/stryker-js')
 
