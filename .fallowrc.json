@@ -481,6 +481,7 @@
           ".dependency-cruiser.cjs",
           ".lintstagedrc.js",
           "commitlint.config.ts",
+          "oxlint-workflow-property-exemptions.ts",
           "packages/toolchain/**",
           "**/stryker.config.ts",
           "**/vitest.config.ts",

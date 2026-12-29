@@ -1,8 +1,9 @@
-#!/usr/bin/env -S deno run --config=scripts/deno.json --allow-read=. --allow-write=. --allow-env --allow-run=bin/depcruise,pnpm
+#!/usr/bin/env -S deno run --config=scripts/deno.json --allow-read=. --allow-write=. --allow-env --allow-run=bin/depcruise,pnpm,git
 
 import { parseArgs } from '@std/cli/parse-args'
 import { fromFileUrl, relative } from '@std/path'
 
+import { workflowPropertyRuleExemptions } from '../oxlint-workflow-property-exemptions.ts'
 import { packageDirectoryOf } from './workspace-config.ts'
 
 const usage = [
@@ -78,6 +79,42 @@ const probes: readonly Probe[] = [
 ]
 
 const failures: string[] = []
+
+const WORKFLOW_EXEMPTIONS_FILE = 'oxlint-workflow-property-exemptions.ts'
+
+const mainWorkflowExemptions = async (): Promise<ReadonlyArray<string> | undefined> => {
+  const out = await new Deno.Command('git', {
+    args: ['show', `origin/main:${WORKFLOW_EXEMPTIONS_FILE}`],
+    cwd: root,
+    stdout: 'piped',
+    stderr: 'piped',
+  }).output()
+  if (out.code !== 0) return undefined
+  const source = decoder.decode(out.stdout)
+  return [...source.matchAll(/'([^']+\.test\.ts)'/g)].map((match) => match[1]!)
+}
+
+const checkWorkflowExemptions = async (): Promise<readonly string[]> => {
+  const main = await mainWorkflowExemptions()
+  const found: string[] = []
+  for (const path of workflowPropertyRuleExemptions) {
+    const exists = await Deno.stat(`${root}/${path}`).then(() => true, () => false)
+    if (!exists) {
+      found.push(
+        `${path} is on the workflow rule exemption list but no longer exists; delete its line from ${WORKFLOW_EXEMPTIONS_FILE}`,
+      )
+    }
+    if (main !== undefined && !main.includes(path)) {
+      found.push(
+        `${path} is on the workflow rule exemption list but not on origin/main's copy; draw only the workflow's command, or make it a plain unit test`,
+      )
+    }
+  }
+  return found
+}
+
+failures.push(...await checkWorkflowExemptions())
+
 const removePlanted = async (rel: string): Promise<void> => {
   await Deno.remove(`${root}/${rel}`).catch((error) => {
     if (!(error instanceof Deno.errors.NotFound)) throw error
