@@ -52,7 +52,6 @@
   "devDependencies": {
     "@effect/tsgo": "catalog:",
     "@microsoft/api-extractor": "catalog:",
-    "@noble/hashes": "catalog:",
     "@oxc-parser/binding-wasm32-wasip1": "catalog:",
     "@std/jsonc": "catalog:",
     "@systemfsoftware/arethetypeswrong-cli": "catalog:",

@@ -188,9 +188,6 @@ catalogs:
     '@microsoft/api-extractor':
       specifier: ^7
       version: 7.61.1
-    '@noble/hashes':
-      specifier: ^2
-      version: 2.5.0
     '@opentelemetry/exporter-metrics-otlp-http':
       specifier: ^0.222.0
       version: 0.222.0
@@ -448,9 +445,6 @@ importers:
       '@microsoft/api-extractor':
         specifier: 'catalog:'
         version: 7.61.1(@types/node@26.6.12)
-      '@noble/hashes':
-        specifier: 'catalog:'
-        version: 2.5.0
       '@oxc-parser/binding-wasm32-wasip1':
         specifier: 'catalog:'
         version: 0.162.0
