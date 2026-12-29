@@ -689,8 +689,8 @@ Feature('Skipping importer re-checks for edits inside a function body', { timeou
           Contract.verdictCheck(s.judged.contract, expect, s.judged.judgment)
         ),
         When('what the checker answered is read back')('seen', (s) => Effect.succeed(s.judged.judgment.run.output)),
-        Then('an unknown value or key fails the check as invalid checker options')((s, expect) =>
-          expect(s.seen).toEqual({
+        Then('an unknown value or key fails the check as invalid checker options')((s, expect) => {
+          const expectedUnknownOptions = {
             sometimes: { refused: { mutantIds: [AE1], invalidOptions: true } },
             number: { refused: { mutantIds: [AE1], invalidOptions: true } },
             misspelled: { refused: { mutantIds: [AE1], invalidOptions: true } },
@@ -698,8 +698,9 @@ Feature('Skipping importer re-checks for edits inside a function body', { timeou
             always: { status: 'passed' },
             locationRule: { status: 'passed' },
             omitted: { status: 'passed' },
-          })
-        ),
+          }
+          return expect(s.seen).toEqual(expectedUnknownOptions)
+        }),
       ),
     )
 
