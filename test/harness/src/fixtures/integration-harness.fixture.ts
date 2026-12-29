@@ -1,3 +1,6 @@
+import { watch } from 'node:fs'
+import { dirname, join } from 'node:path'
+
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Stimulus } from '@systemfsoftware/trace-spec'
@@ -60,8 +63,8 @@ export interface StrykerRunOutput {
   readonly readFile: StrykerReadFile
 }
 
-const PERSIST_POLL_ATTEMPTS = 200
-const PERSIST_POLL_INTERVAL_MILLIS = 50
+const PERSIST_TIMEOUT_MILLIS = 10_000
+const CLI_CONCURRENCY = '2'
 
 const isMutantEvent = (
   event: RunEvent.RunEvent,
@@ -101,21 +104,59 @@ const checkpointListsAll = async (
   return ids.every((id) => settled.has(id))
 }
 
-const awaitPersisted = async (
+const awaitPersisted = (
+  workspaceDirectory: string,
   readWorkspaceFile: WorkspaceFileReader,
   checkpointFile: string,
   ids: ReadonlyArray<string>,
-): Promise<boolean> => {
-  for (let attempt = 0; attempt < PERSIST_POLL_ATTEMPTS; attempt = attempt + 1) {
-    if (await checkpointListsAll(readWorkspaceFile, checkpointFile, ids)) {
-      return true
+): Promise<boolean> =>
+  new Promise((resolve) => {
+    let settled = false
+    let rootWatcher: ReturnType<typeof watch> | undefined
+    let checkpointWatcher: ReturnType<typeof watch> | undefined
+    let guard: ReturnType<typeof setTimeout> | undefined
+    const finish = (value: boolean) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      clearTimeout(guard)
+      rootWatcher?.close()
+      checkpointWatcher?.close()
+      resolve(value)
     }
-    await Effect.runPromise(Effect.sleep(`${PERSIST_POLL_INTERVAL_MILLIS} millis`))
-  }
-  return false
-}
+    const check = () => {
+      if (settled) {
+        return
+      }
+      void checkpointListsAll(readWorkspaceFile, checkpointFile, ids).then((present) => {
+        if (present) {
+          finish(true)
+        }
+      })
+    }
+    const watchCheckpoint = () => {
+      if (checkpointWatcher !== undefined) {
+        return
+      }
+      try {
+        checkpointWatcher = watch(dirname(join(workspaceDirectory, checkpointFile)), check)
+      } catch {
+        return
+      }
+      check()
+    }
+    rootWatcher = watch(workspaceDirectory, (_event, name) => {
+      if (name === null || name === 'reports') {
+        watchCheckpoint()
+      }
+    })
+    guard = setTimeout(() => finish(false), PERSIST_TIMEOUT_MILLIS)
+    watchCheckpoint()
+    check()
+  })
 
-const interruptAfter = (input: StrykerInterrupt): (
+const interruptAfter = (workspaceDirectory: string, input: StrykerInterrupt): (
   line: string,
   readWorkspaceFile: WorkspaceFileReader,
 ) => Promise<boolean> => {
@@ -125,9 +166,14 @@ const interruptAfter = (input: StrykerInterrupt): (
     if (counted.size < input.afterMutantEvents) {
       return false
     }
-    return await awaitPersisted(readWorkspaceFile, input.checkpointFile, [...counted])
+    return await awaitPersisted(workspaceDirectory, readWorkspaceFile, input.checkpointFile, [...counted])
   }
 }
+
+const withCliConcurrency = (args: ReadonlyArray<string>): ReadonlyArray<string> =>
+  args[0] === 'run' && !args.includes('--concurrency')
+    ? [...args, '--concurrency', CLI_CONCURRENCY]
+    : args
 
 const TRACE_ANNOTATION_TYPE = 'trace'
 
@@ -167,18 +213,18 @@ export const StrykerRun: StrykerRunStimulus = Stimulus.make({
       const runEnvironment = { TRACEPARENT: traceparent, ...telemetryOf(receiver) }
       const ran = yield* Option.match(Option.fromUndefinedOr(input.interrupt), {
         onNone: () =>
-          Effect.map(runner.run(input.args, workspace, input.label, runEnvironment), (result) => ({
+          Effect.map(runner.run(withCliConcurrency(input.args), workspace, input.label, runEnvironment), (result) => ({
             result,
             interrupted: false,
           })),
         onSome: (interrupt) =>
           Effect.map(
             runner.streamRun(
-              input.args,
+              withCliConcurrency(input.args),
               workspace,
               input.label,
               runEnvironment,
-              interruptAfter(interrupt),
+              interruptAfter(workspace.directory, interrupt),
             ),
             (streamed) => ({ result: streamed, interrupted: streamed.interrupted }),
           ),

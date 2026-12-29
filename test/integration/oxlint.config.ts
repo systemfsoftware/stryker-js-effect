@@ -19,7 +19,6 @@ const IMPLEMENTATION_IMPORT_MESSAGE =
 const journeyFiles = [
   'tests/diff-scoped-plan.integration.test.ts',
   'tests/enterprise-composite-checker.integration.test.ts',
-  'tests/enterprise-monorepo-sabotage.integration.test.ts',
   'tests/enterprise-mutation-lifecycle.integration.test.ts',
   'tests/enterprise-mutator-edge-cases.integration.test.ts',
   'tests/enterprise-runner-resilience.integration.test.ts',
