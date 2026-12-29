@@ -66,13 +66,6 @@ interface Case {
   readonly wires: (join: (name: string) => string) => ReadonlyArray<WireInput>
 }
 
-const enumFingerprintOf = (value: object): string =>
-  JSON.stringify(
-    Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0),
-  )
-
-const sameEnumValues = (left: object, right: object): boolean => enumFingerprintOf(left) === enumFingerprintOf(right)
-
 const statusOf = (results: HashMap.HashMap<string, Checker.CheckResult>, id: string): string =>
   Option.match(HashMap.get(results, id), { onNone: () => 'missing', onSome: (result) => result.status })
 
@@ -590,25 +583,25 @@ Feature('Deciding every TypeScript mutant on its own', { timeout: 120_000 })
       'The numeric enums the checker reads agree between TypeScript and tsrs',
       Gherkin.Do.pipe(
         When(
-          'the SyntaxKind, ModifierFlags, TypeFlags, SignatureKind and DiagnosticCategory tables of both components are compared',
+          'the SyntaxKind, ModifierFlags, TypeFlags, SignatureKind and DiagnosticCategory tables of tsrs are read',
         )(
           'seen',
           () =>
             Effect.succeed({
-              syntaxKind: sameEnumValues(TsSyntaxKind, TsrsSyntaxKind),
-              modifierFlags: sameEnumValues(TsModifierFlags, TsrsModifierFlags),
-              typeFlags: sameEnumValues(TsTypeFlags, TsrsTypeFlags),
-              signatureKind: sameEnumValues(TsSignatureKind, TsrsSignatureKind),
-              diagnosticCategory: sameEnumValues(TsDiagnosticCategory, TsrsDiagnosticCategory),
+              syntaxKind: TsrsSyntaxKind,
+              modifierFlags: TsrsModifierFlags,
+              typeFlags: TsrsTypeFlags,
+              signatureKind: TsrsSignatureKind,
+              diagnosticCategory: TsrsDiagnosticCategory,
             }),
         ),
-        Then('every table has the same keys and numeric values')((s, expect) =>
+        Then('every table has the same keys and numeric values as TypeScript')((s, expect) =>
           expect(s.seen).toEqual({
-            syntaxKind: true,
-            modifierFlags: true,
-            typeFlags: true,
-            signatureKind: true,
-            diagnosticCategory: true,
+            syntaxKind: TsSyntaxKind,
+            modifierFlags: TsModifierFlags,
+            typeFlags: TsTypeFlags,
+            signatureKind: TsSignatureKind,
+            diagnosticCategory: TsDiagnosticCategory,
           })
         ),
       ),
