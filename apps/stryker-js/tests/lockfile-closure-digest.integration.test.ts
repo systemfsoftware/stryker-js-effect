@@ -9,7 +9,7 @@ import {
   liveLockfileText,
   lockfileFirstRuns,
   lockfileRepositoryWorkspace,
-  lockfileSecondRunOutcomesBaked,
+  lockfileSecondRunOutcomes,
   lockfileSingleProjectWorkspace,
   mutatedProjects,
   ORACLE_PROJECTS,
@@ -49,11 +49,11 @@ const repositoryWorkspaceOf = (lockfile: string, projects: ReadonlyArray<string>
 const singleProjectWorkspaceOf = (lockfileName: string, lockfile: string) =>
   lockfileSingleProjectWorkspace({ lockfileName, lockfile })
 
-const secondRunOutcomesOfBaked = (
-  group: Parameters<typeof lockfileSecondRunOutcomesBaked>[0]['group'],
+const secondRunOutcomesOf = (
+  group: Parameters<typeof lockfileSecondRunOutcomes>[0]['group'],
   after: Workspace,
   projects: ReadonlyArray<string>,
-) => lockfileSecondRunOutcomesBaked({ group, after, projects })
+) => lockfileSecondRunOutcomes({ group, after, projects })
 
 const firstRunsOf = (
   workspace: Workspace,
@@ -80,7 +80,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         When('each mutated project runs once on the older lockfile and again on the newer one')(
           'outcomes',
           (s) =>
-            secondRunOutcomesOfBaked(
+            secondRunOutcomesOf(
               'frozen-real',
               repositoryWorkspaceOf(s.locks.after, s.locks.projects),
               s.locks.projects,
@@ -102,7 +102,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('projects a and b run once on each lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('base-ab', s.workspaces.after, ORACLE_PROJECTS),
+          (s) => secondRunOutcomesOf('base-ab', s.workspaces.after, ORACLE_PROJECTS),
         ),
         Then('project a re-tests its mutants and project b reuses its verdicts')((s, expect) =>
           expect(s.outcomes).toEqual({ a: outcomeOf('refusedForRunInputs'), b: outcomeOf('keptVerdicts') })
@@ -119,7 +119,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('projects a and b run once on each lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('base-ab', s.workspaces.after, ORACLE_PROJECTS),
+          (s) => secondRunOutcomesOf('base-ab', s.workspaces.after, ORACLE_PROJECTS),
         ),
         Then('project b re-tests its mutants and project a reuses its verdicts')((s, expect) =>
           expect(s.outcomes).toEqual({ a: outcomeOf('keptVerdicts'), b: outcomeOf('refusedForRunInputs') })
@@ -136,7 +136,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('projects a and b run once on each lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('base-ab', s.workspaces.after, ORACLE_PROJECTS),
+          (s) => secondRunOutcomesOf('base-ab', s.workspaces.after, ORACLE_PROJECTS),
         ),
         Then('both projects re-test their mutants')((s, expect) =>
           expect(s.outcomes).toEqual(everyProject(ORACLE_PROJECTS, outcomeOf('refusedForRunInputs')))
@@ -153,7 +153,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('every oracle project runs twice on the same lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('base-abc', s.workspace, ['a', 'b', 'c']),
+          (s) => secondRunOutcomesOf('base-abc', s.workspace, ['a', 'b', 'c']),
         ),
         Then('every project reuses its verdicts and no run falls back to the whole lockfile')((s, expect) =>
           expect(s.outcomes).toEqual(everyProject(['a', 'b', 'c'], outcomeOf('keptVerdicts')))
@@ -175,7 +175,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('projects a and b run once on each lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('base-ab', s.workspaces.after, ORACLE_PROJECTS),
+          (s) => secondRunOutcomesOf('base-ab', s.workspaces.after, ORACLE_PROJECTS),
         ),
         Then('both projects reuse their verdicts')((s, expect) =>
           expect(s.outcomes).toEqual(everyProject(ORACLE_PROJECTS, outcomeOf('keptVerdicts')))
@@ -196,7 +196,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
           })),
         When('the project runs once on each lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('package-lock', s.workspaces.after, ['a']),
+          (s) => secondRunOutcomesOf('package-lock', s.workspaces.after, ['a']),
         ),
         Then('the project re-tests its mutants and nothing warns')((s, expect) =>
           expect(s.outcomes).toEqual({ a: outcomeOf('refusedForRunInputs') })
@@ -217,7 +217,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('the project runs once on each lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('pnpm-unparseable', s.workspaces.after, ['a']),
+          (s) => secondRunOutcomesOf('pnpm-unparseable', s.workspaces.after, ['a']),
         ),
         Then('the project re-tests its mutants and the only fallback reason is LockfileUnparseable')((s, expect) =>
           expect(s.outcomes).toEqual({ a: outcomeOf('refusedForRunInputs', ['LockfileUnparseable']) })
@@ -238,7 +238,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('the project runs once on each lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('pnpm-two-doc', s.workspaces.after, ['a']),
+          (s) => secondRunOutcomesOf('pnpm-two-doc', s.workspaces.after, ['a']),
         ),
         Then('the project reuses its saved verdicts and nothing warns')((s, expect) =>
           expect(s.outcomes).toEqual({ a: outcomeOf('keptVerdicts') })
@@ -262,7 +262,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('the project runs once on each lockfile')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('importer-missing', s.workspaces.after, ['a']),
+          (s) => secondRunOutcomesOf('importer-missing', s.workspaces.after, ['a']),
         ),
         Then('the project re-tests its mutants and the only fallback reason is ImporterMissing')((s, expect) =>
           expect(s.outcomes).toEqual({ a: outcomeOf('refusedForRunInputs', ['ImporterMissing']) })
@@ -283,7 +283,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('projects a and b run once on each workspace')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('base-ab', s.workspaces.after, ORACLE_PROJECTS),
+          (s) => secondRunOutcomesOf('base-ab', s.workspaces.after, ORACLE_PROJECTS),
         ),
         Then('both projects re-test their mutants')((s, expect) =>
           expect(s.outcomes).toEqual(everyProject(ORACLE_PROJECTS, outcomeOf('refusedForRunInputs')))
@@ -304,7 +304,7 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         ),
         When('projects a and b run once on each workspace')(
           'outcomes',
-          (s) => secondRunOutcomesOfBaked('base-ab', s.workspaces.after, ORACLE_PROJECTS),
+          (s) => secondRunOutcomesOf('base-ab', s.workspaces.after, ORACLE_PROJECTS),
         ),
         Then('both projects re-test their mutants and the only fallback reason is InstallSettingsUnparseable')((
           s,

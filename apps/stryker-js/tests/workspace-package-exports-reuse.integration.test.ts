@@ -1,8 +1,10 @@
 import { NodeServices } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import * as Effect from 'effect/Effect'
+import type * as Scope from 'effect/Scope'
 
 import {
+  type BakedWorkspaceKey,
   countsOf,
   makeWorkspaceProject,
   readBakedWorkspaceFirst,
@@ -13,10 +15,28 @@ import {
   type Services,
   spawnRun,
   UNRELATED_EDIT,
+  WORKSPACE_BAKED_KEYS,
+  type WorkspaceVariantKey,
   writeWorkspaceFile,
 } from './__fixtures__/workspace-package-exports-reuse.fixture.js'
 
 const writeFile = (root: string, relative: string, content: string) => writeWorkspaceFile({ root, relative, content })
+
+const isBakedWorkspaceKey = (key: WorkspaceVariantKey): key is BakedWorkspaceKey =>
+  WORKSPACE_BAKED_KEYS.some((baked) => baked === key)
+
+const firstWorkspaceOf = (
+  key: WorkspaceVariantKey,
+): Effect.Effect<
+  { readonly root: string; readonly first: RunOutcome | undefined },
+  never,
+  Services | Scope.Scope
+> =>
+  isBakedWorkspaceKey(key)
+    ? readBakedWorkspaceFirst(key).pipe(
+      Effect.map(({ root, first }) => ({ root, first })),
+    )
+    : Effect.map(makeWorkspaceProject(key), (root) => ({ root, first: undefined }))
 
 const Feature = makeFeature({ it })
 
@@ -83,7 +103,7 @@ Feature('Reusing verdicts for tests that import a linked workspace package', { t
         Gherkin.Do.pipe(
           Given(`a project whose test imports a linked package with ${row.shape} in its exports`)(
             'root',
-            () => readBakedWorkspaceFirst(row.variant),
+            () => firstWorkspaceOf(row.variant),
           ),
           When('the binary runs the project, a file no test imports changes, and it runs again')(
             'runs',
@@ -136,7 +156,7 @@ Feature('Reusing verdicts for tests that import a linked workspace package', { t
             `a project whose test imports a linked package that lists its types before its runtime file in ${row.shape}`,
           )(
             'root',
-            () => readBakedWorkspaceFirst(row.variant),
+            () => firstWorkspaceOf(row.variant),
           ),
           When('the binary runs the project, only the package runtime file changes, and it runs again')(
             'runs',

@@ -9,19 +9,23 @@ import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 import * as S from 'effect/Schema'
 
+import type { PreparedRunError } from './__fixtures__/fixture-store.js'
 import {
   asWrittenByAnotherEngine,
   asWrittenUnderOlderLayout,
+  type BakedIncrementalKey,
   capturingLogger,
   costedMutantsOf,
   coveringFilesOfMutant,
   filePorts,
   ignoredReasonsOf,
+  INCREMENTAL_BAKED_KEYS,
   incrementalOptionsOf,
   type IncrementalVariantKey,
   incrementalVmOptionsOf,
   killerNamesIn,
   lineCountOf,
+  liveIncrementalFirstRun,
   type LogEntry,
   mutantIdsInReport,
   NEW_TEST_MEASURED,
@@ -100,17 +104,23 @@ const incrementalTextOf = (
       () => new Error(`the ${what} run produced no incremental report`),
     )
 
-const withBaked = <A>(
+const isBakedIncrementalKey = (key: IncrementalVariantKey): key is BakedIncrementalKey =>
+  INCREMENTAL_BAKED_KEYS.some((baked) => baked === key)
+
+const withFirstRun = <A>(
   key: IncrementalVariantKey,
   use: (
     root: string,
     first: PreparedRunObservation,
   ) => Effect.Effect<A, PlatformError, FileSystem.FileSystem | Path.Path>,
-): Effect.Effect<A, never, never> =>
+): Effect.Effect<A, PreparedRunError | PlatformError, never> =>
   Effect.gen(function*() {
-    const { root, first } = yield* readBakedIncrementalFirstRun(key)
+    const firstRun = isBakedIncrementalKey(key)
+      ? readBakedIncrementalFirstRun(key)
+      : liveIncrementalFirstRun(key)
+    const { root, first } = yield* firstRun
     return yield* use(root, first).pipe(Effect.ensuring(removeFixture(root)))
-  }).pipe(Effect.provide(filePorts), Effect.orDie)
+  }).pipe(Effect.provide(filePorts))
 
 Feature('Content-keyed reuse across incremental reports')
   .withLayer(Layer.empty)
@@ -172,7 +182,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose logging call yields an arid-logging mutant, run twice without change')(
           'fixture',
           () =>
-            withBaked<FirstSecond>('logging', (root, first) =>
+            withFirstRun<FirstSecond>('logging', (root, first) =>
               Effect.gen(function*() {
                 const second = yield* runOnce(root, optionsOf(root))
                 return { first, second }
@@ -213,7 +223,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace configured with no ignore patterns of its own')(
           'fixture',
           () =>
-            withBaked<FirstSecond>('no-ignore', (root, first) =>
+            withFirstRun<FirstSecond>('no-ignore', (root, first) =>
               Effect.gen(function*() {
                 const second = yield* runOnce(root, optionsOf(root, { ignorePatterns: [] }))
                 return { first, second }
@@ -364,7 +374,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose incremental file already holds every verdict')(
           'fixture',
           () =>
-            withBaked<FirstAfter>('default-source', (root, first) =>
+            withFirstRun<FirstAfter>('default-source', (root, first) =>
               Effect.gen(function*() {
                 yield* runOnce(root, optionsOf(root, { dryRunOnly: true }))
                 const after = yield* runOnce(root, optionsOf(root))
@@ -393,7 +403,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose incremental report has been relocated to a shard path')(
           'fixture',
           () =>
-            withBaked<FirstSecond>('incremental-sources', (root, first) =>
+            withFirstRun<FirstSecond>('incremental-sources', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -430,7 +440,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose relocated shard report predates the current cache layout')(
           'fixture',
           () =>
-            withBaked<FirstSecond & { readonly logs: ReadonlyArray<LogEntry> }>(
+            withFirstRun<FirstSecond & { readonly logs: ReadonlyArray<LogEntry> }>(
               'incremental-sources',
               (root, first) =>
                 Effect.gen(function*() {
@@ -479,7 +489,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose mutants run the whole suite and a type-only project file changes in place')(
           'fixture',
           () =>
-            withBaked<FirstSecond>('types-edit', (root, first) =>
+            withFirstRun<FirstSecond>('types-edit', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -518,7 +528,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose mutant is covered by a passing test and killed by a slower one')(
           'fixture',
           () =>
-            withBaked<FirstSecond>('vm-killer', (root, first) =>
+            withFirstRun<FirstSecond>('vm-killer', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -574,7 +584,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose killed mutants have a recorded killer and a test is added')(
           'fixture',
           () =>
-            withBaked<FirstAfterAddedTest>('vm-killer', (root, first) =>
+            withFirstRun<FirstAfterAddedTest>('vm-killer', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -621,7 +631,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose two mutated files are covered by different test files')(
           'fixture',
           () =>
-            withBaked<FirstSecond>('vm-helper', (root, first) =>
+            withFirstRun<FirstSecond>('vm-helper', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -691,7 +701,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose test glob will match a test file added between two runs')(
           'fixture',
           () =>
-            withBaked<FirstSecond>('vm-glob', (root, first) =>
+            withFirstRun<FirstSecond>('vm-glob', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -716,7 +726,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace that lets the runner discover every test file')(
           'fixture',
           () =>
-            withBaked<FirstSecond>('vm-discover', (root, first) =>
+            withFirstRun<FirstSecond>('vm-discover', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -741,7 +751,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose module-level mutant sits beside a source file no test imports')(
           'fixture',
           () =>
-            withBaked<FirstAfterReaching>('vm-reach', (root, first) =>
+            withFirstRun<FirstAfterReaching>('vm-reach', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -806,7 +816,7 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose untraceable loader test sits beside two independent source and test pairs')(
           'fixture',
           () =>
-            withBaked<FirstAfterUnrelated>('vm-reach-loader', (root, first) =>
+            withFirstRun<FirstAfterUnrelated>('vm-reach-loader', (root, first) =>
               Effect.gen(function*() {
                 const fs = yield* FileSystem.FileSystem
                 const path = yield* Path.Path
@@ -856,8 +866,8 @@ Feature('Content-keyed reuse across incremental reports')
     const wireObservationOf = (
       variant: 'wire-loader' | 'wire-data',
       edit: 'plugin' | 'unrelated',
-    ): Effect.Effect<ReuseVariation, never, never> =>
-      withBaked<ReuseVariation>(variant, (root, first) =>
+    ): Effect.Effect<ReuseVariation, PreparedRunError | PlatformError, never> =>
+      withFirstRun<ReuseVariation>(variant, (root, first) =>
         Effect.gen(function*() {
           const fs = yield* FileSystem.FileSystem
           const path = yield* Path.Path

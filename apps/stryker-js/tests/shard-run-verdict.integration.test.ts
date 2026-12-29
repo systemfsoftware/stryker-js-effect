@@ -3,11 +3,13 @@ import { Engine } from '@systemfsoftware/stryker-js'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import type * as Scope from 'effect/Scope'
 import { type CliOutcome, runCli } from './__fixtures__/cli-project.fixture.js'
-import { copyTemplate } from './__fixtures__/fixture-store.js'
+import { restoreFirstRunProject } from './__fixtures__/fixture-store.js'
 import { configOf } from './__fixtures__/shard-cli.fixture.js'
+import { SHARD_RUN_VERDICT_KEY } from './__fixtures__/shard-shared.fixture.js'
 
 const Feature = makeFeature({ it })
 
@@ -20,9 +22,9 @@ interface Fixture {
 
 const prepareFixture = (): Effect.Effect<
   Fixture,
-  never,
+  PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
-> => Effect.map(copyTemplate('shard-run-verdict/prepared'), (root) => ({ root }))
+> => Effect.map(restoreFirstRunProject(SHARD_RUN_VERDICT_KEY), (root) => ({ root }))
 
 const prepareEmptyRoot = (): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
   Effect.gen(function*() {

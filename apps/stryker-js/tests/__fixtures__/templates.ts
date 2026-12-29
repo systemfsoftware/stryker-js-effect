@@ -1,5 +1,3 @@
-import { RunEvent, ShardPlan, ShardPlanDiffScoped } from '@systemfsoftware/stryker-js-cli-contract'
-import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as FileSystem from 'effect/FileSystem'
@@ -10,14 +8,7 @@ import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as S from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 
-import {
-  BUILT_CLI,
-  filesKeyOf,
-  PACKAGE_MODULES,
-  PACKAGE_ROOT,
-  type ProjectFiles,
-  templateRootPath,
-} from './fixture-store.js'
+import { filesKeyOf, PACKAGE_MODULES, PACKAGE_ROOT, type ProjectFiles, templateRootPath } from './fixture-store.js'
 
 interface TemplateSpec {
   readonly files?: ProjectFiles
@@ -109,27 +100,6 @@ const initGitRepo = (root: string) =>
     yield* git(root, ['add', '-A'])
     yield* git(root, ['commit', '-q', '-m', 'init'])
   }).pipe(Effect.orDie)
-
-const strykerRun = (
-  root: string,
-  args: ReadonlyArray<string>,
-  env: Readonly<Record<string, string>> = {},
-) =>
-  runProcess(globalThis.process.execPath, [BUILT_CLI, ...args], {
-    cwd: root,
-    env: {
-      STRYKER_MODE: 'machine',
-      NO_COLOR: '1',
-      GITHUB_ACTIONS: '',
-      ALLOW_LOCAL_MUTATION: '1',
-      ...env,
-    },
-  })
-
-const requireZero = (label: string, outcome: { readonly exitCode: number; readonly output: string }) =>
-  outcome.exitCode === 0
-    ? Effect.void
-    : Effect.die(new Error(`${label} failed (${outcome.exitCode}): ${outcome.output}`))
 
 const CONFIG_MODULES = `export default {
   testRunner: 'command',
@@ -248,33 +218,6 @@ const encodePrettyJsonText = (value: S.Json): string =>
     () => new Error('fixture value must encode as JSON'),
   )
 
-const encodePlan = (plan: ShardPlan): Effect.Effect<string> =>
-  Effect.orDie(S.encodeEffect(S.fromJsonString(ShardPlan, { space: 2 }))(plan))
-
-const decodePlan = (text: string) => S.decodeOption(S.fromJsonString(ShardPlan))(text)
-
-const singleShardPlanOf = (plan: ShardPlan): ShardPlan => {
-  const projectLabels = Array.from(
-    new Set(plan.shards.flatMap((shard) => shard.projects.map((entry) => entry.project))),
-  )
-  const mutantsOf = (project: string) =>
-    plan.shards.flatMap((shard) =>
-      shard.projects.filter((entry) => entry.project === project).flatMap((entry) => entry.mutants)
-    )
-  return {
-    version: 2,
-    scope: plan.scope,
-    targetSeconds: 1,
-    shards: [{
-      index: 1,
-      count: 1,
-      predictedSeconds: 1,
-      projects: projectLabels.map((project) => ({ project, mutants: mutantsOf(project) })),
-    }],
-    matrix: { include: [{ shard: '1/1', predictedSeconds: 1 }] },
-  }
-}
-
 const SHARD_PLAN_HEAD_CONSUMER = '{ "name": "shard-head-consumer", "type": "module", "private": true }\n'
 const SHARD_PLAN_HEAD_DIRTY_SOURCE = [
   'export const add = (a, b) => {',
@@ -287,114 +230,25 @@ const SHARD_PLAN_HEAD_DIRTY_SOURCE = [
   '}',
   '',
 ].join('\n')
-const SHARD_PLAN_HEAD_OTHER_HEAD = '0'.repeat(40)
-const SHARD_PLAN_HEAD_CURRENT = 'plan.json'
-const SHARD_PLAN_HEAD_STALE_DIFF = 'plan-stale.json'
-const SHARD_PLAN_HEAD_FULL_STALE = 'plan-full-stale.json'
-const SHARD_PLAN_HEAD_VERSION_ONE = encodePrettyJsonText(
-  { version: 1, targetSeconds: 1, shards: [], matrix: { include: [] } },
-)
-const SHARD_PLAN_HEAD_NO_SCOPE = encodePrettyJsonText(
-  { version: 2, targetSeconds: 1, shards: [], matrix: { include: [] } },
-)
-const SHARD_PLAN_HEAD_NO_HEAD = encodePrettyJsonText(
-  {
-    version: 2,
-    scope: { _tag: 'DiffScoped', base: 'a'.repeat(40) },
-    targetSeconds: 1,
-    shards: [],
-    matrix: { include: [] },
-  },
-)
 
-const shardPlanHeadTemplate = (targetName: string) =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = path.join(templateRootPath(), targetName)
-    yield* writeTemplate(targetName, {
-      files: [
-        ['package.json', SHARD_PLAN_HEAD_CONSUMER],
-        ['stryker.config.mjs', shardCliConfig(100)],
-        ['src/math.js', SHARD_SOURCE],
-      ],
-    })
-    yield* initGitRepo(root)
-    const head = yield* Effect.flatMap(runProcess('git', ['rev-parse', 'HEAD'], { cwd: root }), (outcome) => {
-      if (outcome.exitCode !== 0) return Effect.die(new Error(`git rev-parse failed: ${outcome.output}`))
-      return Effect.succeed(outcome.output.trim())
-    })
-    yield* fs.writeFileString(path.join(root, 'src/math.js'), SHARD_PLAN_HEAD_DIRTY_SOURCE)
-    const planned = yield* strykerRun(root, [
-      'plan',
-      '--target-seconds',
-      '1',
-      '--max-shards',
-      '1',
-      '--out',
-      SHARD_PLAN_HEAD_CURRENT,
-      '--since',
-      head,
-    ])
-    yield* requireZero('shard-plan-head plan', planned)
-    const planText = yield* fs.readFileString(path.join(root, SHARD_PLAN_HEAD_CURRENT))
-    const plan = Option.getOrThrowWith(decodePlan(planText), () =>
-      new Error('the planner did not write a decodable ShardPlan'))
-    const single = singleShardPlanOf(plan)
-    const scheduled = single.shards.flatMap((shard) =>
-      shard.projects.flatMap((entry) => entry.mutants)
-    )
-    const diffScoped = S.is(ShardPlanDiffScoped)(single.scope)
-    const schedulesFromUncommittedEdit = diffScoped && scheduled.length > 0
-    if (!schedulesFromUncommittedEdit) {
-      return yield* Effect.die(
-        new Error(
-          `the plan from an uncommitted edit must be diff-scoped and schedule mutants (diff-scoped=${
-            String(diffScoped)
-          }, scheduled=${scheduled.length})`,
-        ),
-      )
-    }
-    yield* fs.writeFileString(
-      path.join(root, SHARD_PLAN_HEAD_STALE_DIFF),
-      yield* encodePlan({
-        ...single,
-        scope: { _tag: 'DiffScoped', base: head, head: SHARD_PLAN_HEAD_OTHER_HEAD, sources: '', files: [] },
-      }),
-    )
-    yield* fs.writeFileString(
-      path.join(root, SHARD_PLAN_HEAD_FULL_STALE),
-      yield* encodePlan({
-        ...single,
-        scope: {
-          _tag: 'FullScope',
-          base: head,
-          head: SHARD_PLAN_HEAD_OTHER_HEAD,
-          sources: '',
-          files: [],
-          reason: '--since main',
-        },
-      }),
-    )
-    yield* fs.writeFileString(path.join(root, 'plan-v1.json'), SHARD_PLAN_HEAD_VERSION_ONE)
-    yield* fs.writeFileString(path.join(root, 'plan-v2-no-scope.json'), SHARD_PLAN_HEAD_NO_SCOPE)
-    yield* fs.writeFileString(path.join(root, 'plan-v2-no-head.json'), SHARD_PLAN_HEAD_NO_HEAD)
-    yield* writeTemplate(`${targetName}-elsewhere`, {
-      files: [
-        ['package.json', SHARD_PLAN_HEAD_CONSUMER],
-        ['stryker.config.mjs', shardCliConfig(100)],
-        ['src/math.js', SHARD_SOURCE],
-        [SHARD_PLAN_HEAD_CURRENT, yield* fs.readFileString(path.join(root, SHARD_PLAN_HEAD_CURRENT))],
-        [SHARD_PLAN_HEAD_STALE_DIFF, yield* fs.readFileString(path.join(root, SHARD_PLAN_HEAD_STALE_DIFF))],
-      ],
-    })
-  }).pipe(Effect.orDie)
-
-const shardRunVerdictTemplate = Effect.gen(function*() {
+const shardPlanHeadTemplate = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const name = 'shard-run-verdict/prepared'
+  const name = 'shard-plan-head/prepared'
   const root = path.join(templateRootPath(), name)
+  yield* writeTemplate(name, {
+    files: [
+      ['package.json', SHARD_PLAN_HEAD_CONSUMER],
+      ['stryker.config.mjs', shardCliConfig(100)],
+      ['src/math.js', SHARD_SOURCE],
+    ],
+  })
+  yield* initGitRepo(root)
+  yield* fs.writeFileString(path.join(root, 'src/math.js'), SHARD_PLAN_HEAD_DIRTY_SOURCE)
+})
+
+const shardRunVerdictTemplate = Effect.gen(function*() {
+  const name = 'shard-run-verdict/prepared'
   const projects = ['first', 'second'] as const
   yield* writeTemplate(name, {
     files: projects.flatMap((project): ProjectFiles[number][] => [
@@ -403,74 +257,17 @@ const shardRunVerdictTemplate = Effect.gen(function*() {
       [`${project}/src/math.js`, SHARD_SOURCE],
     ]),
   })
-  const planned = yield* strykerRun(root, [
-    'plan',
-    '--target-seconds',
-    '1',
-    '--projects',
-    projects.join(','),
-    '--out',
-    'plan.json',
-  ])
-  yield* requireZero('shard-run-verdict plan', planned)
-  const planText = yield* fs.readFileString(path.join(root, 'plan.json'))
-  const plan = Option.getOrThrowWith(
-    decodePlan(planText),
-    () => new Error('the planner did not write a decodable ShardPlan'),
-  )
-  yield* fs.writeFileString(path.join(root, 'plan-single.json'), yield* encodePlan(singleShardPlanOf(plan)))
 }).pipe(Effect.orDie)
 
-const shardMergeTemplate = (name: string, config: string, expectedExitCode: number) =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = path.join(templateRootPath(), name)
-    yield* writeTemplate(name, {
-      files: [
-        ['package.json', '{ "name": "shard-merge-consumer", "type": "module", "private": true }\n'],
-        ['src/add.js', 'export const add = (a, b) => a + b\n'],
-        ['src/log.js', "export const log = (a) => console.log('adding', a)\n"],
-        ['src/order.js', 'export const less = (a, b) => (a < b ? 1 : 0)\n'],
-        ['stryker.config.mjs', config],
-      ],
-    })
-    const ran = yield* strykerRun(root, ['run'])
-    if (ran.exitCode !== expectedExitCode) {
-      return yield* Effect.die(
-        new Error(`shard merge unsharded run exited ${ran.exitCode}, expected ${expectedExitCode}: ${ran.output}`),
-      )
-    }
-    const stream = yield* fs.readFileString(path.join(root, 'reports', 'mutation-stream.jsonl')).pipe(Effect.orDie)
-    const decodeTested = S.decodeUnknownOption(S.fromJsonString(RunEvent.RunMutantTested))
-    const tested = stream.split('\n').flatMap((line) => {
-      const decoded = decodeTested(line.trim())
-      return Option.isSome(decoded) ? [decoded.value] : []
-    })
-    const uniqueOf = (items: ReadonlyArray<string>): ReadonlyArray<string> =>
-      items.filter((item, index) => items.indexOf(item) === index)
-    const ids = [...uniqueOf(tested.map((entry) => entry.id))].sort()
-    const half = Math.ceil(ids.length / 2)
-    const subsumed = tested.flatMap((entry) =>
-      entry.subsumption !== null && S.is(Mutant.Subsumed)(entry.subsumption)
-        ? [entry.id, entry.subsumption.dominators[0]]
-        : []
-    )
-    const first = uniqueOf([...subsumed, ...ids.slice(0, half)])
-    const second = ids.filter((id) => !first.includes(id))
-    const plan: ShardPlan = {
-      version: 2,
-      scope: { _tag: 'Unscoped' },
-      targetSeconds: 1,
-      shards: [
-        { index: 1, count: 2, predictedSeconds: 1, projects: [{ project: '.', mutants: [...first] }] },
-        { index: 2, count: 2, predictedSeconds: 1, projects: [{ project: '.', mutants: [...second] }] },
-      ],
-      matrix: {
-        include: [{ shard: '1/2', predictedSeconds: 1 }, { shard: '2/2', predictedSeconds: 1 }],
-      },
-    }
-    yield* fs.writeFileString(path.join(root, 'plan.json'), yield* encodePlan(plan))
+const shardMergeTemplate = (name: string, config: string) =>
+  writeTemplate(name, {
+    files: [
+      ['package.json', '{ "name": "shard-merge-consumer", "type": "module", "private": true }\n'],
+      ['src/add.js', 'export const add = (a, b) => a + b\n'],
+      ['src/log.js', "export const log = (a) => console.log('adding', a)\n"],
+      ['src/order.js', 'export const less = (a, b) => (a < b ? 1 : 0)\n'],
+      ['stryker.config.mjs', config],
+    ],
   }).pipe(Effect.orDie)
 
 const PLAN_SINCE_FULL_MUTATE = ['src/**/*.ts'] as const
@@ -1200,9 +997,9 @@ export const planSinceTemplateOf = {
 
 export const buildTemplates = Effect.gen(function*() {
   yield* writeStaticTemplates
-  yield* shardPlanHeadTemplate('shard-plan-head/prepared')
+  yield* shardPlanHeadTemplate
   yield* shardRunVerdictTemplate
-  yield* shardMergeTemplate('shard-merge/default', CONFIG_MODULES, 0)
+  yield* shardMergeTemplate('shard-merge/default', CONFIG_MODULES)
   yield* shardMergeTemplate(
     'shard-merge/breaking',
     `export default {
@@ -1215,7 +1012,6 @@ export const buildTemplates = Effect.gen(function*() {
   thresholds: { high: 100, low: 100, break: 100 },
 }
 `,
-    1,
   )
   yield* planSinceTemplates
   yield* differentScopeTemplate

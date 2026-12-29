@@ -1,6 +1,8 @@
 import * as Option from 'effect/Option'
 import * as S from 'effect/Schema'
 
+import { type PreparedRunKey, preparedRunKeyOf } from './fixture-store.js'
+
 export const COMPILE_CHECKER_PLUGIN = new URL('./program-digesting-checker/index.mjs', import.meta.url).href
 
 export const COMPILE_SUBJECT_FILE = 'src/lib/subject.ts'
@@ -61,11 +63,13 @@ export const COMPILE_EXTENDS_TSCONFIG_SOURCE = encodePrettyJsonText(
   { extends: `./${COMPILE_BASE_TSCONFIG_FILE}`, compilerOptions: { target: 'ES2022' }, include: ['src'] },
 ) + '\n'
 
+export const COMPILE_TEST_FILE = 'compile-error-reuse.integration.test.ts' as const
+
+export type CompilePreparedName = PreparedRunKey<typeof COMPILE_TEST_FILE>
+
 export const COMPILE_BAKED_NAMES = {
-  configured: 'compile-error-reuse-configured',
-  default: 'compile-error-reuse-default',
-  extends: 'compile-error-reuse-extends',
-  twoModule: 'compile-error-reuse-two-module',
+  configured: preparedRunKeyOf(COMPILE_TEST_FILE, 'configured'),
+  default: preparedRunKeyOf(COMPILE_TEST_FILE, 'default'),
 } as const
 
 export const BakedCompileFirstRunMeta = S.Struct({

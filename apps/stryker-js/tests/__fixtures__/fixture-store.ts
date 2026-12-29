@@ -1,14 +1,23 @@
 import { inject } from '@systemfsoftware/vitest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import { dual } from 'effect/Function'
 import * as Hash from 'effect/Hash'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
+import * as S from 'effect/Schema'
 
 declare module 'vitest' {
   interface ProvidedContext {
     readonly fixtureRoot: string
   }
+}
+
+export class PreparedRunError extends S.TaggedError<PreparedRunError, { readonly brand: unique symbol }>()(
+  'PreparedRunError',
+  { message: S.String },
+) {
 }
 
 export const PACKAGE_ROOT = decodeURIComponent(new URL('../../', import.meta.url).pathname).replace(/\/$/, '')
@@ -50,9 +59,29 @@ export const templatePath = (name: string): string => pathService.join(templateR
 
 export const firstRunRootPath = (): string => pathService.join(fixtureRootPath(), 'first-runs')
 
-export const firstRunProjectPath = (name: string): string => pathService.join(firstRunRootPath(), name, 'project')
+declare const PreparedRunKeyBrand: unique symbol
 
-export const firstRunMetaPath = (name: string): string => pathService.join(firstRunRootPath(), name, 'meta.json')
+export type PreparedRunKey<File extends string = string> = string & {
+  readonly [PreparedRunKeyBrand]: File
+}
+
+export const preparedRunKeyOf: {
+  <Variant extends string>(variant: Variant): <File extends string>(file: File) => PreparedRunKey<File>
+  <File extends string, Variant extends string>(file: File, variant: Variant): PreparedRunKey<File>
+} = dual(
+  2,
+  <File extends string, Variant extends string>(file: File, variant: Variant): PreparedRunKey<File> =>
+    `${file}--${variant}` as PreparedRunKey<File>,
+)
+
+export const firstRunProjectPath = <File extends string>(name: PreparedRunKey<File>): string =>
+  pathService.join(firstRunRootPath(), name, 'project')
+
+const firstRunSavedPath = <File extends string>(name: PreparedRunKey<File>): string =>
+  pathService.join(firstRunRootPath(), name, 'saved')
+
+export const firstRunMetaPath = <File extends string>(name: PreparedRunKey<File>): string =>
+  pathService.join(firstRunRootPath(), name, 'meta.json')
 
 interface CopyRewrite {
   readonly from: string
@@ -144,23 +173,26 @@ export const copyTemplateInto = Effect.fnUntraced(function*(name: string, target
   }).pipe(Effect.orDie)
 })
 
-export const copySavedDirectory = Effect.fnUntraced(function*(from: string, to: string) {
-  yield* copyDirectory(from, to, { from, to })
-})
-
-export const copyFirstRunProject = Effect.fnUntraced(function*(name: string) {
-  return yield* Effect.gen(function*() {
+export const saveFirstRunProject = <File extends string>(
+  name: PreparedRunKey<File>,
+): Effect.Effect<void, PlatformError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const workRoot = path.join(fixtureRootPath(), 'work')
-    yield* fs.makeDirectory(workRoot, { recursive: true })
-    const root = yield* fs.realPath(
-      yield* fs.makeTempDirectory({ directory: workRoot, prefix: `stryker-first-${name}-` }),
-    )
-    yield* copySavedDirectory(firstRunProjectPath(name), root)
-    return root
-  }).pipe(Effect.orDie)
-})
+    const saved = firstRunSavedPath(name)
+    yield* fs.remove(saved, { recursive: true, force: true })
+    yield* copyDirectory(firstRunProjectPath(name), saved)
+  })
+
+export const restoreFirstRunProject = <File extends string>(
+  name: PreparedRunKey<File>,
+): Effect.Effect<string, PlatformError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const project = firstRunProjectPath(name)
+    yield* fs.remove(project, { recursive: true, force: true })
+    yield* copyDirectory(firstRunSavedPath(name), project)
+    return project
+  })
 
 export const writeFilesTo = Effect.fnUntraced(function*(root: string, files: ProjectFiles) {
   yield* Effect.gen(function*() {

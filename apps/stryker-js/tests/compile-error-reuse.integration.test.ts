@@ -12,6 +12,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
@@ -19,9 +20,16 @@ import {
   BakedCompileFirstRunMeta as BakedFirstRunMeta,
   COMPILE_BAKED_NAMES,
   COMPILE_BASE_TSCONFIG_FILE as BASE_TSCONFIG_FILE,
+  COMPILE_BASE_TSCONFIG_SOURCE,
+  COMPILE_EXTENDS_TSCONFIG_SOURCE,
+  COMPILE_OTHER_FILE,
+  COMPILE_OTHER_SOURCE,
+  COMPILE_OTHER_TEST_SOURCE,
   compileConfigSourceOf as configSourceOf,
+  type CompilePreparedName,
+  compileTwoModuleConfigSourceOf,
 } from './__fixtures__/compile-error-reuse.fixture.js'
-import { copyFirstRunProject, copyTemplate, firstRunMetaPath, writeFilesTo } from './__fixtures__/fixture-store.js'
+import { copyTemplate, firstRunMetaPath, restoreFirstRunProject, writeFilesTo } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
@@ -88,7 +96,7 @@ const VITEST_CONFIG_SOURCE = 'export default { test: { testTimeout: 600_000, hoo
 interface Workspace {
   readonly directory: string
   readonly firstRun?: boolean
-  readonly bakedName?: string
+  readonly bakedName?: CompilePreparedName
 }
 
 const REPORT_FILE = 'reports/main.json'
@@ -152,10 +160,10 @@ const materializeWorkspace = (
 const writeWorkspace = (
   files: Readonly<Record<string, string>> = DEFAULT_FILES,
   live = false,
-): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> =>
+): Effect.Effect<Workspace, PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     if (files === DEFAULT_FILES && !live) {
-      const directory = yield* copyFirstRunProject(COMPILE_BAKED_NAMES.default)
+      const directory = yield* restoreFirstRunProject(COMPILE_BAKED_NAMES.default)
       return { directory, firstRun: true, bakedName: COMPILE_BAKED_NAMES.default }
     }
     const directory = yield* copyTemplate('compile-error-reuse/base')
@@ -408,16 +416,6 @@ const withWorkspace = <A>(
     return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(workspace.directory)))
   }).pipe(Effect.orDie, Effect.provide(filePorts))
 
-const withBakedWorkspace = <A>(
-  name: string,
-  use: (workspace: Workspace) => Effect.Effect<A, never, never>,
-): Effect.Effect<A, never, never> =>
-  Effect.gen(function*() {
-    const directory = yield* copyFirstRunProject(name)
-    const workspace: Workspace = { directory, firstRun: true, bakedName: name }
-    return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(directory)))
-  }).pipe(Effect.orDie, Effect.provide(filePorts))
-
 const withConfiguredWorkspaceOf = <A>(
   filesOf: (directory: string) => Readonly<Record<string, string>>,
   use: (workspace: Workspace) => Effect.Effect<A, never, never>,
@@ -434,11 +432,11 @@ const withConfiguredWorkspace = <A>(
 ): Effect.Effect<A, never, never> => withConfiguredWorkspaceOf(configuredFilesOf, use)
 
 const withBakedConfiguredWorkspaceOf = <A>(
-  name: string,
+  name: CompilePreparedName,
   use: (workspace: Workspace) => Effect.Effect<A, never, never>,
 ): Effect.Effect<A, never, never> =>
   Effect.gen(function*() {
-    const directory = yield* copyFirstRunProject(name)
+    const directory = yield* restoreFirstRunProject(name)
     const workspace: Workspace = { directory, firstRun: true, bakedName: name }
     return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(directory)))
   }).pipe(Effect.orDie, Effect.provide(filePorts))
@@ -656,8 +654,12 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a project whose root tsconfig extends a base holding its compiler options')(
           'runs',
           () =>
-            withBakedWorkspace(
-              COMPILE_BAKED_NAMES.extends,
+            withConfiguredWorkspaceOf(
+              () => ({
+                ...DEFAULT_FILES,
+                [BASE_TSCONFIG_FILE]: COMPILE_BASE_TSCONFIG_SOURCE,
+                [TSCONFIG_FILE]: COMPILE_EXTENDS_TSCONFIG_SOURCE,
+              }),
               (workspace) =>
                 runTwice(workspace, (inner) =>
                   rewriteFile(inner.directory, BASE_TSCONFIG_FILE, CHANGED_BASE_TSCONFIG_SOURCE)),
@@ -804,17 +806,25 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project with one module the checker rejects and one it accepts')(
           'runs',
           () =>
-            withBakedConfiguredWorkspaceOf(COMPILE_BAKED_NAMES.twoModule, (workspace) =>
-              Effect.gen(function*() {
-                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.twoModule)
-                const unchanged = yield* executeConfiguredRun(workspace)
-                const compileErrorIds = idsOf(compileErrorRows(first.mutants))
-                const testedIds = testedIdsOf(first.mutants)
-                yield* appendComment(workspace.directory, CHAIN_FILE)
-                const checkerOnly = yield* executeConfiguredRunWith(workspace, { mutantIds: compileErrorIds })
-                const tested = yield* executeConfiguredRunWith(workspace, { mutantIds: testedIds.slice(0, 1) })
-                return { first, unchanged, compileErrorIds, testedIds, checkerOnly, tested }
-              })),
+            withConfiguredWorkspaceOf(
+              (directory) => ({
+                ...DEFAULT_FILES,
+                [COMPILE_OTHER_FILE]: COMPILE_OTHER_SOURCE,
+                'test/other.test.mjs': COMPILE_OTHER_TEST_SOURCE,
+                [CONFIG_FILE]: compileTwoModuleConfigSourceOf(directory),
+              }),
+              (workspace) =>
+                Effect.gen(function*() {
+                  const first = yield* executeConfiguredRun(workspace)
+                  const unchanged = yield* executeConfiguredRun(workspace)
+                  const compileErrorIds = idsOf(compileErrorRows(first.mutants))
+                  const testedIds = testedIdsOf(first.mutants)
+                  yield* appendComment(workspace.directory, CHAIN_FILE)
+                  const checkerOnly = yield* executeConfiguredRunWith(workspace, { mutantIds: compileErrorIds })
+                  const tested = yield* executeConfiguredRunWith(workspace, { mutantIds: testedIds.slice(0, 1) })
+                  return { first, unchanged, compileErrorIds, testedIds, checkerOnly, tested }
+                }),
+            ),
         ),
         Then(
           'the checker-only leaf scores every CompileError as the tested first run did without a test runner, and the leaf holding a tested mutant runs the initial test run',

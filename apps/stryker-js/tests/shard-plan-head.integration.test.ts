@@ -4,12 +4,14 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import type * as Scope from 'effect/Scope'
 import { type CliOutcome, runCli } from './__fixtures__/cli-project.fixture.js'
-import { copyTemplate } from './__fixtures__/fixture-store.js'
+import { copyDirectory, fixtureRootPath, restoreFirstRunProject } from './__fixtures__/fixture-store.js'
 import { committerArgs, CONTRACT_GIT_IDENTITY, execGit, gitOutput, writeFile } from './__fixtures__/git-repo.fixture.js'
 import { decodePlan } from './__fixtures__/shard-cli.fixture.js'
+import { SHARD_PLAN_HEAD_KEY } from './__fixtures__/shard-shared.fixture.js'
 
 const Feature = makeFeature({ it })
 
@@ -78,13 +80,21 @@ interface Fixture {
 
 const prepareFixture = (): Effect.Effect<
   Fixture,
-  never,
+  PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
 > =>
   Effect.gen(function*() {
-    const root = yield* copyTemplate('shard-plan-head/prepared')
-    const elsewhere = yield* copyTemplate('shard-plan-head/prepared-elsewhere')
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const root = yield* restoreFirstRunProject(SHARD_PLAN_HEAD_KEY)
     const head = yield* gitOutput(root, ['rev-parse', 'HEAD'])
+    const workRoot = path.join(fixtureRootPath(), 'work')
+    yield* fs.makeDirectory(workRoot, { recursive: true })
+    const elsewhere = yield* fs.realPath(
+      yield* fs.makeTempDirectory({ directory: workRoot, prefix: 'stryker-shard-elsewhere-' }),
+    )
+    yield* copyDirectory(root, elsewhere)
+    yield* fs.remove(path.join(elsewhere, '.git'), { recursive: true, force: true })
     return { root, head, elsewhere }
   })
 

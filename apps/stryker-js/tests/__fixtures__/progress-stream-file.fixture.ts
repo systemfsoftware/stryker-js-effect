@@ -10,11 +10,14 @@ import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
 import {
-  copyFirstRunProject,
   copyTemplate,
   copyTemplateInto,
   firstRunMetaPath,
   firstRunProjectPath,
+  type PreparedRunKey,
+  preparedRunKeyOf,
+  restoreFirstRunProject,
+  saveFirstRunProject,
   writeFilesTo,
 } from './fixture-store.js'
 
@@ -192,7 +195,13 @@ export const STREAM_VARIANTS = {
 
 export type StreamVariantKey = keyof typeof STREAM_VARIANTS
 
-export const STREAM_BAKED_KEYS = Object.keys(STREAM_VARIANTS) as ReadonlyArray<StreamVariantKey>
+export const STREAM_TEST_FILE = 'progress-stream-file.integration.test.ts' as const
+
+export type StreamPreparedName = PreparedRunKey<typeof STREAM_TEST_FILE>
+
+export const STREAM_BAKED_KEYS = ['relative'] as const satisfies ReadonlyArray<StreamVariantKey>
+
+export const STREAM_BAKED_NAME = preparedRunKeyOf(STREAM_TEST_FILE, 'relative')
 
 const BakedInvocationMeta = S.Struct({
   exitCode: S.Finite,
@@ -200,10 +209,10 @@ const BakedInvocationMeta = S.Struct({
   testRuns: S.Finite,
 })
 
-const firstRunName = (key: StreamVariantKey): string => `progress-stream-file-${key}`
+const firstRunName = (key: StreamVariantKey): StreamPreparedName => preparedRunKeyOf(STREAM_TEST_FILE, key)
 
 export const readBakedStreamFirst = (
-  key: StreamVariantKey,
+  name: StreamPreparedName,
 ): Effect.Effect<
   { readonly project: string; readonly first: Omit<Invocation, 'stdout' | 'stderr'> },
   never,
@@ -211,8 +220,7 @@ export const readBakedStreamFirst = (
 > =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const name = firstRunName(key)
-    const project = yield* copyFirstRunProject(name)
+    const project = yield* restoreFirstRunProject(name)
     const metaText = yield* fs.readFileString(firstRunMetaPath(name)).pipe(Effect.orDie)
     const meta = yield* S.decodeEffect(S.fromJsonString(BakedInvocationMeta))(metaText).pipe(Effect.orDie)
     const lines = Array.from({ length: meta.testRuns }, () => 'run\n').join('')
@@ -260,7 +268,8 @@ export const bakeProgressStreamFirstRuns = Effect.gen(function*() {
         })
         yield* fs.writeFileString(firstRunMetaPath(name), metaText)
         yield* fs.remove(testRunsOf(project), { force: true }).pipe(Effect.ignore)
+        yield* saveFirstRunProject(name)
       }),
-    { concurrency: 4, discard: true },
+    { concurrency: 1, discard: true },
   )
 }).pipe(Effect.orDie)

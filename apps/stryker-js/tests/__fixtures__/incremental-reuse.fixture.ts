@@ -18,11 +18,15 @@ import * as S from 'effect/Schema'
 
 import { childEventsOf, childFailureDetailOf, runBuiltCli, withTemporaryConfig } from './child-cli.js'
 import {
-  copyFirstRunProject,
   copyTemplate,
   copyTemplateInto,
   firstRunMetaPath,
   firstRunProjectPath,
+  PreparedRunError,
+  type PreparedRunKey,
+  preparedRunKeyOf,
+  restoreFirstRunProject,
+  saveFirstRunProject,
   writeFilesTo,
 } from './fixture-store.js'
 import { type ReusableReport, reusableReportOf } from './reusable-report.schema.js'
@@ -767,24 +771,37 @@ export const INCREMENTAL_VARIANTS = {
 
 export type IncrementalVariantKey = keyof typeof INCREMENTAL_VARIANTS
 
+export const INCREMENTAL_TEST_FILE = 'incremental-reuse.integration.test.ts' as const
+
+export type IncrementalPreparedName = PreparedRunKey<typeof INCREMENTAL_TEST_FILE>
+
+export const INCREMENTAL_BAKED_KEYS = [
+  'incremental-sources',
+  'vm-killer',
+  'wire-loader',
+] as const satisfies ReadonlyArray<IncrementalVariantKey>
+
+export type BakedIncrementalKey = (typeof INCREMENTAL_BAKED_KEYS)[number]
+
 const BakedIncrementalMeta = S.Struct({
   eventsJson: S.String,
 })
 
-const firstRunName = (key: IncrementalVariantKey): string => `incremental-${key}`
+const firstRunName = (key: IncrementalVariantKey): IncrementalPreparedName =>
+  preparedRunKeyOf(INCREMENTAL_TEST_FILE, key)
 
 const RunEventsJson = S.Array(RunEvent.RunEvent).pipe(S.fromJsonString)
 
 const eventsJsonOf = S.encodeEffect(RunEventsJson)
 
 export const readBakedIncrementalFirstRun = (
-  key: IncrementalVariantKey,
+  key: BakedIncrementalKey,
 ): Effect.Effect<{ readonly root: string; readonly first: PreparedRunObservation }, never, never> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const name = firstRunName(key)
-    const root = yield* copyFirstRunProject(name)
+    const root = yield* restoreFirstRunProject(name)
     const metaText = yield* fs.readFileString(firstRunMetaPath(name)).pipe(Effect.orDie)
     const meta = yield* S.decodeEffect(S.fromJsonString(BakedIncrementalMeta))(metaText).pipe(Effect.orDie)
     const incrementalText = yield* fs.readFileString(path.join(root, 'reports', 'main.json')).pipe(Effect.orDie)
@@ -806,12 +823,10 @@ export const readBakedIncrementalFirstRun = (
 export const bakeIncrementalFirstRuns = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   yield* Effect.forEach(
-    Object.entries(INCREMENTAL_VARIANTS) as ReadonlyArray<[
-      IncrementalVariantKey,
-      (typeof INCREMENTAL_VARIANTS)[IncrementalVariantKey],
-    ]>,
-    ([key, variant]) =>
+    INCREMENTAL_BAKED_KEYS as ReadonlyArray<IncrementalVariantKey>,
+    (key) =>
       Effect.gen(function*() {
+        const variant = INCREMENTAL_VARIANTS[key]
         const name = firstRunName(key)
         const root = firstRunProjectPath(name)
         yield* fs.remove(root, { recursive: true, force: true })
@@ -822,7 +837,35 @@ export const bakeIncrementalFirstRuns = Effect.gen(function*() {
         const eventsJson = yield* eventsJsonOf(first.events)
         const metaText = yield* S.encodeEffect(S.fromJsonString(BakedIncrementalMeta))({ eventsJson })
         yield* fs.writeFileString(firstRunMetaPath(name), metaText)
+        yield* saveFirstRunProject(name)
       }),
-    { concurrency: 3, discard: true },
+    { concurrency: 2, discard: true },
   )
 }).pipe(Effect.orDie)
+
+export const liveIncrementalFirstRun = (
+  key: IncrementalVariantKey,
+): Effect.Effect<{ readonly root: string; readonly first: PreparedRunObservation }, PreparedRunError, never> =>
+  Effect.gen(function*() {
+    const variant = INCREMENTAL_VARIANTS[key]
+    const root = yield* copyTemplate(variant.base)
+    yield* writeFilesTo(root, variant.files)
+    const first = yield* runOnce(root, variant.options(root))
+    if (!first.exitSuccess) {
+      return yield* new PreparedRunError({ message: `live incremental variant ${key} failed its first run` })
+    }
+    const incrementalText = yield* Effect.fromOption(
+      first.incrementalText,
+      () => new PreparedRunError({ message: `live incremental variant ${key} wrote no incremental report` }),
+    )
+    return {
+      root,
+      first: {
+        events: first.events,
+        reuse: first.reuse,
+        verdict: first.verdict,
+        mutants: first.mutants,
+        incrementalText,
+      },
+    }
+  }).pipe(Effect.provide(filePorts))

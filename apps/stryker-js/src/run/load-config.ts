@@ -4,7 +4,7 @@ import * as Config from 'effect/Config'
 import * as Effect from 'effect/Effect'
 import type * as FileSystem from 'effect/FileSystem'
 import { dual } from 'effect/Function'
-import type * as Path from 'effect/Path'
+import * as Path from 'effect/Path'
 import * as S from 'effect/Schema'
 
 import { type OutputMode, SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
@@ -91,6 +91,33 @@ export const loadConfig = Sandwich.named(SpanTaxonomy.Spans.configRead.name)(rea
     CommandRejected: ({ issue }) => Effect.fail(ConfigError.make({ message: issue })),
   })
 
+export const resolveOptionPaths: {
+  (
+    options: Options.StrykerOptions,
+  ): (basePath: string) => Effect.Effect<Options.StrykerOptions, never, Path.Path>
+  (
+    basePath: string,
+    options: Options.StrykerOptions,
+  ): Effect.Effect<Options.StrykerOptions, never, Path.Path>
+} = dual(2, (basePath: string, options: Options.StrykerOptions) =>
+  Effect.map(Path.Path, (pathService) => {
+    const priorReport = options['survivorsPriorReport']
+    const htmlReporter = options.htmlReporter
+    const jsonReporter = options.jsonReporter
+    return {
+      ...options,
+      incrementalFile: pathService.resolve(basePath, options.incrementalFile),
+      incrementalSources: options.incrementalSources.map((pattern) => pathService.resolve(basePath, pattern)),
+      progressStreamFile: pathService.resolve(basePath, options.progressStreamFile),
+      tempDirName: pathService.resolve(basePath, options.tempDirName),
+      htmlReporter: { ...htmlReporter, fileName: pathService.resolve(basePath, htmlReporter.fileName) },
+      jsonReporter: { ...jsonReporter, fileName: pathService.resolve(basePath, jsonReporter.fileName) },
+      ...(typeof priorReport === 'string'
+        ? { survivorsPriorReport: pathService.resolve(basePath, priorReport) }
+        : {}),
+    }
+  }))
+
 export const readConfig: {
   (
     invocation: ConfigInvocation,
@@ -112,5 +139,7 @@ export const readConfig: {
 } = dual(
   2,
   (cliOptions: Options.PartialStrykerOptions, invocation: ConfigInvocation) =>
-    loadConfig.run({ cliOptions, invocation }),
+    loadConfig.run({ cliOptions, invocation }).pipe(
+      Effect.flatMap((options) => resolveOptionPaths(invocation.basePath, options)),
+    ),
 )

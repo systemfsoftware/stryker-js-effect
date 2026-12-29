@@ -10,12 +10,21 @@ import * as Layer from 'effect/Layer'
 import * as Logger from 'effect/Logger'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 import { parseDocument, stringify } from 'yaml'
 
 import { childFailureDetailOf, runBuiltCli, withTemporaryConfig } from './child-cli.js'
-import { copyFirstRunProject, firstRunMetaPath, firstRunProjectPath } from './fixture-store.js'
+import {
+  firstRunMetaPath,
+  firstRunProjectPath,
+  PreparedRunError,
+  type PreparedRunKey,
+  preparedRunKeyOf,
+  restoreFirstRunProject,
+  saveFirstRunProject,
+} from './fixture-store.js'
 
 export const FROZEN_LOCKFILE_PROJECTS = [
   'packages/stryker-js',
@@ -51,6 +60,7 @@ export interface RunOutcome {
   readonly completed: boolean
   readonly reuse: RunEvent.ReuseReported | undefined
   readonly fallbacks: ReadonlyArray<string>
+  readonly failure: string
 }
 
 export interface FirstRun {
@@ -202,6 +212,7 @@ const runAttemptOf = (
     readonly exit: Exit.Exit<Engine.MutationTestDone, Engine.StageError>
     readonly reuse: RunEvent.ReuseReported | undefined
     readonly fallbacks: ReadonlyArray<string>
+    readonly failure: string
   },
   never,
   never
@@ -227,6 +238,10 @@ const runAttemptOf = (
       exit,
       reuse: events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event)),
       fallbacks: fallbackReasonsOf(logs),
+      failure: Exit.match(exit, {
+        onFailure: Cause.pretty,
+        onSuccess: () => '',
+      }),
     }
   })
 
@@ -236,6 +251,7 @@ export const runOf = (project: string): Effect.Effect<RunOutcome, never, never> 
       completed: Exit.isSuccess(attempt.exit),
       reuse: attempt.reuse,
       fallbacks: attempt.fallbacks,
+      failure: attempt.failure,
     })),
   )
 
@@ -282,7 +298,7 @@ export const PNPM_IMPORTER_MISSING_BEFORE = "lockfileVersion: '9.0'\nimporters:\
 export const pnpmTwoDocumentBefore = twoDocumentLockfile('12.0.0')
 export const pnpmTwoDocumentAfter = twoDocumentLockfile('12.0.1')
 
-export const LOCKFILE_BAKED_GROUPS = {
+export const LOCKFILE_GROUPS = {
   'frozen-real': { projects: FROZEN_LOCKFILE_PROJECTS },
   'base-ab': { projects: ORACLE_PROJECTS },
   'base-abc': { projects: ['a', 'b', 'c'] as const },
@@ -292,7 +308,13 @@ export const LOCKFILE_BAKED_GROUPS = {
   'pnpm-two-doc': { projects: ['a'] as const },
 } as const
 
-export type LockfileBakedGroup = keyof typeof LOCKFILE_BAKED_GROUPS
+export type LockfileBakedGroup = keyof typeof LOCKFILE_GROUPS
+
+export const LOCKFILE_TEST_FILE = 'lockfile-closure-digest.integration.test.ts' as const
+
+export const LOCKFILE_SHARED_GROUPS = ['base-ab'] as const satisfies ReadonlyArray<LockfileBakedGroup>
+
+export type SharedLockfileGroup = (typeof LOCKFILE_SHARED_GROUPS)[number]
 
 const beforeWorkspaceOf = (
   group: LockfileBakedGroup,
@@ -325,10 +347,11 @@ interface BakedFirstRun {
   readonly fallbacks: ReadonlyArray<string>
 }
 
-const firstRunName = (group: LockfileBakedGroup): string => `lockfile-closure-${group}`
+const firstRunName = (group: LockfileBakedGroup): PreparedRunKey<typeof LOCKFILE_TEST_FILE> =>
+  preparedRunKeyOf(LOCKFILE_TEST_FILE, group)
 
 export const readBakedLockfileFirst = (
-  group: LockfileBakedGroup,
+  group: SharedLockfileGroup,
 ): Effect.Effect<
   { readonly root: string; readonly first: Readonly<Record<string, BakedFirstRun>> },
   never,
@@ -337,24 +360,25 @@ export const readBakedLockfileFirst = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const name = firstRunName(group)
-    const root = yield* copyFirstRunProject(name)
+    const root = yield* restoreFirstRunProject(name)
     const metaText = yield* fs.readFileString(firstRunMetaPath(name)).pipe(Effect.orDie)
     const meta = yield* S.decodeEffect(S.fromJsonString(BakedProjectsMeta))(metaText).pipe(Effect.orDie)
     return { root, first: meta.projects }
   }).pipe(Effect.orDie)
 
 const secondRunOutcomesOfBaked = (
-  group: LockfileBakedGroup,
+  group: SharedLockfileGroup,
   after: Workspace,
   projects: ReadonlyArray<string>,
 ): Effect.Effect<Readonly<Record<string, ProjectOutcome>>, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
     const pathService = yield* Path.Path
     const baked = yield* readBakedLockfileFirst(group)
     const root = baked.root
     yield* writeWorkspace(root, after)
     const second = yield* Effect.forEach(projects, (project) => runOf(pathService.join(root, project)))
-    return Object.fromEntries(
+    const outcomes = Object.fromEntries(
       Arr.zipWith(projects, second, (project, later) => {
         const earlier = baked.first[project]
         return [
@@ -367,6 +391,69 @@ const secondRunOutcomesOfBaked = (
         ]
       }),
     )
+    yield* fs.remove(root, { recursive: true, force: true }).pipe(Effect.ignore)
+    return outcomes
+  })
+
+const liveSecondRunStep = (
+  root: string,
+  group: LockfileBakedGroup,
+  before: Workspace,
+  after: Workspace,
+  projects: ReadonlyArray<string>,
+): Effect.Effect<Readonly<Record<string, ProjectOutcome>>, PreparedRunError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const pathService = yield* Path.Path
+    yield* writeWorkspace(root, {
+      ...before,
+      ...Object.fromEntries(projects.map((project) => [`${project}/src/math.ts`, SOURCE])),
+    })
+    const first = yield* Effect.forEach(projects, (project) => runOf(pathService.join(root, project)))
+    yield* Effect.forEach(
+      Arr.zip(projects, first),
+      ([project, run]) =>
+        run.completed
+          ? Effect.void
+          : Effect.fail(
+            new PreparedRunError({
+              message: `lockfile variant ${group} project ${project} failed its first run: ${run.failure}`,
+            }),
+          ),
+      { discard: true },
+    )
+    yield* writeWorkspace(root, after)
+    const second = yield* Effect.forEach(projects, (project) => runOf(pathService.join(root, project)))
+    return Object.fromEntries(
+      Arr.zipWith(projects, second, (project, later) => {
+        const earlier = first[projects.indexOf(project)]
+        return [
+          project,
+          {
+            completed: later.completed,
+            second: secondRunOf(later.reuse),
+            fallbacks: Arr.dedupe([...(earlier?.fallbacks ?? []), ...later.fallbacks]),
+          },
+        ]
+      }),
+    )
+  })
+
+const liveSecondRunOutcomes = (
+  group: LockfileBakedGroup,
+  after: Workspace,
+  projects: ReadonlyArray<string>,
+): Effect.Effect<
+  Readonly<Record<string, ProjectOutcome>>,
+  PreparedRunError | PlatformError,
+  FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const before = yield* beforeWorkspaceOf(group)
+    const root = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-lockfile-live-' }))
+    return yield* liveSecondRunStep(root, group, before, after, projects).pipe(
+      Effect.ensuring(fs.remove(root, { recursive: true, force: true }).pipe(Effect.ignore)),
+    )
   })
 
 export const lockfileRepositoryWorkspace = (
@@ -377,14 +464,20 @@ export const lockfileSingleProjectWorkspace = (
   input: { readonly lockfileName: string; readonly lockfile: string },
 ): Workspace => singleProjectWorkspaceOf(input.lockfileName, input.lockfile)
 
-export const lockfileSecondRunOutcomesBaked = (
+export const lockfileSecondRunOutcomes = (
   input: {
     readonly group: LockfileBakedGroup
     readonly after: Workspace
     readonly projects: ReadonlyArray<string>
   },
-): Effect.Effect<Readonly<Record<string, ProjectOutcome>>, never, FileSystem.FileSystem | Path.Path> =>
-  secondRunOutcomesOfBaked(input.group, input.after, input.projects)
+): Effect.Effect<
+  Readonly<Record<string, ProjectOutcome>>,
+  PreparedRunError | PlatformError,
+  FileSystem.FileSystem | Path.Path
+> =>
+  (LOCKFILE_SHARED_GROUPS as ReadonlyArray<LockfileBakedGroup>).includes(input.group)
+    ? secondRunOutcomesOfBaked(input.group as SharedLockfileGroup, input.after, input.projects)
+    : liveSecondRunOutcomes(input.group, input.after, input.projects)
 
 export const lockfileFirstRuns = (
   input: { readonly workspace: Workspace; readonly projects: ReadonlyArray<string> },
@@ -395,11 +488,10 @@ export const bakeLockfileFirstRuns = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   yield* Effect.forEach(
-    Object.entries(LOCKFILE_BAKED_GROUPS) as ReadonlyArray<
-      [LockfileBakedGroup, { readonly projects: ReadonlyArray<string> }]
-    >,
-    ([group, { projects }]) =>
+    LOCKFILE_SHARED_GROUPS as ReadonlyArray<LockfileBakedGroup>,
+    (group) =>
       Effect.gen(function*() {
+        const { projects } = LOCKFILE_GROUPS[group]
         const name = firstRunName(group)
         const root = firstRunProjectPath(name)
         yield* fs.remove(root, { recursive: true, force: true })
@@ -443,7 +535,8 @@ export const bakeLockfileFirstRuns = Effect.gen(function*() {
         )
         const metaText = yield* S.encodeEffect(S.fromJsonString(BakedProjectsMeta))({ projects: outcomes })
         yield* fs.writeFileString(firstRunMetaPath(name), metaText)
+        yield* saveFirstRunProject(name)
       }),
-    { concurrency: 3, discard: true },
+    { concurrency: 1, discard: true },
   )
 }).pipe(Effect.orDie)

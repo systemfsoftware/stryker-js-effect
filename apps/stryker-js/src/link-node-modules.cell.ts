@@ -63,7 +63,10 @@ const childDirectoriesOf = (dir: string, walk: BaseWalk): Effect.Effect<readonly
 const roleOf = (dir: string, walk: BaseWalk) =>
   Result.getOrElse(
     classifySandboxDirectory(
-      SandboxDirectoryCommand.make({ name: walk.path.basename(dir), tempDirName: walk.tempDirName }),
+      SandboxDirectoryCommand.make({
+        name: walk.path.basename(dir),
+        tempDirName: walk.tempDirName === undefined ? undefined : walk.path.basename(walk.tempDirName),
+      }),
     ),
     (unreachable: never) => unreachable,
   )

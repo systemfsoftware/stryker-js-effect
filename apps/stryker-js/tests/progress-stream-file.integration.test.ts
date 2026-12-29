@@ -33,7 +33,9 @@ import {
   PROJECT_NOTES,
   readBakedStreamFirst,
   RUN,
+  STREAM_BAKED_NAME,
   STREAM_DIRECTORY,
+  STREAM_VARIANTS,
   THROWING_CONFIG,
   TORN_RECORD,
   UTF8,
@@ -93,37 +95,41 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
           config: configNaming(CONFIGURED_STREAM),
           streamAt: CONFIGURED_STREAM,
           variant: 'relative',
-          live: true,
         },
         {
           spelling: 'a ./-prefixed path',
           config: configNaming(`./${CONFIGURED_STREAM}`),
           streamAt: CONFIGURED_STREAM,
           variant: 'dot-relative',
+          live: true,
         },
         {
           spelling: 'a path with a doubled slash',
           config: configNaming('out//stream.jsonl'),
           streamAt: CONFIGURED_STREAM,
           variant: 'double-slash',
+          live: true,
         },
         {
           spelling: 'a path with a trailing slash',
           config: configNaming(`${CONFIGURED_STREAM}/`),
           streamAt: CONFIGURED_STREAM,
           variant: 'trailing-slash',
+          live: true,
         },
         {
           spelling: 'a ./-prefixed nested path',
           config: configNaming(`./${NESTED_STREAM}`),
           streamAt: NESTED_STREAM,
           variant: 'nested-dot',
+          live: true,
         },
         {
           spelling: 'an absolute path inside the project',
           config: ABSOLUTE_STREAM_CONFIG,
           streamAt: CONFIGURED_STREAM,
           variant: 'absolute',
+          live: true,
         },
       ] as const,
       (row) =>
@@ -137,7 +143,7 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
             > =>
               'live' in row
                 ? Effect.map(prepareProject(row.config), (project) => ({ project, first: undefined }))
-                : readBakedStreamFirst(row.variant),
+                : readBakedStreamFirst(STREAM_BAKED_NAME),
           ),
           When('the project is run')(
             'first',
@@ -161,7 +167,7 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config names its stream file')(
           'root',
-          () => readBakedStreamFirst('relative'),
+          () => readBakedStreamFirst(STREAM_BAKED_NAME),
         ),
         When('the project is run')('first', (s) => Effect.succeed(s.root.first)),
         When('stryker is asked for help in the project')('help', (s) => invoke(s.root.project, HELP)),
@@ -191,9 +197,13 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config names an empty stream file')(
           'root',
-          () => readBakedStreamFirst('empty'),
+          () =>
+            Effect.map(
+              prepareProject(STREAM_VARIANTS.empty.config),
+              (project) => ({ project, first: undefined }),
+            ),
         ),
-        When('the project is run')('first', (s) => Effect.succeed(s.root.first)),
+        When('the project is run')('first', (s) => invoke(s.root.project, RUN)),
         When('the project is run again with nothing changed')('second', (s) => invoke(s.root.project, RUN)),
         When('the files the second run left are read')('left', (s) => leftBehind(s.root.project, DEFAULT_STREAM)),
         Then('the stream is at the default path and the second run runs no test')((s, expect) =>
@@ -211,11 +221,15 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config names its stream file')(
           'root',
-          () => readBakedStreamFirst('flag'),
+          () =>
+            Effect.map(
+              prepareProject(STREAM_VARIANTS.flag.config),
+              (project) => ({ project, first: undefined }),
+            ),
         ),
         When('the project is run naming another stream file on the command line')(
           'first',
-          (s) => Effect.succeed(s.root.first),
+          (s) => invoke(s.root.project, [...RUN, '--progressStreamFile', 'out/flag.jsonl']),
         ),
         When('the same run is repeated with nothing changed')(
           'second',
@@ -242,9 +256,13 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config function answers one stream file, then another')(
           'root',
-          () => readBakedStreamFirst('factory'),
+          () =>
+            Effect.map(
+              prepareProject(STREAM_VARIANTS.factory.config),
+              (project) => ({ project, first: undefined }),
+            ),
         ),
-        When('the project is run')('first', (s) => Effect.succeed(s.root.first)),
+        When('the project is run')('first', (s) => invoke(s.root.project, RUN)),
         When('the project is run again with nothing changed')('second', (s) => invoke(s.root.project, RUN)),
         When('the files the second run left are read')('left', (s) => leftBehind(s.root.project, FIRST_ANSWER)),
         Then('the stream is at the first answer and the second run runs no test')((s, expect) =>
@@ -558,9 +576,13 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config names its stream file')(
           'root',
-          () => readBakedStreamFirst('human'),
+          () =>
+            Effect.map(
+              prepareProject(STREAM_VARIANTS.human.config),
+              (project) => ({ project, first: undefined }),
+            ),
         ),
-        When('the project is run in human mode')('first', (s) => Effect.succeed(s.root.first)),
+        When('the project is run in human mode')('first', (s) => invoke(s.root.project, ['run'], 'human')),
         When('the project is run in human mode again with nothing changed')(
           'second',
           (s) => invoke(s.root.project, ['run'], 'human'),

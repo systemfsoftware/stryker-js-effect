@@ -12,11 +12,14 @@ import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
 import {
-  copyFirstRunProject,
   copyTemplate,
   copyTemplateInto,
   firstRunMetaPath,
   firstRunProjectPath,
+  type PreparedRunKey,
+  preparedRunKeyOf,
+  restoreFirstRunProject,
+  saveFirstRunProject,
   writeFilesTo,
 } from './fixture-store.js'
 
@@ -248,16 +251,17 @@ export const WORKSPACE_VARIANTS = {
 
 export type WorkspaceVariantKey = keyof typeof WORKSPACE_VARIANTS
 
+export const WORKSPACE_TEST_FILE = 'workspace-package-exports-reuse.integration.test.ts' as const
+
+export type WorkspacePreparedName = PreparedRunKey<typeof WORKSPACE_TEST_FILE>
+
 export const WORKSPACE_BAKED_KEYS = [
-  'module-flat',
   'module-types-first',
-  'module-array',
-  'module-top-array',
-  'module-null-subpath',
   'closure-flat-types',
-  'closure-types-first',
   'closure-bare',
 ] as const satisfies ReadonlyArray<WorkspaceVariantKey>
+
+export type BakedWorkspaceKey = (typeof WORKSPACE_BAKED_KEYS)[number]
 
 const writeWorkspaceVariant = (
   root: string,
@@ -302,14 +306,14 @@ const BakedRunMeta = S.Struct({
   reuseJson: S.NullOr(S.String),
 })
 
-const firstRunName = (key: WorkspaceVariantKey): string => `workspace-exports-${key}`
+const firstRunName = (key: WorkspaceVariantKey): WorkspacePreparedName => preparedRunKeyOf(WORKSPACE_TEST_FILE, key)
 
 export const readBakedWorkspaceFirst = (
-  key: WorkspaceVariantKey,
+  key: BakedWorkspaceKey,
 ): Effect.Effect<{ readonly root: string; readonly first: RunOutcome }, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const root = yield* copyFirstRunProject(firstRunName(key))
+    const root = yield* restoreFirstRunProject(firstRunName(key))
     const metaText = yield* fs.readFileString(firstRunMetaPath(firstRunName(key))).pipe(Effect.orDie)
     const meta = yield* S.decodeEffect(S.fromJsonString(BakedRunMeta))(metaText).pipe(Effect.orDie)
     const reuse = meta.reuseJson === null
@@ -353,7 +357,8 @@ export const bakeWorkspaceFirstRuns = Effect.gen(function*() {
         }
         const metaText = yield* S.encodeEffect(S.fromJsonString(BakedRunMeta))(meta)
         yield* fs.writeFileString(firstRunMetaPath(name), metaText)
+        yield* saveFirstRunProject(name)
       }),
-    { concurrency: 4, discard: true },
+    { concurrency: 3, discard: true },
   )
 }).pipe(Effect.orDie)

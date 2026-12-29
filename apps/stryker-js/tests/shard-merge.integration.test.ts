@@ -16,7 +16,8 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
-import { copyTemplate } from './__fixtures__/fixture-store.js'
+import { fixtureRootPath, restoreFirstRunProject } from './__fixtures__/fixture-store.js'
+import { prepareBreakingShardMergeProject, SHARD_MERGE_DEFAULT_KEY } from './__fixtures__/shard-shared.fixture.js'
 
 const Feature = makeFeature({ it })
 
@@ -135,8 +136,18 @@ const prepareFixture = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const root = yield* copyTemplate(`shard-merge/${template}`)
-    yield* Effect.addFinalizer(() => Effect.ignore(fs.remove(root, { recursive: true, force: true })))
+    let root: string
+    if (template === 'default') {
+      root = yield* restoreFirstRunProject(SHARD_MERGE_DEFAULT_KEY)
+    } else {
+      const workRoot = path.join(fixtureRootPath(), 'work')
+      yield* fs.makeDirectory(workRoot, { recursive: true })
+      root = yield* fs.realPath(
+        yield* fs.makeTempDirectory({ directory: workRoot, prefix: 'stryker-shard-merge-breaking-' }),
+      )
+      yield* Effect.addFinalizer(() => Effect.ignore(fs.remove(root, { recursive: true, force: true })))
+      yield* prepareBreakingShardMergeProject(root)
+    }
     const stream = yield* fs.readFileString(path.join(root, 'reports', 'mutation-stream.jsonl'))
     const unsharded = verdictsOfStream(stream)
     const ids = Arr.sort(Arr.dedupe(unsharded.map((verdict) => verdict.id)), Order.String)

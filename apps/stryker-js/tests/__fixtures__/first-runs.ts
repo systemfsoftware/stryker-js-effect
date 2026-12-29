@@ -3,6 +3,7 @@ import type { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as S from 'effect/Schema'
 
@@ -10,20 +11,21 @@ import { childEventsOf, childFailureDetailOf, runBuiltCli, withTemporaryConfig }
 import {
   BakedCompileFirstRunMeta,
   COMPILE_BAKED_NAMES,
-  COMPILE_BASE_TSCONFIG_FILE,
-  COMPILE_BASE_TSCONFIG_SOURCE,
   COMPILE_CHECKER_PLUGIN,
-  COMPILE_EXTENDS_TSCONFIG_SOURCE,
-  COMPILE_OTHER_FILE,
-  COMPILE_OTHER_SOURCE,
-  COMPILE_OTHER_TEST_SOURCE,
   compileConfigSourceOf,
-  compileTwoModuleConfigSourceOf,
+  type CompilePreparedName,
 } from './compile-error-reuse.fixture.js'
-import { copyTemplateInto, firstRunMetaPath, firstRunProjectPath, writeFilesTo } from './fixture-store.js'
+import {
+  copyTemplateInto,
+  firstRunMetaPath,
+  firstRunProjectPath,
+  PreparedRunError,
+  saveFirstRunProject,
+} from './fixture-store.js'
 import { bakeIncrementalFirstRuns } from './incremental-reuse.fixture.js'
 import { bakeLockfileFirstRuns } from './lockfile-closure.fixture.js'
 import { bakeProgressStreamFirstRuns } from './progress-stream-file.fixture.js'
+import { bakeShardMergeDefault, bakeShardPlanHead, bakeShardRunVerdict } from './shard-shared.fixture.js'
 import { bakeWorkspaceFirstRuns } from './workspace-package-exports-reuse.fixture.js'
 
 const startupsOf = (events: ReadonlyArray<RunEvent.RunEvent>, role: RunEvent.WorkerRole): number =>
@@ -40,7 +42,7 @@ type FixtureServices =
   | ChildProcessSpawner.ChildProcessSpawner
 
 const runCompileProject = (
-  name: string,
+  name: CompilePreparedName,
   project: string,
   temporaryConfig: Options.PartialStrykerOptions | undefined,
 ): Effect.Effect<typeof BakedCompileFirstRunMeta.Type, never, FixtureServices> =>
@@ -74,7 +76,7 @@ const runCompileProject = (
   }).pipe(Effect.orDie)
 
 const bakeCompileProject = (
-  name: string,
+  name: CompilePreparedName,
   build: (project: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>,
   temporaryConfig?: (project: string) => Options.PartialStrykerOptions,
 ): Effect.Effect<void, never, FixtureServices> =>
@@ -94,6 +96,7 @@ const bakeCompileProject = (
     }
     const metaText = yield* S.encodeEffect(S.fromJsonString(BakedCompileFirstRunMeta))(meta)
     yield* fs.writeFileString(firstRunMetaPath(name), metaText)
+    yield* saveFirstRunProject(name)
   }).pipe(Effect.orDie)
 
 const defaultRunCliOptions = (project: string): Options.PartialStrykerOptions => ({
@@ -114,38 +117,15 @@ const bakeCompileErrorFirstRuns = Effect.gen(function*() {
   const path = yield* Path.Path
   yield* bakeCompileProject(COMPILE_BAKED_NAMES.default, () => Effect.void, defaultRunCliOptions)
   yield* bakeCompileProject(
-    COMPILE_BAKED_NAMES.extends,
-    (project) =>
-      writeFilesTo(project, [
-        [COMPILE_BASE_TSCONFIG_FILE, COMPILE_BASE_TSCONFIG_SOURCE],
-        ['tsconfig.json', COMPILE_EXTENDS_TSCONFIG_SOURCE],
-      ]),
-    defaultRunCliOptions,
-  )
-  yield* bakeCompileProject(
     COMPILE_BAKED_NAMES.configured,
     (project) =>
       fs.writeFileString(path.join(project, 'stryker.config.mjs'), compileConfigSourceOf(project)).pipe(Effect.orDie),
-  )
-  yield* bakeCompileProject(
-    COMPILE_BAKED_NAMES.twoModule,
-    (project) =>
-      Effect.gen(function*() {
-        yield* writeFilesTo(project, [
-          [COMPILE_OTHER_FILE, COMPILE_OTHER_SOURCE],
-          ['test/other.test.mjs', COMPILE_OTHER_TEST_SOURCE],
-        ])
-        yield* fs.writeFileString(path.join(project, 'stryker.config.mjs'), compileTwoModuleConfigSourceOf(project))
-          .pipe(
-            Effect.orDie,
-          )
-      }),
   )
 }).pipe(Effect.orDie)
 
 export const bakeFirstRuns: Effect.Effect<
   void,
-  never,
+  PreparedRunError | PlatformError,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > = Effect.gen(function*() {
   yield* bakeCompileErrorFirstRuns
@@ -153,4 +133,7 @@ export const bakeFirstRuns: Effect.Effect<
   yield* bakeProgressStreamFirstRuns
   yield* bakeLockfileFirstRuns
   yield* bakeIncrementalFirstRuns
+  yield* bakeShardPlanHead
+  yield* bakeShardRunVerdict
+  yield* bakeShardMergeDefault
 })
