@@ -234,7 +234,7 @@ layer(platformLayer)('the published report contract', (it) => {
     yield* expect(row.source()).toEqual(committed)
   })
 
-  it('the published document carries the product break threshold on the thresholds definition', function*({ expect }) {
+  it('Should_CarryBreakThreshold_When_PublishedReportDocumentIsRead', function*({ expect }) {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const root = yield* path.fromFileUrl(new URL('../../../', import.meta.url))

@@ -93,7 +93,7 @@ const patternAstAnnotation =
 const patternAstBudget = "{ maxDepth: 6, depthSize: 'small' }"
 
 describe('effect-schema-declarations', () => {
-  it('Should_Register_The_Descriptor', function*({ expect }) {
+  it('Should_RegisterTheDescriptor_When_IgnorerIsDefined', function*({ expect }) {
     yield* expect(descriptor.name).toBe('effect-schema-declarations')
   })
 })

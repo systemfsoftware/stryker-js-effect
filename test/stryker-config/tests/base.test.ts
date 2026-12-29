@@ -22,7 +22,7 @@ const configUrl = pathToFileURL(join(pluginDir, 'stryker.config.js')).href
 const installedHref = (name: string): string => pathToFileURL(join(pluginDir, 'node_modules', name, 'index.js')).href
 
 describe('sharedConfig.incrementalSources', () => {
-  it('matches the restored shard reports and no report Stryker writes itself', function*({ expect }) {
+  it('Should_MatchRestoredShardReportsOnly_When_ReadingShardReports', function*({ expect }) {
     const project = realTempDir('stryker-config-reports-')
     const reports = join(project, 'reports')
     mkdirSync(reports, { recursive: true })
@@ -40,12 +40,12 @@ describe('sharedConfig.incrementalSources', () => {
 })
 
 describe('installedPlugin', () => {
-  it('resolves a specifier from the config dir node_modules', function*({ expect }) {
+  it('Should_ResolveSpecifierFromConfigDirNodeModules_When_Resolving', function*({ expect }) {
     const resolved = pluginNames.map((name) => installedPlugin(name, configUrl))
     yield* expect(resolved).toEqual(pluginNames.map(installedHref))
   })
 
-  it('ignores the package self-reference in favor of the installed copy', function*({ expect }) {
+  it('Should_IgnorePackageSelfReference_When_InstalledCopyExists', function*({ expect }) {
     const host = join(root, 'self-ref-host')
     mkdirSync(join(host, 'node_modules', 'fixture-alpha'), { recursive: true })
     writeFileSync(join(host, 'package.json'), JSON.stringify({ name: 'fixture-alpha', exports: { '.': './own.js' } }))

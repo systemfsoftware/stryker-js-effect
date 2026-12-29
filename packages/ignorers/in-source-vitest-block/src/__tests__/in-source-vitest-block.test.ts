@@ -9,7 +9,7 @@ if (ignorer === undefined) {
 }
 
 describe('in-source-vitest-block', () => {
-  it('Should_Register_The_Descriptor', function*({ expect }) {
+  it('Should_RegisterTheDescriptor_When_IgnorerIsDefined', function*({ expect }) {
     yield* expect(ignorer.name).toBe('in-source-vitest-block')
   })
 })

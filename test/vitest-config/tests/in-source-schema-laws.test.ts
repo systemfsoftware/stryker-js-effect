@@ -41,7 +41,7 @@ const fixtureRun = runFixture()
 const outcomesByModule = Effect.promise(() => fixtureRun)
 
 describe('inSourceSchemaLaws', () => {
-  it("runs each exported schema's round-trip laws in its own module and nowhere else", function*({ expect }) {
+  it('Should_RunExportedSchemaLawsInOwnModule_When_ModulesAreCollected', function*({ expect }) {
     const byModule = yield* outcomesByModule
     yield* expect({ pair: byModule['src/pair.schema.ts'], consumer: byModule['src/consumer.test.ts'] }).toEqual({
       pair: ['∀x_AlphaEnc_=x: passed', '∀x_Alpha_=x: passed', '∀x_BetaEnc_=x: passed', '∀x_Beta_=x: passed'],
@@ -49,7 +49,7 @@ describe('inSourceSchemaLaws', () => {
     })
   })
 
-  it('collects a module with its own in-source block once, with both suites', function*({ expect }) {
+  it('Should_CollectModuleWithInSourceBlockOnce_When_BothSuitesExist', function*({ expect }) {
     const byModule = yield* outcomesByModule
     yield* expect(byModule['src/refined.schema.ts']).toEqual([
       '∀n_Gamma_⊭Fraction: passed',
@@ -58,7 +58,7 @@ describe('inSourceSchemaLaws', () => {
     ])
   })
 
-  it('materializes a declared recursion budget so the recursion laws pass', function*({ expect }) {
+  it('Should_MaterializeRecursionBudget_When_RecursionLawsRun', function*({ expect }) {
     const byModule = yield* outcomesByModule
     yield* expect(byModule['src/expr.schema.ts']).toEqual([
       '∀s_ExprDeepShare_≠Zero: passed',
@@ -70,7 +70,7 @@ describe('inSourceSchemaLaws', () => {
     ])
   })
 
-  it('makes a test entry of exactly the modules that export a schema or are test files', function*({ expect }) {
+  it('Should_MakeTestEntryOfSchemaOrTestModules_When_Collecting', function*({ expect }) {
     const byModule = yield* outcomesByModule
     yield* expect(Object.keys(byModule).toSorted()).toEqual([
       'src/consumer.test.ts',

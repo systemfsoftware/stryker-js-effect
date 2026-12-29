@@ -146,7 +146,7 @@ describe('withSourceFirst', () => {
 describe('sourceExports', () => {
   const config = sourceExports({ dtsExt: '.d.mts' })
 
-  it('declares the source condition as devExports', function*({ expect }) {
+  it('Should_DeclareSourceConditionAsDevExports_When_Configured', function*({ expect }) {
     yield* expect(config.devExports).toEqual('@systemfsoftware/source')
   })
 
@@ -157,7 +157,7 @@ describe('sourceExports', () => {
     yield* expect(actual).toEqual(row.expected)
   })
 
-  it('mapping twice equals mapping once', function*({ expect }) {
+  it('Should_MapTwiceLikeOnce_When_Mapping', function*({ expect }) {
     const once = config.customExports({ ...idempotenceManifest })
     const twice = config.customExports({ ...once })
     yield* expect(once).toEqual(idempotenceExpected)

@@ -79,6 +79,7 @@ catalogs:
 overrides:
   "@effect/tsgo": "catalog:"
   "@opentelemetry/api": "1.9.1"
+  "@systemfsoftware/oxlint-plugin-test-discipline": 11.0.0-beta.8
 # Three days (minutes); the same in every systemfsoftware repo, so producer and consumer gates agree.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:

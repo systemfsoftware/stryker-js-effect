@@ -1179,7 +1179,7 @@ layer(platformLayer)('the released contract documents bound what the workspace m
     yield* expect(failure.reason).toMatch(row.reason)
   })
 
-  it('the committed contract documents keep every ground the released ones hold', function*({ expect }) {
+  it('Should_KeepEveryReleasedGround_When_ContractDocumentsAreCommitted', function*({ expect }) {
     const root = yield* repositoryRootOf()
     const workspace = yield* readWorkspace(root)
     const shipping = yield* readContractShippingPackages(root)
@@ -1203,7 +1203,7 @@ layer(platformLayer)('the released contract documents bound what the workspace m
     })).toEqual('HistoryTruncated')
   })
 
-  it('the version main declares is read where HEAD forked from origin/main', function*({ expect }) {
+  it('Should_ReadDeclaredVersion_When_HeadForkedFromOriginMain', function*({ expect }) {
     const root = yield* forkedRepository()
     const mainVersion = yield* Effect.gen(function*() {
       const mainBase = yield* readMainBase(root)
@@ -1213,7 +1213,7 @@ layer(platformLayer)('the released contract documents bound what the workspace m
     yield* expect(mainVersion).toEqual('1.2.0')
   })
 
-  it('a version commit that is the root of a full history is the released baseline', function*({ expect }) {
+  it('Should_TreatRootVersionCommitAsBaseline_When_HistoryIsFull', function*({ expect }) {
     const root = yield* releasedRepository(['1.2.0'])
     const picked = yield* Effect.gen(function*() {
       const picked = yield* pickVersionCommit(root)
@@ -1259,7 +1259,7 @@ layer(platformLayer)('the released contract documents bound what the workspace m
     })
   })
 
-  it('a checkout without origin/main is refused with the fetch that restores it', function*({ expect }) {
+  it('Should_RefuseCheckoutWithoutOriginMain_When_FetchCannotRestoreIt', function*({ expect }) {
     const root = yield* repositoryWithoutMain()
     const rendered = yield* Effect.map(readWorkspace(root), (workspace) =>
       Result.match(workspace, {
@@ -1277,7 +1277,7 @@ layer(platformLayer)('the released contract documents bound what the workspace m
     yield* expect(rendered.slice(4)).toEqual(['  next: git fetch origin main'])
   })
 
-  it('a changeset the ledger already lists is not a pending intent', function*({ expect }) {
+  it('Should_IgnoreListedChangeset_When_ComputingPendingIntents', function*({ expect }) {
     const inventory = {
       files: [
         { name: 'listed-intent.md', markdown: '---\n"@systemfsoftware/stryker-js": major\n---\n' },

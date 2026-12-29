@@ -193,7 +193,7 @@ describe('testIgnorer without runner globals', () => {
     })
   })
 
-  it('a recording subject sees ancestors excluding the node itself, nearest-first', async () => {
+  it('Should_RecordAncestorsNearestFirst_When_SubjectRecords', async () => {
     let captured: readonly Node[] | undefined
     const recorder: Ignorer = {
       name: 'recorder',
@@ -222,7 +222,7 @@ describe('testIgnorer without runner globals', () => {
 })
 
 describe('testIgnorer registration', () => {
-  it('registers one test per case under the subject name; a sabotage case fails alone', async () => {
+  it('Should_RegisterOneTestPerCase_When_SabotageCaseFails', async () => {
     let suite: string | undefined
     const titles: string[] = []
     let greenFn: (() => Promise<void>) | undefined

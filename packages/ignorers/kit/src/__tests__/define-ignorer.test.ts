@@ -107,7 +107,7 @@ describe('defineIgnorer', () => {
     yield* expect(ignorer.shouldIgnore(row.node, [])).toBe(row.expected)
   })
 
-  it('context accessors narrow the parent, search the chain, and expose it by reference', function*({ expect }) {
+  it('Should_NarrowParentAndSearchChain_When_ContextAccessorsRun', function*({ expect }) {
     const call = callExpression(identifier('f'), [])
     const guard = ifStatement(call, identifier('body'))
     const chain: Node[] = [call, guard]
@@ -129,7 +129,7 @@ describe('defineIgnorer', () => {
     })
   })
 
-  it('ancestorIf returns the nearest matching chain member', function*({ expect }) {
+  it('Should_ReturnNearestMatchingChainMember_When_AncestorIfRuns', function*({ expect }) {
     const near = callExpression(identifier('near'), [])
     const far = callExpression(identifier('far'), [])
     const { ignorer, seen } = contextRecorder()
@@ -137,7 +137,7 @@ describe('defineIgnorer', () => {
     yield* expect(seen().ancestorIf('CallExpression')).toBe(near)
   })
 
-  it('compiles to the wire shape', function*({ expect }) {
+  it('Should_CompileToWireShape_When_IgnorerIsDefined', function*({ expect }) {
     const ignorer = defineIgnorer({ name: 't', visitors: { Literal: () => 'R' } })
     yield* expect({ name: ignorer.name, reason: ignorer.shouldIgnore(stringLiteral('x'), []) }).toEqual({
       name: 't',
