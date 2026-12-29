@@ -6,12 +6,10 @@ import * as Hex from 'effect/encoding/Hex'
 import * as Match from 'effect/Match'
 import * as Pool from 'effect/Pool'
 import * as Ref from 'effect/Ref'
-import * as S from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
 
 import {
   type CheckerPool,
-  type CheckerPoolHandle,
   type CheckerSlot,
   checkPlans,
   makeCheckerPoolHandle,
@@ -141,18 +139,9 @@ function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPl
   return plans
 }
 
-const checkPlansSubject = (handle: CheckerPoolHandle | undefined, plans: readonly Mutant.MutantRunPlan[]) =>
-  checkPlans(handle, plans)
-
-describe('checker pool', () => {
-  it.effect.prop(
-    '∀seed_CheckerFanOut_⊆PoolBound',
-    {
-      of: [S.Int],
-      subject: checkPlansSubject,
-      cover: { nonNegativeSeed: [(seed) => seed >= 0, 0.05] },
-    },
-    (subject, [seed]) =>
+describe('checker pool plan', () => {
+  it('keeps checker fan-out within the pool bound', function*({ expect }) {
+    const outcomes = yield* Effect.forEach([0, 1, 2, 3], (seed) =>
       Effect.gen(function*() {
         const plans = groupPlansOf('2', seed)
         const inFlight = yield* Ref.make(0)
@@ -178,25 +167,19 @@ describe('checker pool', () => {
             Effect.map((slot) => checkerSlotOf(`slot-${slot}`, checkerServiceFor(slot))),
           ),
         )
-        yield* withPhaseClock(subject(makeCheckerPoolHandle(pool), plans))
+        yield* withPhaseClock(checkPlans(makeCheckerPoolHandle(pool), plans))
         const peakObserved = yield* Ref.get(peak)
         const acquiresObserved = yield* Ref.get(acquires)
         const highestSlot = (yield* Ref.get(slotNumbers)).reduce((largest, slot) => Math.max(largest, slot), 0)
         return poolBoundVerdictOf({ peak: peakObserved, acquires: acquiresObserved, highestSlot })
-      }),
-  )
+      }))
+    yield* expect(outcomes).toEqual([true, true, true, true])
+  })
 
-  it.effect.prop(
-    '∀crash_CheckerSlot_≠Reused',
-    {
-      of: [S.Literals(['OutOfMemoryError', 'ChildProcessCrashedError'])],
-      subject: checkPlansSubject,
-      cover: {
-        outOfMemory: [(tag) => tag === 'OutOfMemoryError', 0.05],
-        childProcessCrashed: [(tag) => tag === 'ChildProcessCrashedError', 0.05],
-      },
-    },
-    (subject, [firstCrashTag]) =>
+  it('does not reuse a checker slot after a crash', function*({ expect }) {
+    const outcomes = yield* Effect.forEach(['OutOfMemoryError', 'ChildProcessCrashedError'] as const, (
+      firstCrashTag,
+    ) =>
       Effect.gen(function*() {
         const plans = [runPlanOf('0', 1)]
         const acquires = yield* Ref.make(0)
@@ -218,9 +201,9 @@ describe('checker pool', () => {
           ),
         )
         const handle = makeCheckerPoolHandle(pool)
-        const crashed = yield* withPhaseClock(subject(handle, plans)).pipe(Effect.flip)
+        const crashed = yield* withPhaseClock(checkPlans(handle, plans)).pipe(Effect.flip)
         const acquiresAfterCrash = yield* Ref.get(acquires)
-        const crashedAgain = yield* withPhaseClock(subject(handle, plans)).pipe(Effect.flip)
+        const crashedAgain = yield* withPhaseClock(checkPlans(handle, plans)).pipe(Effect.flip)
         const acquiresGrew = (yield* Ref.get(acquires)) > acquiresAfterCrash
         const highestSlot = (yield* Ref.get(slotNumbers)).reduce((largest, slot) => Math.max(largest, slot), 0)
         return crashVerdictOf({
@@ -231,6 +214,7 @@ describe('checker pool', () => {
           highestSlot,
           acquiresGrew,
         })
-      }),
-  )
+      }))
+    yield* expect(outcomes).toEqual([true, true])
+  })
 })

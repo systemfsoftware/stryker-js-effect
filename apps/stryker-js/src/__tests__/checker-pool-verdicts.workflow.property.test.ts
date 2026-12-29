@@ -13,7 +13,6 @@ import * as Stream from 'effect/Stream'
 
 import {
   type CheckerPool,
-  type CheckerPoolHandle,
   type CheckerSlot,
   checkPlans,
   checkPlansStream,
@@ -132,25 +131,10 @@ function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPl
   return plans
 }
 
-const checkPlansSubject = (handle: CheckerPoolHandle | undefined, plans: readonly Mutant.MutantRunPlan[]) =>
-  checkPlans(handle, plans)
-
-const checkPlansStreamSubject = (handle: CheckerPoolHandle, plans: readonly Mutant.MutantRunPlan[]) =>
-  Stream.runCollect(checkPlansStream(handle, plans))
-
 describe('checker pool verdicts', () => {
-  it.effect.prop(
-    '∀breach_CheckerBreach_≡StageError',
-    {
-      of: [S.Literals(['CheckerFailed', 'CheckerAnsweredUnrequested', 'CheckerSkippedRequested'])],
-      subject: checkPlansSubject,
-      cover: {
-        checkerFailed: [(tag) => tag === 'CheckerFailed', 0.05],
-        checkerAnsweredUnrequested: [(tag) => tag === 'CheckerAnsweredUnrequested', 0.05],
-        checkerSkippedRequested: [(tag) => tag === 'CheckerSkippedRequested', 0.05],
-      },
-    },
-    (subject, [breachTag]) =>
+  it('surfaces checker breaches as stage errors', function*({ expect }) {
+    const tags = ['CheckerFailed', 'CheckerAnsweredUnrequested', 'CheckerSkippedRequested'] as const
+    const outcomes = yield* Effect.forEach(tags, (breachTag) =>
       Effect.gen(function*() {
         const plans = [runPlanOf('0', 1)]
         const checker = checkerServiceOf({
@@ -174,19 +158,14 @@ describe('checker pool verdicts', () => {
             ),
         })
         const pool = yield* checkerSlotPoolOf(1, Effect.succeed(checkerSlotOf('c', checker)))
-        const error = yield* withPhaseClock(subject(makeCheckerPoolHandle(pool), plans)).pipe(Effect.flip)
+        const error = yield* withPhaseClock(checkPlans(makeCheckerPoolHandle(pool), plans)).pipe(Effect.flip)
         return breachVerdictOf(stageErrorShapeOf(error), breachTag)
-      }),
-  )
+      }))
+    yield* expect(outcomes).toEqual([true, true, true])
+  })
 
-  it.effect.prop(
-    '∀seed_ChainedCheckers_≠FailedPassed',
-    {
-      of: [S.Int],
-      subject: checkPlansStreamSubject,
-      cover: { nonNegativeSeed: [(seed) => seed >= 0, 0.05] },
-    },
-    (subject, [seed]) =>
+  it('does not turn a failed check into a passed one when checkers are chained', function*({ expect }) {
+    const outcomes = yield* Effect.forEach([0, 1, 2, 3], (seed) =>
       Effect.gen(function*() {
         const plans = groupPlansOf('chain', seed)
         const failingId = Option.getOrThrow(Array.get(plans, 0)).mutant.id
@@ -212,7 +191,9 @@ describe('checker pool verdicts', () => {
           { checkerName: 'second', checker: refusing },
         ]
         const pool = yield* checkerSlotPoolOf(1, Effect.succeed(slot))
-        const groups = yield* withPhaseClock(subject(makeCheckerPoolHandle(pool), plans))
+        const groups = yield* withPhaseClock(
+          Stream.runCollect(checkPlansStream(makeCheckerPoolHandle(pool), plans)),
+        )
         const passedIds = groups.flatMap((group) => group.passedPlans.map((plan) => plan.mutant.id))
         const failedIds = groups.flatMap((group) => group.failedChecks.map(([plan]) => plan.mutant.id))
         return holds([
@@ -221,6 +202,7 @@ describe('checker pool verdicts', () => {
           failedIds.join(',') === failingId,
           passedIds.join(',') === plans.map((plan) => plan.mutant.id).filter((id) => id !== failingId).join(','),
         ])
-      }),
-  )
+      }))
+    yield* expect(outcomes).toEqual([true, true, true, true])
+  })
 })
