@@ -90,8 +90,8 @@ const capturingLogger = (logs: Array<string>): Layer.Layer<never> =>
   ])
 
 const FIXTURES = new URL('./lockfile-closure/', import.meta.url)
-const LIVE_LOCKFILE = new URL('../../../pnpm-lock.yaml', import.meta.url)
-const MUTATION_WORKFLOW = new URL('../../../.github/workflows/mutation.yml', import.meta.url)
+const LIVE_LOCKFILE = new URL('../../../../pnpm-lock.yaml', import.meta.url)
+const MUTATION_WORKFLOW = new URL('../../../../.github/workflows/mutation.yml', import.meta.url)
 
 export const fixtureTextOf = (relative: string): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
