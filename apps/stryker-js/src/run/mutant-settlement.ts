@@ -48,7 +48,6 @@ import {
   type SubsumptionRuling,
 } from '../modules/planning.js'
 import { type IncrementalReuse, readIncrementalReuse } from '../modules/planning.js'
-import { optionalField } from '../modules/planning.js'
 import { MutationReporting } from '../modules/reporting.js'
 import { offerReporterEvent, withPhaseSpan } from '../modules/reporting.js'
 import { RunEvents } from '../modules/reporting.js'
