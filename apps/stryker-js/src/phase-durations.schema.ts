@@ -27,6 +27,10 @@ export const checkerBusyIntervalOf = (reading: CheckerBusyReading): CheckerBusyI
   endMs: Math.max(reading.startMs, reading.endMs),
 })
 
+/**
+ * The measure of the union of the intervals: order-independent, unchanged by duplicating intervals or by splitting
+ * one at an exact millisecond, and between the longest interval and the sum of their lengths.
+ */
 export const checkerBusyMsOf = (intervals: readonly CheckerBusyInterval[]): number =>
   [...intervals]
     .sort((left, right) => left.startMs - right.startMs)
