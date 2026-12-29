@@ -2,6 +2,7 @@ import * as Boolean from 'effect/Boolean'
 import type * as Cause from 'effect/Cause'
 import * as Clock from 'effect/Clock'
 import * as Context from 'effect/Context'
+import type * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
@@ -464,7 +465,7 @@ const emitMachineModeOutput = Effect.fn(SpanTaxonomy.Spans.runEventStreamEmitMac
 export interface RunEventStreamPort {
   readonly createRunEventStream: (
     resolved: ResolvedModeInput,
-  ) => Effect.Effect<RunEventStream, never, Stdio.Stdio | RunEventDrain>
+  ) => Effect.Effect<RunEventStream, never, SecureRandom.SecureRandom | Stdio.Stdio | RunEventDrain>
   readonly emitNullScoreVerdict: <Config = unknown>(
     params: EmitNullScoreVerdictOptions<Config>,
   ) => Effect.Effect<void>
@@ -510,7 +511,7 @@ export const makeRunEventStream = Effect.fn(SpanTaxonomy.Spans.runEventStreamMak
     const stdio = yield* Stdio.Stdio
     const drain = yield* RunEventDrain
     const startedAt = yield* Clock.currentTimeMillis
-    const runId = generateRunId(DateTime.makeUnsafe(startedAt))
+    const runId = yield* generateRunId(DateTime.makeUnsafe(startedAt))
     const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
     const stateRef = yield* Ref.make<FramingState>(initialFramingState(resolved))
     const lifecycleRef = yield* SynchronizedRef.make<RunEventStreamLifecycle>({

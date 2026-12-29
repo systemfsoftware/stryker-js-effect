@@ -1,5 +1,5 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
-import { Engine, ImportClosure, type SourceParser } from '@systemfsoftware/stryker-js'
+import { Engine, ImportClosure } from '@systemfsoftware/stryker-js'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
@@ -91,7 +91,7 @@ const removeDirectory = (root: string): Effect.Effect<void, never, FileSystem.Fi
 const observe = (
   root: string,
   files: FixtureFiles,
-): Effect.Effect<ClosureObservation, PlatformError, FileSystem.FileSystem | Path.Path | SourceParser.SourceParser> =>
+): Effect.Effect<ClosureObservation, PlatformError, Engine.EnginePorts> =>
   Effect.gen(function*() {
     const path = yield* Path.Path
     const analysis = yield* ImportClosure.analyzeImportClosure({

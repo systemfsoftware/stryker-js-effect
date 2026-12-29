@@ -1,4 +1,4 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Options } from '@systemfsoftware/stryker-js-plugin-interface'
@@ -16,6 +16,7 @@ const FILE_AND_PATH = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
 const FILE_PORTS = Layer.mergeAll(
   FILE_AND_PATH,
+  NodeCrypto.layerDigest,
   NodeChildProcessSpawner.layer.pipe(Layer.provide(FILE_AND_PATH)),
 )
 

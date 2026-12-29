@@ -1,8 +1,7 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Context from 'effect/Context'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Match from 'effect/Match'
@@ -45,7 +44,9 @@ interface GitRun {
   readonly exitCode: number
 }
 
-type GitEnv = ChildProcessSpawner.ChildProcessSpawner | Path.Path | Scope.Scope
+type GitEnv = ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | Path.Path | Scope.Scope
+
+const encoder = new TextEncoder()
 
 /**
  * Pins the output parseHunks reads, whatever the user's git config says: colour, an external
@@ -214,8 +215,8 @@ const readUntracked = (cwd: string): Effect.Effect<ReadonlyArray<string>, GitDif
     (stdout) => stdout.split('\n').map((line) => line.trim()).filter((line) => line.length > 0),
   )
 
-const digestOfEntries = (entries: ReadonlyArray<readonly [string, string]>): string =>
-  bytesToHex(sha256(utf8ToBytes(entries.map(([path, digest]) => `${path}\u0000${digest}`).sort().join('\n'))))
+const digestInputOf = (entries: ReadonlyArray<readonly [string, string]>): string =>
+  entries.map(([path, digest]) => `${path}\u0000${digest}`).sort().join('\n')
 
 const toplevelOf = (cwd: string): Effect.Effect<string, GitCommandFailed, GitEnv> =>
   Effect.map(readOutput(cwd, ['rev-parse', '--show-toplevel']), (stdout) => stdout.trim())
@@ -248,7 +249,11 @@ const sourceDigestOf = (input: GitSourceDigestInput): Effect.Effect<string, GitC
     const root = yield* toplevelOf(input.cwd)
     const ordered = [...input.paths].sort()
     const digests = yield* hashPathsOf(root, ordered)
-    return digestOfEntries(Arr.zip(ordered, digests).map(([path, digest]) => [path, digest] as const))
+    const digest = yield* Digest.Digest
+    return yield* digest.digestHex(
+      Digest.sha256,
+      encoder.encode(digestInputOf(Arr.zip(ordered, digests).map(([path, digest]) => [path, digest] as const))),
+    )
   })
 
 const changedSince = (input: GitDiffInput): Effect.Effect<GitDiffResult, GitDiffError, GitEnv> =>
@@ -263,16 +268,22 @@ const changedSince = (input: GitDiffInput): Effect.Effect<GitDiffResult, GitDiff
 export class GitDiff extends Context.Service<GitDiff, GitDiffShape>()(
   '@systemfsoftware/stryker-js/git-diff.service/GitDiff',
 ) {
-  static readonly layer: Layer.Layer<GitDiff, never, ChildProcessSpawner.ChildProcessSpawner | Path.Path> = Layer
+  static readonly layer: Layer.Layer<
+    GitDiff,
+    never,
+    ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | Path.Path
+  > = Layer
     .effect(
       GitDiff,
       Effect.gen(function*() {
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        const digestService = yield* Digest.Digest
         const path = yield* Path.Path
         const spawning = <A, E>(effect: Effect.Effect<A, E, GitEnv>): Effect.Effect<A, E> =>
           Effect.scoped(
             effect.pipe(
               Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+              Effect.provideService(Digest.Digest, digestService),
               Effect.provideService(Path.Path, path),
             ),
           )

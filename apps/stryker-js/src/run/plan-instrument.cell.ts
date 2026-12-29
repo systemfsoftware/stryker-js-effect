@@ -2,6 +2,7 @@ import { Cell, Sandwich } from '@systemfsoftware/effect-cell-types'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import type { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
 import type { Mutant, Options } from '@systemfsoftware/stryker-js-plugin-interface'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 
 import { StageError } from '../modules/core.js'
@@ -63,7 +64,7 @@ export const planInstrumentCell: Cell.Cell<
   PrepareForInstrument,
   PlanInstrumentDone,
   StageError,
-  PhaseClock | RunEnvironment | ProjectFiles | RunEvents
+  Digest.Digest | PhaseClock | RunEnvironment | ProjectFiles | RunEvents
 > = Sandwich.named(SpanTaxonomy.Spans.instrument.name)(readPlanInstrument).decide(planInstrumentation).write({
   InPlaceInstrument: (_decision, raw) => writePlanInstrument(raw),
   EphemeralInstrument: (_decision, raw) => writePlanInstrument(raw),

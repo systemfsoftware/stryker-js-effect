@@ -1,7 +1,8 @@
+import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
 import type { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 
 import { stockOptions } from './__fixtures__/instrument.js'
 
@@ -15,7 +16,7 @@ const Feature = makeFeature({ it })
 
 Feature('Marking which mutants a dry run can probe')
   .live('parses real source with the oxc parser loaded at run time')
-  .withLayer(Layer.empty)
+  .withLayer(NodeCrypto.layerDigest)
   .body(({ scenarioOutline }) => {
     scenarioOutline(
       'The <mutator> mutants of <site> carry their probe state',

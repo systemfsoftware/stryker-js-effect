@@ -108,13 +108,15 @@ interface EngineRun {
   readonly context: Context.Context<RunStageServices>
 }
 
-const serveEnvironment = (basePath: string, startedAt: number): RunEnvironmentShape => ({
-  runId: generateRunId(DateTime.makeUnsafe(startedAt)),
-  resolvedMode: HEADLESS_MODE,
-  runStartedAt: startedAt,
-  basePath,
-  builtinReporters: { html: HtmlReporter.makeHtmlReporter },
-  allowConsoleColors: false,
+const serveEnvironment = Effect.fnUntraced(function*(basePath: string, startedAt: number) {
+  return {
+    runId: yield* generateRunId(DateTime.makeUnsafe(startedAt)),
+    resolvedMode: HEADLESS_MODE,
+    runStartedAt: startedAt,
+    basePath,
+    builtinReporters: { html: HtmlReporter.makeHtmlReporter },
+    allowConsoleColors: false,
+  } satisfies RunEnvironmentShape
 })
 
 const describe = (failure: FailureLike, fallback: string): string =>
@@ -158,7 +160,7 @@ const withEngine = <A, E>(
       Effect.mapError(() => ServeError.make({ reason: 'cannot resolve the working directory' })),
     )
     const startedAt = yield* Clock.currentTimeMillis
-    const env = serveEnvironment(basePath, startedAt)
+    const env = yield* serveEnvironment(basePath, startedAt)
     const events = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
     const consumer = yield* Stream.fromQueue(events).pipe(Stream.runForEach(consume), Effect.forkChild)
     const run = Effect.scoped(

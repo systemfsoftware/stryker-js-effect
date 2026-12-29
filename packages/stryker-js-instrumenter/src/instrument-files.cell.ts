@@ -1,6 +1,7 @@
 import { Cell, Sandwich } from '@systemfsoftware/effect-cell-types'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 
@@ -73,7 +74,7 @@ const skippedOnlyResult = (raw: InstrumentFilesRaw): InstrumentResult =>
 
 const readInstrumentFiles = Effect.fn(SpanTaxonomy.Spans.instrumentReadFiles.name)(function*(
   input: InstrumentFilesInput,
-): Effect.fn.Return<InstrumentFilesRaw, InstrumentError> {
+): Effect.fn.Return<InstrumentFilesRaw, InstrumentError, Digest.Digest> {
   const outcomes = yield* Effect.forEach(
     input.files,
     (file) => fileOutcome({ registry: input.registry, file }),
@@ -101,13 +102,14 @@ const readInstrumentFiles = Effect.fn(SpanTaxonomy.Spans.instrumentReadFiles.nam
   }
 })
 
-export const instrumentFilesCell: Cell.Cell<InstrumentFilesInput, InstrumentResult, InstrumentError, never> = Sandwich
-  .named('stryker.instrument.files')(
-    (input: InstrumentFilesInput) => readInstrumentFiles(input),
-  )
-  .decide(admitInstrumentFiles)
-  .write({
-    InstrumentFilesAdmitted: (_admitted, raw) => instrumentedResult(raw),
-    InstrumentFilesSkippedOnly: (_skipped, raw) => Effect.succeed(skippedOnlyResult(raw)),
-    CommandRejected: ({ issue }) => Effect.fail(InstrumentError.make({ message: issue, cause: new Error(issue) })),
-  })
+export const instrumentFilesCell: Cell.Cell<InstrumentFilesInput, InstrumentResult, InstrumentError, Digest.Digest> =
+  Sandwich
+    .named('stryker.instrument.files')(
+      (input: InstrumentFilesInput) => readInstrumentFiles(input),
+    )
+    .decide(admitInstrumentFiles)
+    .write({
+      InstrumentFilesAdmitted: (_admitted, raw) => instrumentedResult(raw),
+      InstrumentFilesSkippedOnly: (_skipped, raw) => Effect.succeed(skippedOnlyResult(raw)),
+      CommandRejected: ({ issue }) => Effect.fail(InstrumentError.make({ message: issue, cause: new Error(issue) })),
+    })
