@@ -25,6 +25,7 @@ const journeyFiles = [
   'tests/enterprise-runner-resilience.integration.test.ts',
   'tests/failing-run.integration.test.ts',
   'tests/mutation-run.integration.test.ts',
+  'tests/run-agreement.integration.test.ts',
   'tests/svelte-app.integration.test.ts',
   'tests/typescript-checker.integration.test.ts',
   'tests/vitest-nested-describe.integration.test.ts',
