@@ -24,10 +24,16 @@ export const STRYKER_BIN = decodeURIComponent(new URL('../../dist/main.mjs', imp
 
 const CLOSURE_ONLY_RUNNER_PLUGIN = new URL('./closure-only-runner/index.mjs', import.meta.url).href
 
+const encodeJsonText = (value: S.Json): string =>
+  Option.getOrThrowWith(
+    S.encodeOption(S.fromJsonString(S.Json))(value),
+    () => new Error('workspace fixture value must encode as JSON'),
+  )
+
 export const MODULE_REPORTING_RUNNER = "testRunner: 'vm',\n  coverageAnalysis: 'perTest',"
 
 export const CLOSURE_ONLY_RUNNER = `testRunner: { plugin: ${
-  JSON.stringify(CLOSURE_ONLY_RUNNER_PLUGIN)
+  encodeJsonText(CLOSURE_ONLY_RUNNER_PLUGIN)
 } },\n  coverageAnalysis: 'off',`
 
 export const configOf = (runner: string): string =>

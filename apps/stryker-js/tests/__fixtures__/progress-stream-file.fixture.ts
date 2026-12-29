@@ -61,12 +61,18 @@ export const CASED_DEFAULT_CONFIG = `export default ${
   settingsOf(CONFIGURED_STREAM, `test -f ${CASED_DEFAULT_STREAM}`)
 }\n`
 
+const encodeJsonText = (value: S.Json): string =>
+  Option.getOrThrowWith(
+    S.encodeOption(S.fromJsonString(S.Json))(value),
+    () => new Error('progress fixture value must encode as JSON'),
+  )
+
 export const LONG_STREAM_RECORD = `${
-  JSON.stringify({ _tag: 'stream', schemaVersion: '10.0', runId: 'r', note: 'x'.repeat(5000) })
+  encodeJsonText({ _tag: 'stream', schemaVersion: '10.0', runId: 'r', note: 'x'.repeat(5000) })
 }\n`
 
 export const OVERSIZED_STREAM_RECORD = `${
-  JSON.stringify({ _tag: 'stream', schemaVersion: '10.0', runId: 'r', note: 'x'.repeat(1_100_000) })
+  encodeJsonText({ _tag: 'stream', schemaVersion: '10.0', runId: 'r', note: 'x'.repeat(1_100_000) })
 }\n`
 
 export const TORN_RECORD = '{"_tag":"verdict","schemaVersion":"10.0","runId":"06GK'

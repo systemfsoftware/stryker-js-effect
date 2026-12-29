@@ -13,7 +13,6 @@ import * as Stream from 'effect/Stream'
 import {
   BUILT_CLI,
   filesKeyOf,
-  FIXTURE_ROOT_TOKEN,
   PACKAGE_MODULES,
   PACKAGE_ROOT,
   type ProjectFiles,
@@ -139,7 +138,6 @@ const CONFIG_MODULES = `export default {
   coverageAnalysis: 'off',
   concurrency: 1,
   reporters: [],
-  cleanTempDir: 'always',
 }
 `
 
@@ -231,6 +229,25 @@ const shardCliConfig = (breakThreshold: number): string =>
 
 const SHARD_SOURCE = 'export const add = (a, b) => a + b\nexport const sub = (a, b) => a - b\n'
 
+const PLAN_SOURCE = [
+  'export const add = (a, b) => a + b',
+  'export const sub = (a, b) => a - b',
+  'export const mul = (a, b) => a * b',
+  '',
+].join('\n')
+
+const encodeJsonText = (value: S.Json): string =>
+  Option.getOrThrowWith(
+    S.encodeOption(S.fromJsonString(S.Json))(value),
+    () => new Error('fixture value must encode as JSON'),
+  )
+
+const encodePrettyJsonText = (value: S.Json): string =>
+  Option.getOrThrowWith(
+    S.encodeOption(S.fromJsonString(S.Json, { space: 2 }))(value),
+    () => new Error('fixture value must encode as JSON'),
+  )
+
 const encodePlan = (plan: ShardPlan): Effect.Effect<string> =>
   Effect.orDie(S.encodeEffect(S.fromJsonString(ShardPlan, { space: 2 }))(plan))
 
@@ -274,17 +291,13 @@ const SHARD_PLAN_HEAD_OTHER_HEAD = '0'.repeat(40)
 const SHARD_PLAN_HEAD_CURRENT = 'plan.json'
 const SHARD_PLAN_HEAD_STALE_DIFF = 'plan-stale.json'
 const SHARD_PLAN_HEAD_FULL_STALE = 'plan-full-stale.json'
-const SHARD_PLAN_HEAD_VERSION_ONE = JSON.stringify(
+const SHARD_PLAN_HEAD_VERSION_ONE = encodePrettyJsonText(
   { version: 1, targetSeconds: 1, shards: [], matrix: { include: [] } },
-  null,
-  2,
 )
-const SHARD_PLAN_HEAD_NO_SCOPE = JSON.stringify(
+const SHARD_PLAN_HEAD_NO_SCOPE = encodePrettyJsonText(
   { version: 2, targetSeconds: 1, shards: [], matrix: { include: [] } },
-  null,
-  2,
 )
-const SHARD_PLAN_HEAD_NO_HEAD = JSON.stringify(
+const SHARD_PLAN_HEAD_NO_HEAD = encodePrettyJsonText(
   {
     version: 2,
     scope: { _tag: 'DiffScoped', base: 'a'.repeat(40) },
@@ -292,8 +305,6 @@ const SHARD_PLAN_HEAD_NO_HEAD = JSON.stringify(
     shards: [],
     matrix: { include: [] },
   },
-  null,
-  2,
 )
 
 const shardPlanHeadTemplate = (targetName: string) =>
@@ -333,11 +344,15 @@ const shardPlanHeadTemplate = (targetName: string) =>
     const scheduled = single.shards.flatMap((shard) =>
       shard.projects.flatMap((entry) => entry.mutants)
     )
-    const scope = single.scope
-    const expectedEmpty = S.is(ShardPlanDiffScoped)(scope) && scheduled.length === 0
-    if (!expectedEmpty) {
+    const diffScoped = S.is(ShardPlanDiffScoped)(single.scope)
+    const schedulesFromUncommittedEdit = diffScoped && scheduled.length > 0
+    if (!schedulesFromUncommittedEdit) {
       return yield* Effect.die(
-        new Error(`the plan scoped from an uncommitted edit scheduled ${scheduled.length} mutants`),
+        new Error(
+          `the plan from an uncommitted edit must be diff-scoped and schedule mutants (diff-scoped=${
+            String(diffScoped)
+          }, scheduled=${scheduled.length})`,
+        ),
       )
     }
     yield* fs.writeFileString(
@@ -380,7 +395,7 @@ const shardRunVerdictTemplate = Effect.gen(function*() {
   const path = yield* Path.Path
   const name = 'shard-run-verdict/prepared'
   const root = path.join(templateRootPath(), name)
-  const projects = ['proj-a', 'proj-b'] as const
+  const projects = ['first', 'second'] as const
   yield* writeTemplate(name, {
     files: projects.flatMap((project): ProjectFiles[number][] => [
       [`${project}/package.json`, '{ "name": "shard-run-consumer", "type": "module", "private": true }\n'],
@@ -489,8 +504,8 @@ const planSinceConfigSource = (mutate: ReadonlyArray<string>, since?: string): s
   `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
-  mutate: ${JSON.stringify(mutate)},
-${since === undefined ? '' : `  since: ${JSON.stringify(since)},\n`}  coverageAnalysis: 'off',
+  mutate: ${encodeJsonText(mutate)},
+${since === undefined ? '' : `  since: ${encodeJsonText(since)},\n`}  coverageAnalysis: 'off',
   checkers: [],
   reporters: [],
   cleanTempDir: 'always',
@@ -520,10 +535,6 @@ const planSinceTemplates = Effect.gen(function*() {
   const specs: ReadonlyArray<readonly [string, ProjectFiles, boolean]> = [
     ['ws', planSinceWorkspaceFilesOf(PLAN_SINCE_FULL_MUTATE), false],
     ['ws', planSinceWorkspaceFilesOf(PLAN_SINCE_LINE_MUTATE), false],
-    ['ws', planSinceWorkspaceFilesOf(PLAN_SINCE_FULL_MUTATE, 'HEAD~2'), false],
-    ['ws', planSinceWorkspaceFilesOf(PLAN_SINCE_FULL_MUTATE, 'HEAD~1'), false],
-    ['ws', planSinceWorkspaceFilesOf(PLAN_SINCE_FULL_MUTATE, 'scope-base'), false],
-    ['ws', planSinceProjectFilesOf(['proj-a', 'proj-b'], PLAN_SINCE_PROJECT_MUTATE), false],
     ['ws', planSinceProjectFilesOf(['proj-a'], ['src/proj-a.js:2-2']), false],
     ['ws', planSinceProjectFilesOf(['proj-a'], PLAN_SINCE_PROJECT_MUTATE, 'HEAD~1'), false],
     ['git', planSinceWorkspaceFilesOf(PLAN_SINCE_FULL_MUTATE), true],
@@ -692,8 +703,8 @@ export const isPositive = (n) => n > 0
   mutate: ['src/**/*.js'],
   coverageAnalysis: 'off',
   concurrency: 1,
-  plugins: [${JSON.stringify(drainPlugin)}],
-  reporters: ${JSON.stringify(reporters)},
+  plugins: [${encodeJsonText(drainPlugin)}],
+  reporters: ${encodeJsonText(reporters)},
   thresholds: { high: 80, low: 60, break: 100 },
 }
 `,
@@ -906,7 +917,7 @@ export const isPositive = (n) => n > 0
         ]
         : []),
     ],
-    links: [['node_modules', PACKAGE_MODULES]],
+    links: [...entryLinks],
   })
   const planCostsConfig = `export default {
   testRunner: 'vm',
@@ -934,14 +945,14 @@ export const isPositive = (n) => n > 0
       ['package.json', PLAN_PARTICIPANT],
       ...multiProjectFiles(PLAN_CONFIG),
     ],
-    links: [['node_modules', PACKAGE_MODULES]],
+    links: [...entryLinks],
   })
   yield* writeTemplate('plan-stream-location/project', {
     files: [
       ['package.json', PLAN_PARTICIPANT],
       ...multiProjectFiles(PLAN_CONFIG),
     ],
-    links: [['node_modules', PACKAGE_MODULES]],
+    links: [...entryLinks],
   })
 
   yield* writeTemplate('plan/project', {
@@ -960,7 +971,7 @@ export const isPositive = (n) => n > 0
 }
 `,
       ],
-      [`${name}/src/math.js`, SHARD_SOURCE],
+      [`${name}/src/math.js`, PLAN_SOURCE],
     ]),
   })
 
@@ -1108,7 +1119,6 @@ export const isPositive = (n) => n > 0
     links: [['node_modules', PACKAGE_MODULES]],
   })
 
-  const compileChecker = new URL('./program-digesting-checker/index.mjs', import.meta.url).href
   const compileSubjectSource = [
     "import { shifted } from './chain.ts'",
     '',
@@ -1143,28 +1153,12 @@ export const isPositive = (n) => n > 0
     files: [
       ['package.json', '{ "type": "commonjs" }\n'],
       ['vitest.config.ts', 'export default { test: { testTimeout: 600_000, hookTimeout: 600_000 } }\n'],
-      ['tsconfig.json', JSON.stringify({ compilerOptions: { target: 'ES2022' }, include: ['src'] }, null, 2) + '\n'],
+      ['tsconfig.json', encodePrettyJsonText({ compilerOptions: { target: 'ES2022' }, include: ['src'] }) + '\n'],
       ['src/lib/subject.ts', compileSubjectSource],
       ['src/lib/chain.ts', compileChainSource],
       ['src/types/transitive.d.ts', 'export type Offset = number\n'],
       ['test/sample.test.mjs', compileTestSource],
       ['test/unrelated.test.mjs', compileUnrelatedSource],
-      [
-        'stryker.config.mjs',
-        `export default {
-  testRunner: 'vm',
-  plugins: [],
-  reporters: [],
-  checkers: [{ plugin: ${JSON.stringify(compileChecker)} }],
-  testFiles: ['test/**/*.mjs'],
-  mutate: ['src/lib/subject.ts'],
-  coverageAnalysis: 'perTest',
-  cleanTempDir: 'always',
-  incremental: true,
-  incrementalFile: \`${FIXTURE_ROOT_TOKEN}/reports/main.json\`,
-}
-`,
-      ],
     ],
     links: [['node_modules', `${PACKAGE_ROOT}/node_modules`]],
   })

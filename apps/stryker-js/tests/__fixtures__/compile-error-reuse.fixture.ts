@@ -1,3 +1,4 @@
+import * as Option from 'effect/Option'
 import * as S from 'effect/Schema'
 
 export const COMPILE_CHECKER_PLUGIN = new URL('./program-digesting-checker/index.mjs', import.meta.url).href
@@ -17,19 +18,31 @@ export const COMPILE_OTHER_TEST_SOURCE = [
   '',
 ].join('\n')
 
+const encodeJsonText = (value: S.Json): string =>
+  Option.getOrThrowWith(
+    S.encodeOption(S.fromJsonString(S.Json))(value),
+    () => new Error('compile fixture value must encode as JSON'),
+  )
+
+const encodePrettyJsonText = (value: S.Json): string =>
+  Option.getOrThrowWith(
+    S.encodeOption(S.fromJsonString(S.Json, { space: 2 }))(value),
+    () => new Error('compile fixture value must encode as JSON'),
+  )
+
 const configSourceOf = (directory: string, twoModules: boolean): string => {
   const mutate = twoModules ? `['${COMPILE_SUBJECT_FILE}', '${COMPILE_OTHER_FILE}']` : `['${COMPILE_SUBJECT_FILE}']`
   return `export default {
   testRunner: 'vm',
   plugins: [],
   reporters: [],
-  checkers: [{ plugin: ${JSON.stringify(COMPILE_CHECKER_PLUGIN)} }],
+  checkers: [{ plugin: ${encodeJsonText(COMPILE_CHECKER_PLUGIN)} }],
   testFiles: ['test/**/*.mjs'],
   mutate: ${mutate},
   coverageAnalysis: 'perTest',
   cleanTempDir: 'always',
   incremental: true,
-  incrementalFile: ${JSON.stringify(`${directory}/reports/main.json`)},
+  incrementalFile: ${encodeJsonText(`${directory}/reports/main.json`)},
 }
 `
 }
@@ -40,16 +53,12 @@ export const compileTwoModuleConfigSourceOf = (directory: string): string => con
 
 export const COMPILE_BASE_TSCONFIG_FILE = 'tsconfig.base.json'
 
-export const COMPILE_BASE_TSCONFIG_SOURCE = JSON.stringify(
+export const COMPILE_BASE_TSCONFIG_SOURCE = encodePrettyJsonText(
   { compilerOptions: { target: 'ES2022', strict: true } },
-  null,
-  2,
 ) + '\n'
 
-export const COMPILE_EXTENDS_TSCONFIG_SOURCE = JSON.stringify(
+export const COMPILE_EXTENDS_TSCONFIG_SOURCE = encodePrettyJsonText(
   { extends: `./${COMPILE_BASE_TSCONFIG_FILE}`, compilerOptions: { target: 'ES2022' }, include: ['src'] },
-  null,
-  2,
 ) + '\n'
 
 export const COMPILE_BAKED_NAMES = {
