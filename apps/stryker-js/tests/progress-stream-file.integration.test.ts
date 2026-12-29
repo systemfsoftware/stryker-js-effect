@@ -2,167 +2,44 @@ import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/ef
 import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import * as Effect from 'effect/Effect'
-import * as Fiber from 'effect/Fiber'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
-import * as ChildProcess from 'effect/process/ChildProcess'
-import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
-import * as Stream from 'effect/Stream'
 
-import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+import {
+  ABSOLUTE_STREAM_CONFIG,
+  CASED_DEFAULT_CONFIG,
+  CASED_DEFAULT_STREAM,
+  caseSwapped,
+  CONFIG_FILE,
+  configNaming,
+  CONFIGURED_STREAM,
+  DEFAULT_STREAM,
+  DEV_FULL,
+  DRAIN_FILE_FAILED,
+  FIRST_ANSWER,
+  HELP,
+  INVALID_STREAM_CONFIG,
+  type Invocation,
+  invoke,
+  LINK_TARGET,
+  LONG_STREAM_RECORD,
+  NESTED_STREAM,
+  NOTES,
+  OVERSIZED_STREAM_RECORD,
+  prepareProject,
+  PROJECT_NOTES,
+  readBakedStreamFirst,
+  RUN,
+  STREAM_DIRECTORY,
+  THROWING_CONFIG,
+  TORN_RECORD,
+  UTF8,
+} from './__fixtures__/progress-stream-file.fixture.js'
 
 const Feature = makeFeature({ it })
-
-const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
-
-const CONFIGURED_STREAM = 'out/stream.jsonl'
-
-const NESTED_STREAM = 'out/nested/stream.jsonl'
-
-const STREAM_DIRECTORY = 'out/stream'
-
-const DRAIN_FILE_FAILED = 'stryker.output.drain_file_failed'
-
-const DEV_FULL = '/dev/full'
-
-const DEFAULT_STREAM = 'reports/mutation-stream.jsonl'
-
-const JSON_REPORT = 'out/report.json'
-
-const CONFIG_FILE = 'stryker.config.mjs'
-
-const COUNT_TEST_RUN = 'echo run >> "$STRYKER_TEST_RUNS"'
-
-const settingsOf = (streamFile: string, testCommand = COUNT_TEST_RUN) =>
-  `{
-  testRunner: 'command',
-  commandRunner: { command: '${testCommand}' },
-  coverageAnalysis: 'off',
-  mutate: ['src/**/*.ts'],
-  checkers: [],
-  reporters: ['json'],
-  concurrency: 1,
-  incremental: true,
-  ignorePatterns: [],
-  incrementalFile: 'out/incremental.json',
-  progressStreamFile: '${streamFile}',
-  jsonReporter: { fileName: '${JSON_REPORT}' },
-}`
-
-const configNaming = (streamFile: string) => `export default ${settingsOf(streamFile)}\n`
-
-const ABSOLUTE_STREAM_CONFIG = configNaming('__STREAM__').replace(
-  "'__STREAM__'",
-  `decodeURIComponent(new URL('${CONFIGURED_STREAM}', import.meta.url).pathname)`,
-)
-
-const PROJECT_NOTES = 'notes.txt'
-
-const NOTES = 'a project file the run must not overwrite\n'
-
-const UTF8 = new TextEncoder()
-
-const CASED_DEFAULT_STREAM = 'Reports/Mutation-Stream.jsonl'
-
-const CASED_DEFAULT_CONFIG = `export default ${settingsOf(CONFIGURED_STREAM, `test -f ${CASED_DEFAULT_STREAM}`)}\n`
-
-const LONG_STREAM_RECORD = `${
-  JSON.stringify({ _tag: 'stream', schemaVersion: '10.0', runId: 'r', note: 'x'.repeat(5000) })
-}\n`
-
-const OVERSIZED_STREAM_RECORD = `${
-  JSON.stringify({ _tag: 'stream', schemaVersion: '10.0', runId: 'r', note: 'x'.repeat(1_100_000) })
-}\n`
-
-const TORN_RECORD = '{"_tag":"verdict","schemaVersion":"10.0","runId":"06GK'
-
-const LINK_TARGET = 'linked-stream.jsonl'
-
-const caseSwapped = (name: string) =>
-  name.split('').map((char) => char === char.toLowerCase() ? char.toUpperCase() : char.toLowerCase()).join('')
-
-const FIRST_ANSWER = 'out/first.jsonl'
-
-const FACTORY_CONFIG = `let calls = 0
-export default () => {
-  calls += 1
-  return ${settingsOf('__STREAM__')}
-}
-`.replace("'__STREAM__'", `calls === 1 ? '${FIRST_ANSWER}' : 'out/later.jsonl'`)
-
-const THROWING_CONFIG = "throw new Error('the config cannot be loaded')\n"
-
-const INVALID_STREAM_CONFIG = configNaming('__STREAM__').replace("'__STREAM__'", 'null')
-
-const _SOURCE = 'export const add = (left: number, right: number): number => left + right\n'
-
-const RUN = ['run', '--json']
-
-const HELP = ['--help', '--json']
-
-const testRunsOf = (root: string) => `${root}.test-runs`
-
-const prepareProject = (
-  config: string,
-): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const root = yield* copyTemplate('progress-stream-file/base')
-    yield* writeFilesTo(root, [[CONFIG_FILE, config]])
-    yield* Effect.addFinalizer(() => fs.remove(testRunsOf(root), { force: true }).pipe(Effect.ignore))
-    return root
-  }).pipe(Effect.orDie)
-
-interface Invocation {
-  readonly exitCode: number
-  readonly stdout: string
-  readonly stderr: string
-  readonly defaultStreamPresent: boolean
-  readonly testRuns: number
-}
-
-const invoke = (
-  root: string,
-  args: ReadonlyArray<string>,
-  mode: 'machine' | 'human' = 'machine',
-): Effect.Effect<Invocation, never, ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path> =>
-  Effect.scoped(
-    Effect.gen(function*() {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      const handle = yield* spawner.spawn(
-        ChildProcess.make(globalThis.process.execPath, [STRYKER_BIN, ...args], {
-          cwd: root,
-          stdin: 'ignore',
-          stdout: 'pipe',
-          stderr: 'pipe',
-          env: {
-            STRYKER_MODE: mode,
-            NO_COLOR: '1',
-            GITHUB_ACTIONS: '',
-            ALLOW_LOCAL_MUTATION: '1',
-            STRYKER_TEST_RUNS: testRunsOf(root),
-          },
-          extendEnv: true,
-        }),
-      )
-      const stdout = yield* handle.stdout.pipe(Stream.decodeText, Stream.mkString, Effect.forkScoped)
-      const stderr = yield* handle.stderr.pipe(Stream.decodeText, Stream.mkString, Effect.forkScoped)
-      const exitCode = Number(yield* handle.exitCode)
-      const printed = yield* Fiber.join(stdout)
-      const logged = yield* Fiber.join(stderr)
-      const defaultStreamPresent = yield* fs.exists(path.join(root, DEFAULT_STREAM))
-      const testRuns = yield* readOptional(testRunsOf(root)).pipe(
-        Effect.map((text) => Option.getOrElse(text, () => '').split('\n').filter((line) => line.length > 0).length),
-      )
-      const invocation: Invocation = { exitCode, stdout: printed, stderr: logged, defaultStreamPresent, testRuns }
-      return invocation
-    }),
-  ).pipe(Effect.orDie)
 
 const eventsOf = (text: string): ReadonlyArray<RunEvent.RunEvent> =>
   text.split('\n').flatMap((line) => Option.toArray(S.decodeOption(RunEvent.RunEventWireLine)(line.trim())))
@@ -205,34 +82,63 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
     scenarioOutline(
       'An unchanged project whose config names its stream file as <spelling> re-runs no mutant the second time',
       [
-        { spelling: 'a plain relative path', config: configNaming(CONFIGURED_STREAM), streamAt: CONFIGURED_STREAM },
-        { spelling: 'a ./-prefixed path', config: configNaming(`./${CONFIGURED_STREAM}`), streamAt: CONFIGURED_STREAM },
+        {
+          spelling: 'a plain relative path',
+          config: configNaming(CONFIGURED_STREAM),
+          streamAt: CONFIGURED_STREAM,
+          variant: 'relative',
+          live: true,
+        },
+        {
+          spelling: 'a ./-prefixed path',
+          config: configNaming(`./${CONFIGURED_STREAM}`),
+          streamAt: CONFIGURED_STREAM,
+          variant: 'dot-relative',
+        },
         {
           spelling: 'a path with a doubled slash',
           config: configNaming('out//stream.jsonl'),
           streamAt: CONFIGURED_STREAM,
+          variant: 'double-slash',
         },
         {
           spelling: 'a path with a trailing slash',
           config: configNaming(`${CONFIGURED_STREAM}/`),
           streamAt: CONFIGURED_STREAM,
+          variant: 'trailing-slash',
         },
-        { spelling: 'a ./-prefixed nested path', config: configNaming(`./${NESTED_STREAM}`), streamAt: NESTED_STREAM },
+        {
+          spelling: 'a ./-prefixed nested path',
+          config: configNaming(`./${NESTED_STREAM}`),
+          streamAt: NESTED_STREAM,
+          variant: 'nested-dot',
+        },
         {
           spelling: 'an absolute path inside the project',
           config: ABSOLUTE_STREAM_CONFIG,
           streamAt: CONFIGURED_STREAM,
+          variant: 'absolute',
         },
       ] as const,
       (row) =>
         Gherkin.Do.pipe(
           Given('a project with no ignore patterns whose config names its stream file')(
-            'project',
-            () => prepareProject(row.config),
+            'root',
+            (): Effect.Effect<
+              { readonly project: string; readonly first: Invocation | undefined },
+              never,
+              FileSystem.FileSystem | Path.Path | Scope.Scope
+            > =>
+              'live' in row && row.live === true
+                ? Effect.map(prepareProject(row.config), (project) => ({ project, first: undefined }))
+                : readBakedStreamFirst(row.variant),
           ),
-          When('the project is run')('first', (s) => invoke(s.project, RUN)),
-          When('the project is run again with nothing changed')('second', (s) => invoke(s.project, RUN)),
-          When('the files the second run left are read')('left', (s) => leftBehind(s.project, row.streamAt)),
+          When('the project is run')(
+            'first',
+            (s) => s.root.first === undefined ? invoke(s.root.project, RUN) : Effect.succeed(s.root.first),
+          ),
+          When('the project is run again with nothing changed')('second', (s) => invoke(s.root.project, RUN)),
+          When('the files the second run left are read')('left', (s) => leftBehind(s.root.project, row.streamAt)),
           Then('the stream is at the configured path, the second run runs no test, and no default stream exists')(
             (s, expect) =>
               expect({
@@ -248,13 +154,13 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       'A run after another stryker command in the same project still re-runs no mutant',
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config names its stream file')(
-          'project',
-          () => prepareProject(configNaming(CONFIGURED_STREAM)),
+          'root',
+          () => readBakedStreamFirst('relative'),
         ),
-        When('the project is run')('first', (s) => invoke(s.project, RUN)),
-        When('stryker is asked for help in the project')('help', (s) => invoke(s.project, HELP)),
-        When('the project is run again with nothing changed')('second', (s) => invoke(s.project, RUN)),
-        When('the files the last run left are read')('left', (s) => leftBehind(s.project, CONFIGURED_STREAM)),
+        When('the project is run')('first', (s) => Effect.succeed(s.root.first)),
+        When('stryker is asked for help in the project')('help', (s) => invoke(s.root.project, HELP)),
+        When('the project is run again with nothing changed')('second', (s) => invoke(s.root.project, RUN)),
+        When('the files the last run left are read')('left', (s) => leftBehind(s.root.project, CONFIGURED_STREAM)),
         Then('the help left a stream at the default path, and the last run runs no test')(
           (s, expect) =>
             expect({
@@ -278,12 +184,12 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       'A config whose stream file is empty streams to the default path and re-runs no mutant the second time',
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config names an empty stream file')(
-          'project',
-          () => prepareProject(configNaming('')),
+          'root',
+          () => readBakedStreamFirst('empty'),
         ),
-        When('the project is run')('first', (s) => invoke(s.project, RUN)),
-        When('the project is run again with nothing changed')('second', (s) => invoke(s.project, RUN)),
-        When('the files the second run left are read')('left', (s) => leftBehind(s.project, DEFAULT_STREAM)),
+        When('the project is run')('first', (s) => Effect.succeed(s.root.first)),
+        When('the project is run again with nothing changed')('second', (s) => invoke(s.root.project, RUN)),
+        When('the files the second run left are read')('left', (s) => leftBehind(s.root.project, DEFAULT_STREAM)),
         Then('the stream is at the default path and the second run runs no test')((s, expect) =>
           expect({
             exitCodes: [s.first.exitCode, s.second.exitCode],
@@ -298,21 +204,21 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       'The --progressStreamFile flag wins over the stream file the config names',
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config names its stream file')(
-          'project',
-          () => prepareProject(configNaming(CONFIGURED_STREAM)),
+          'root',
+          () => readBakedStreamFirst('flag'),
         ),
         When('the project is run naming another stream file on the command line')(
           'first',
-          (s) => invoke(s.project, [...RUN, '--progressStreamFile', 'out/flag.jsonl']),
+          (s) => Effect.succeed(s.root.first),
         ),
         When('the same run is repeated with nothing changed')(
           'second',
-          (s) => invoke(s.project, [...RUN, '--progressStreamFile', 'out/flag.jsonl']),
+          (s) => invoke(s.root.project, [...RUN, '--progressStreamFile', 'out/flag.jsonl']),
         ),
         When('the files the second run left are read')('left', (s) =>
           Effect.all({
-            flagged: leftBehind(s.project, 'out/flag.jsonl'),
-            configured: Effect.flatMap(Path.Path, (path) => readOptional(path.join(s.project, CONFIGURED_STREAM))),
+            flagged: leftBehind(s.root.project, 'out/flag.jsonl'),
+            configured: Effect.flatMap(Path.Path, (path) => readOptional(path.join(s.root.project, CONFIGURED_STREAM))),
           })),
         Then('the stream is at the flag path, not the configured one, and the second run runs no test')(
           (s, expect) =>
@@ -329,12 +235,12 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       'A config that names a different stream file each time it is asked still re-runs no mutant the second time',
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config function answers one stream file, then another')(
-          'project',
-          () => prepareProject(FACTORY_CONFIG),
+          'root',
+          () => readBakedStreamFirst('factory'),
         ),
-        When('the project is run')('first', (s) => invoke(s.project, RUN)),
-        When('the project is run again with nothing changed')('second', (s) => invoke(s.project, RUN)),
-        When('the files the second run left are read')('left', (s) => leftBehind(s.project, FIRST_ANSWER)),
+        When('the project is run')('first', (s) => Effect.succeed(s.root.first)),
+        When('the project is run again with nothing changed')('second', (s) => invoke(s.root.project, RUN)),
+        When('the files the second run left are read')('left', (s) => leftBehind(s.root.project, FIRST_ANSWER)),
         Then('the stream is at the first answer and the second run runs no test')((s, expect) =>
           expect({
             exitCodes: [s.first.exitCode, s.second.exitCode],
@@ -645,15 +551,15 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
       'A human run rewrites the stream file a human run left, and the next run re-runs no mutant',
       Gherkin.Do.pipe(
         Given('a project with no ignore patterns whose config names its stream file')(
-          'project',
-          () => prepareProject(configNaming(CONFIGURED_STREAM)),
+          'root',
+          () => readBakedStreamFirst('human'),
         ),
-        When('the project is run in human mode')('first', (s) => invoke(s.project, ['run'], 'human')),
+        When('the project is run in human mode')('first', (s) => Effect.succeed(s.root.first)),
         When('the project is run in human mode again with nothing changed')(
           'second',
-          (s) => invoke(s.project, ['run'], 'human'),
+          (s) => invoke(s.root.project, ['run'], 'human'),
         ),
-        When('the files the second run left are read')('left', (s) => leftBehind(s.project, CONFIGURED_STREAM)),
+        When('the files the second run left are read')('left', (s) => leftBehind(s.root.project, CONFIGURED_STREAM)),
         Then('the second run wrote the stream file, logged no file failure, and ran no test')(
           (s, expect) =>
             expect({

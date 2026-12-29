@@ -1,17 +1,33 @@
 import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
+import type { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import type * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
+import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
-import { copyTemplateInto, firstRunProjectPath, firstRunRootPath } from './fixture-store.js'
-
-const COMPILE_CHECKER = new URL('./program-digesting-checker/index.mjs', import.meta.url).href
+import {
+  BakedCompileFirstRunMeta,
+  COMPILE_BAKED_NAMES,
+  COMPILE_BASE_TSCONFIG_FILE,
+  COMPILE_BASE_TSCONFIG_SOURCE,
+  COMPILE_CHECKER_PLUGIN,
+  COMPILE_EXTENDS_TSCONFIG_SOURCE,
+  COMPILE_OTHER_FILE,
+  COMPILE_OTHER_SOURCE,
+  COMPILE_OTHER_TEST_SOURCE,
+  compileConfigSourceOf,
+} from './compile-error-reuse.fixture.js'
+import { copyTemplateInto, firstRunMetaPath, firstRunProjectPath, writeFilesTo } from './fixture-store.js'
+import { bakeIncrementalFirstRuns } from './incremental-reuse.fixture.js'
+import { bakeLockfileFirstRuns } from './lockfile-closure.fixture.js'
+import { bakeProgressStreamFirstRuns } from './progress-stream-file.fixture.js'
+import { bakeWorkspaceFirstRuns } from './workspace-package-exports-reuse.fixture.js'
 
 const compileEnvironment = (directory: string): Engine.RunEnvironmentShape => ({
   runId: '01ARZ3NDEKTSV4RRFFQ69G5FAX',
@@ -22,62 +38,134 @@ const compileEnvironment = (directory: string): Engine.RunEnvironmentShape => ({
   allowConsoleColors: false,
 })
 
-const bakeCompileErrorDefault = Effect.gen(function*() {
+const startupsOf = (events: ReadonlyArray<RunEvent.RunEvent>, role: RunEvent.WorkerRole): number =>
+  events.filter((event) => S.is(RunEvent.WorkerReported)(event) && event.role === role).length
+
+const beforeMutationTesting = (events: ReadonlyArray<RunEvent.RunEvent>): ReadonlyArray<RunEvent.RunEvent> => {
+  const entered = events.findIndex((event) => S.is(RunEvent.PhaseEntered)(event) && event.phase === 'mutation-test')
+  return entered === -1 ? events : events.slice(0, entered)
+}
+
+const withChdir = <A, E, R>(directory: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      const previous = globalThis.process.cwd()
+      globalThis.process.chdir(directory)
+      return previous
+    }),
+    () => effect,
+    (previous) => Effect.sync(() => globalThis.process.chdir(previous)),
+  )
+
+const runCompileProject = (
+  project: string,
+  cliOptions: Options.PartialStrykerOptions,
+  configured: boolean,
+): Effect.Effect<typeof BakedCompileFirstRunMeta.Type, never, never> =>
+  Effect.gen(function*() {
+    const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
+    const runLayer = Layer.merge(
+      Layer.provide(Engine.RunEnvironment.layerStage(compileEnvironment(project), queue), Engine.nodePlatformLayer),
+      Engine.nodePlatformLayer,
+    )
+    const run = Engine.mutationTestCell
+      .run({ cliOptions, targetMutatePatterns: undefined })
+      .pipe(Effect.provide(runLayer), Effect.scoped, Effect.exit)
+    const exit = yield* configured ? withChdir(project, run) : run
+    const events = [
+      ...(yield* Queue.end(queue).pipe(
+        Effect.andThen(Queue.takeAll(queue)),
+        Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
+      )),
+    ]
+    const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
+    const reuseJson = reuse === undefined
+      ? null
+      : yield* S.encodeEffect(S.fromJsonString(RunEvent.ReuseReported))(reuse)
+    return {
+      exitSuccess: Exit.isSuccess(exit),
+      reuseJson,
+      testRunnerStartups: startupsOf(events, 'testRunner'),
+      dryRunTestRunners: startupsOf(beforeMutationTesting(events), 'testRunner'),
+    }
+  }).pipe(Effect.orDie)
+
+const bakeCompileProject = (
+  name: string,
+  build: (project: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>,
+  cliOptions: (project: string) => Options.PartialStrykerOptions,
+  configured: boolean,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const project = firstRunProjectPath(name)
+    yield* fs.remove(project, { recursive: true, force: true })
+    yield* copyTemplateInto('compile-error-reuse/base', project)
+    yield* build(project)
+    const meta = yield* runCompileProject(project, cliOptions(project), configured)
+    const metaText = yield* S.encodeEffect(S.fromJsonString(BakedCompileFirstRunMeta))(meta)
+    yield* fs.writeFileString(firstRunMetaPath(name), metaText)
+  }).pipe(Effect.orDie)
+
+const defaultRunCliOptions = (project: string): Options.PartialStrykerOptions => ({
+  testRunner: 'vm',
+  plugins: [],
+  reporters: [],
+  checkers: [{ plugin: COMPILE_CHECKER_PLUGIN }],
+  testFiles: ['test/**/*.mjs'],
+  mutate: ['src/lib/subject.ts'],
+  coverageAnalysis: 'perTest',
+  cleanTempDir: 'always',
+  incremental: true,
+  incrementalFile: `${project}/reports/main.json`,
+})
+
+const bakeCompileErrorFirstRuns = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const name = 'compile-error-reuse-default'
-  const root = firstRunRootPath()
-  const project = firstRunProjectPath(name)
-  yield* fs.remove(path.join(root, name), { recursive: true, force: true })
-  yield* fs.makeDirectory(root, { recursive: true })
-  yield* copyTemplateInto('compile-error-reuse/base', project)
-  const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
-  const runLayer = Layer.merge(
-    Layer.provide(Engine.RunEnvironment.layerStage(compileEnvironment(project), queue), Engine.nodePlatformLayer),
-    Engine.nodePlatformLayer,
+  yield* bakeCompileProject(COMPILE_BAKED_NAMES.default, () => Effect.void, defaultRunCliOptions, false)
+  yield* bakeCompileProject(
+    COMPILE_BAKED_NAMES.extends,
+    (project) =>
+      writeFilesTo(project, [
+        [COMPILE_BASE_TSCONFIG_FILE, COMPILE_BASE_TSCONFIG_SOURCE],
+        ['tsconfig.json', COMPILE_EXTENDS_TSCONFIG_SOURCE],
+      ]),
+    defaultRunCliOptions,
+    false,
   )
-  const exit = yield* Engine.mutationTestCell
-    .run({
-      cliOptions: {
-        testRunner: 'vm',
-        plugins: [],
-        reporters: [],
-        checkers: [{ plugin: COMPILE_CHECKER }],
-        testFiles: ['test/**/*.mjs'],
-        mutate: ['src/lib/subject.ts'],
-        coverageAnalysis: 'perTest',
-        cleanTempDir: 'always',
-        incremental: true,
-        incrementalFile: path.join(project, 'reports', 'main.json'),
-      },
-      targetMutatePatterns: undefined,
-    })
-    .pipe(Effect.provide(runLayer), Effect.scoped, Effect.exit)
-  const events = [
-    ...(yield* Queue.end(queue).pipe(
-      Effect.andThen(Queue.takeAll(queue)),
-      Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
-    )),
-  ]
-  const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event)) ?? null
-  const mutationStart = events.findIndex(
-    (event) => S.is(RunEvent.PhaseEntered)(event) && event.phase === 'mutation-test',
+  yield* bakeCompileProject(
+    COMPILE_BAKED_NAMES.configured,
+    (project) =>
+      fs.writeFileString(path.join(project, 'stryker.config.mjs'), compileConfigSourceOf(project)).pipe(Effect.orDie),
+    () => ({}),
+    true,
   )
-  const beforeMutation = mutationStart === -1 ? events : events.slice(0, mutationStart)
-  const startupsOf = (list: ReadonlyArray<RunEvent.RunEvent>, role: RunEvent.WorkerRole): number =>
-    list.filter((event) => S.is(RunEvent.WorkerReported)(event) && event.role === role).length
-  const reuseJson = reuse === null
-    ? null
-    : yield* S.encodeEffect(S.fromJsonString(RunEvent.ReuseReported))(reuse)
-  const meta = {
-    exitSuccess: Exit.isSuccess(exit),
-    reuseJson,
-    testRunnerStartups: startupsOf(events, 'testRunner'),
-    dryRunTestRunners: startupsOf(beforeMutation, 'testRunner'),
-  }
-  const metaText = yield* S.encodeEffect(S.fromJsonString(S.Json))(meta)
-  yield* fs.writeFileString(path.join(root, name, 'meta.json'), metaText)
+  yield* bakeCompileProject(
+    COMPILE_BAKED_NAMES.twoModule,
+    (project) =>
+      Effect.gen(function*() {
+        yield* writeFilesTo(project, [
+          [COMPILE_OTHER_FILE, COMPILE_OTHER_SOURCE],
+          ['test/other.test.mjs', COMPILE_OTHER_TEST_SOURCE],
+        ])
+        yield* fs.writeFileString(path.join(project, 'stryker.config.mjs'), compileConfigSourceOf(project, true)).pipe(
+          Effect.orDie,
+        )
+      }),
+    () => ({}),
+    true,
+  )
 }).pipe(Effect.orDie)
 
-export const bakeFirstRuns = (_root?: string): Effect.Effect<void, never, never> =>
-  bakeCompileErrorDefault.pipe(Effect.provide(Engine.nodePlatformLayer))
+export const bakeFirstRuns = (
+  _root?: string,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner> =>
+  Effect.gen(function*() {
+    yield* bakeCompileErrorFirstRuns
+    yield* bakeWorkspaceFirstRuns
+    yield* bakeProgressStreamFirstRuns
+    yield* bakeLockfileFirstRuns
+    yield* bakeIncrementalFirstRuns
+  })

@@ -15,7 +15,12 @@ import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
-import { BakedFirstRunMeta } from './__fixtures__/compile-error-reuse.schema.js'
+import {
+  BakedCompileFirstRunMeta as BakedFirstRunMeta,
+  COMPILE_BAKED_NAMES,
+  COMPILE_BASE_TSCONFIG_FILE as BASE_TSCONFIG_FILE,
+  compileConfigSourceOf as configSourceOf,
+} from './__fixtures__/compile-error-reuse.fixture.js'
 import { copyFirstRunProject, copyTemplate, firstRunMetaPath, writeFilesTo } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
@@ -75,21 +80,15 @@ const CHANGED_TSCONFIG_SOURCE = JSON.stringify(
   2,
 ) + '\n'
 
-const BASE_TSCONFIG_FILE = 'tsconfig.base.json'
-const BASE_TSCONFIG_SOURCE = JSON.stringify({ compilerOptions: { target: 'ES2022', strict: true } }, null, 2) + '\n'
 const CHANGED_BASE_TSCONFIG_SOURCE = JSON.stringify({ compilerOptions: { target: 'ES2022', strict: false } }, null, 2) +
   '\n'
-const EXTENDS_TSCONFIG_SOURCE = JSON.stringify(
-  { extends: `./${BASE_TSCONFIG_FILE}`, compilerOptions: { target: 'ES2022' }, include: ['src'] },
-  null,
-  2,
-) + '\n'
 
 const VITEST_CONFIG_SOURCE = 'export default { test: { testTimeout: 600_000, hookTimeout: 600_000 } }\n'
 
 interface Workspace {
   readonly directory: string
   readonly firstRun?: boolean
+  readonly bakedName?: string
 }
 
 const REPORT_FILE = 'reports/main.json'
@@ -108,21 +107,6 @@ const DEFAULT_FILES: Readonly<Record<string, string>> = {
 }
 
 const CONFIG_FILE = 'stryker.config.mjs'
-
-const configSourceOf = (directory: string): string =>
-  `export default {
-  testRunner: 'vm',
-  plugins: [],
-  reporters: [],
-  checkers: [{ plugin: ${JSON.stringify(CHECKER_PLUGIN)} }],
-  testFiles: ['test/**/*.mjs'],
-  mutate: ['${SUBJECT_FILE}'],
-  coverageAnalysis: 'perTest',
-  cleanTempDir: 'always',
-  incremental: true,
-  incrementalFile: ${JSON.stringify(incrementalFileOf(directory))},
-}
-`
 
 const configuredFilesOf = (directory: string): Readonly<Record<string, string>> => ({
   ...DEFAULT_FILES,
@@ -167,11 +151,12 @@ const materializeWorkspace = (
 
 const writeWorkspace = (
   files: Readonly<Record<string, string>> = DEFAULT_FILES,
+  live = false,
 ): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    if (files === DEFAULT_FILES) {
-      const directory = yield* copyFirstRunProject('compile-error-reuse-default')
-      return { directory, firstRun: true }
+    if (files === DEFAULT_FILES && !live) {
+      const directory = yield* copyFirstRunProject(COMPILE_BAKED_NAMES.default)
+      return { directory, firstRun: true, bakedName: COMPILE_BAKED_NAMES.default }
     }
     const directory = yield* copyTemplate('compile-error-reuse/base')
     yield* writeFilesTo(directory, Object.entries(files))
@@ -393,10 +378,13 @@ interface TwoRuns {
   readonly second: ReuseObservation
 }
 
-const bakedFirstObservation = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
+const bakedFirstObservation = (
+  workspace: Workspace,
+  name = workspace.bakedName ?? COMPILE_BAKED_NAMES.default,
+): Effect.Effect<ReuseObservation, never, never> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const metaText = yield* fs.readFileString(firstRunMetaPath('compile-error-reuse-default'))
+    const metaText = yield* fs.readFileString(firstRunMetaPath(name))
     const meta = yield* S.decodeEffect(S.fromJsonString(BakedFirstRunMeta))(metaText).pipe(Effect.orDie)
     const reuse = meta.reuseJson === null
       ? undefined
@@ -430,10 +418,21 @@ const runTwice = (
 const withWorkspace = <A>(
   use: (workspace: Workspace) => Effect.Effect<A, never, never>,
   files?: Readonly<Record<string, string>>,
+  live = false,
 ): Effect.Effect<A, never, never> =>
   Effect.gen(function*() {
-    const workspace = yield* writeWorkspace(files)
+    const workspace = yield* writeWorkspace(files, live)
     return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(workspace.directory)))
+  }).pipe(Effect.orDie, Effect.provide(filePorts))
+
+const withBakedWorkspace = <A>(
+  name: string,
+  use: (workspace: Workspace) => Effect.Effect<A, never, never>,
+): Effect.Effect<A, never, never> =>
+  Effect.gen(function*() {
+    const directory = yield* copyFirstRunProject(name)
+    const workspace: Workspace = { directory, firstRun: true, bakedName: name }
+    return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(directory)))
   }).pipe(Effect.orDie, Effect.provide(filePorts))
 
 const withConfiguredWorkspaceOf = <A>(
@@ -451,6 +450,20 @@ const withConfiguredWorkspace = <A>(
   use: (workspace: Workspace) => Effect.Effect<A, never, never>,
 ): Effect.Effect<A, never, never> => withConfiguredWorkspaceOf(configuredFilesOf, use)
 
+const withBakedConfiguredWorkspaceOf = <A>(
+  name: string,
+  use: (workspace: Workspace) => Effect.Effect<A, never, never>,
+): Effect.Effect<A, never, never> =>
+  Effect.gen(function*() {
+    const directory = yield* copyFirstRunProject(name)
+    const workspace: Workspace = { directory, firstRun: true, bakedName: name }
+    return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(directory)))
+  }).pipe(Effect.orDie, Effect.provide(filePorts))
+
+const withBakedConfiguredWorkspace = <A>(
+  use: (workspace: Workspace) => Effect.Effect<A, never, never>,
+): Effect.Effect<A, never, never> => withBakedConfiguredWorkspaceOf(COMPILE_BAKED_NAMES.configured, use)
+
 const compileErrorRows = (rows: readonly MutantRow[]): readonly MutantRow[] =>
   rows.filter((row) => row.status === 'CompileError')
 
@@ -463,20 +476,6 @@ const reusedOf = (observation: ReuseObservation): number => observation.reuse?.r
 
 const programChangedOf = (observation: ReuseObservation): number => observation.reuse?.refused.programChanged ?? -1
 
-const OTHER_FILE = 'src/lib/other.ts'
-
-const OTHER_SOURCE = 'export const tripled = (value: number): number => value * 3\n'
-
-const OTHER_TEST_SOURCE = [
-  "import { expect, test } from 'vitest'",
-  "import { tripled } from '../src/lib/other.ts'",
-  '',
-  "test('triples a number', () => {",
-  '  expect(tripled(2)).toBe(6)',
-  '})',
-  '',
-].join('\n')
-
 const ACCEPT_ALL_CHAIN_SOURCE = `${CHAIN_SOURCE}// checker-accepts-all\n`
 
 const DOUBLED_LINE = 3
@@ -485,16 +484,6 @@ const DISABLED_DOUBLED_SUBJECT_SOURCE = SUBJECT_SOURCE.replace(
   'export const doubled',
   '// Stryker disable next-line all: settled before any check\nexport const doubled',
 )
-
-const twoModuleFilesOf = (directory: string): Readonly<Record<string, string>> => ({
-  ...configuredFilesOf(directory),
-  [OTHER_FILE]: OTHER_SOURCE,
-  'test/other.test.mjs': OTHER_TEST_SOURCE,
-  [CONFIG_FILE]: configSourceOf(directory).replace(
-    `mutate: ['${SUBJECT_FILE}'],`,
-    `mutate: ['${SUBJECT_FILE}', '${OTHER_FILE}'],`,
-  ),
-})
 
 const executeConfiguredRunWith = (
   workspace: Workspace,
@@ -568,7 +557,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
       Gherkin.Do.pipe(
         Given('a project whose checker rejects every mutant of a module and digests its loaded program')(
           'runs',
-          () => withWorkspace((workspace) => runTwice(workspace, () => Effect.void)),
+          () => withWorkspace((workspace) => runTwice(workspace, () => Effect.void), undefined, true),
         ),
         Then(
           'the first run stamped every CompileError verdict with a program digest and the second run reused them all without a check',
@@ -685,15 +674,11 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a project whose root tsconfig extends a base holding its compiler options')(
           'runs',
           () =>
-            withWorkspace(
+            withBakedWorkspace(
+              COMPILE_BAKED_NAMES.extends,
               (workspace) =>
                 runTwice(workspace, (inner) =>
                   rewriteFile(inner.directory, BASE_TSCONFIG_FILE, CHANGED_BASE_TSCONFIG_SOURCE)),
-              {
-                ...DEFAULT_FILES,
-                [TSCONFIG_FILE]: EXTENDS_TSCONFIG_SOURCE,
-                [BASE_TSCONFIG_FILE]: BASE_TSCONFIG_SOURCE,
-              },
             ),
         ),
         Then('the second run refuses the remembered verdicts naming the changed program')((s, expect) =>
@@ -718,14 +703,16 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker digests its program and rejects one module')(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
-              Effect.gen(function*() {
-                const coldPlan = yield* executePlan(workspace)
-                const first = yield* executeConfiguredRun(workspace)
-                const warmPlan = yield* executePlan(workspace)
-                const second = yield* executeConfiguredRun(workspace)
-                return { coldPlan, first, warmPlan, second }
-              })
+            withBakedConfiguredWorkspace((workspace) =>
+              withConfiguredWorkspace((coldWorkspace) =>
+                Effect.gen(function*() {
+                  const coldPlan = yield* executePlan(coldWorkspace)
+                  const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
+                  const warmPlan = yield* executePlan(workspace)
+                  const second = yield* executeConfiguredRun(workspace)
+                  return { coldPlan, first, warmPlan, second }
+                })
+              )
             ),
         ),
         Then('the cold plan schedules everything without a checker and the warm plan schedules nothing')((s, expect) =>
@@ -763,9 +750,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker digests a module the mutated module reaches')(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
+            withBakedConfiguredWorkspace((workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
                 yield* appendComment(workspace.directory, CHAIN_FILE)
                 const plan = yield* executePlan(workspace)
                 const second = yield* executeConfiguredRun(workspace)
@@ -802,9 +789,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker digests its program and rejects one module')(
           'runs',
           () =>
-            withConfiguredWorkspace((producer) =>
+            withBakedConfiguredWorkspace((producer) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(producer)
+                const first = yield* bakedFirstObservation(producer, COMPILE_BAKED_NAMES.configured)
                 const report = yield* readIncrementalReport(producer.directory)
                 return yield* withConfiguredWorkspaceOf(
                   (directory) => inPlaceFilesOf(directory, report),
@@ -835,9 +822,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project with one module the checker rejects and one it accepts')(
           'runs',
           () =>
-            withConfiguredWorkspaceOf(twoModuleFilesOf, (workspace) =>
+            withBakedConfiguredWorkspaceOf(COMPILE_BAKED_NAMES.twoModule, (workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.twoModule)
                 const unchanged = yield* executeConfiguredRun(workspace)
                 const compileErrorIds = idsOf(compileErrorRows(first.mutants))
                 const testedIds = testedIdsOf(first.mutants)
@@ -877,9 +864,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker rejected a module and now accepts it')(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
+            withBakedConfiguredWorkspace((workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
                 const compileErrorIds = idsOf(compileErrorRows(first.mutants))
                 yield* rewriteFile(workspace.directory, CHAIN_FILE, ACCEPT_ALL_CHAIN_SOURCE)
                 const accepted = yield* executeConfiguredRunWith(workspace, { mutantIds: compileErrorIds })
@@ -912,9 +899,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker rejected a module, one line of which is now disabled')(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
+            withBakedConfiguredWorkspace((workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
                 const compileErrorIds = idsOf(compileErrorRows(first.mutants))
                 const disabledIds = onLineOf(first.mutants, DOUBLED_LINE)
                 yield* rewriteFile(workspace.directory, SUBJECT_FILE, DISABLED_DOUBLED_SUBJECT_SOURCE)
@@ -955,9 +942,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         )(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
+            withBakedConfiguredWorkspace((workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
                 const compileErrorIds = idsOf(compileErrorRows(first.mutants))
                 const flakyId = compileErrorIds[0] ?? ''
                 const root = yield* realPathOf(workspace.directory)
