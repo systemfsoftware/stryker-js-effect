@@ -11,7 +11,7 @@ import { inOwnScope } from '../Checker/checker-pool.handle.js'
 import { PartitionCheckedPlansCommand } from '../Checker/partition-checked-plans.workflow.js'
 import { StageError } from '../Run.schema.js'
 
-export type CheckedPlans = readonly (readonly [Mutant.MutantRunPlan, Checker.CheckResult])[]
+type CheckedPlans = readonly (readonly [Mutant.MutantRunPlan, Checker.CheckResult])[]
 
 const labelledPlanOf = (mutantId: string, netTime: number): Mutant.MutantRunPlan => {
   const mutant = Mutant.Mutant.make({
