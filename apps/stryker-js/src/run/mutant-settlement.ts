@@ -346,6 +346,8 @@ export const settleMutants = Effect.fnUntraced(function*<Passed extends Mutant.M
     rememberedMutantIds: rememberedResults.map((result) => result.id),
     pathService: yield* Path.Path,
     timeoutEvidence: yield* Ref.make<Readonly<Record<string, TimeoutEvidence>>>(reuse.timeoutEvidenceByMutantId),
+    closureDigestsByMutantId: settlement.closureDigestsByMutantId,
+    programDigest: reuse.programDigest,
   }
   const settledResults = [
     ...rememberedResults,
@@ -425,12 +427,17 @@ export const settleMutants = Effect.fnUntraced(function*<Passed extends Mutant.M
     }),
   )
   yield* phaseEntered('reporting')
-  const outcomeResult = yield* reporting.reportAll({
-    ...reportingInputOf({ prev: basis, env, results: allResults, rememberedMutantIds: context.rememberedMutantIds }),
-    closureDigestsByMutantId: settlement.closureDigestsByMutantId,
-    timeoutEvidenceByMutantId: yield* Ref.get(context.timeoutEvidence),
-    ...optionalField('programDigest', reuse.programDigest),
-  })
+  const outcomeResult = yield* reporting.reportAll(
+    reportingInputOf({
+      prev: basis,
+      env,
+      results: allResults,
+      rememberedMutantIds: context.rememberedMutantIds,
+      closureDigestsByMutantId: settlement.closureDigestsByMutantId,
+      timeoutEvidenceByMutantId: yield* Ref.get(context.timeoutEvidence),
+      programDigest: reuse.programDigest,
+    }),
+  )
   yield* Fiber.await(checkerRelease)
   const doneNow = yield* Clock.currentTimeMillis
   yield* Effect.logInfo(`Done in ${Duration.format(Duration.millis(doneNow - env.runStartedAt))}.`)
