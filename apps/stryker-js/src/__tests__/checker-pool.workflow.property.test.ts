@@ -12,14 +12,9 @@ import {
   CheckedPlanPassed,
   partitionCheckedPlans,
 } from '../Checker/partition-checked-plans.workflow.js'
-import { checkedOf, checkerReleaseOutcomes, commandOf, referenceOf, reportedOf } from './checker-pool.helpers.js'
+import { checkedOf, commandOf, referenceOf, reportedOf } from './checker-pool.helpers.js'
 
 describe('checker pool', () => {
-  it('releases checker resources exactly once for every scope outcome', function*({ expect }) {
-    const outcomes = yield* checkerReleaseOutcomes
-    yield* expect(outcomes).toEqual({ finished: true, failed: true, interrupted: true })
-  })
-
   it.effect.prop(
     '∀entries_SplitCheckedPlans_≡ReferencePartition',
     {

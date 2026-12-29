@@ -130,6 +130,16 @@ const crashOf = (tag: string) =>
     ? OutOfMemoryError.make({ pid: 1, exitCode: 137 })
     : ChildProcessCrashedError.make({ pid: 2, exit: { _tag: 'Code', code: 1 }, cause: 'the checker died' })
 
+type CrashTag = 'OutOfMemoryError' | 'ChildProcessCrashedError'
+
+const CRASH_TAGS: readonly CrashTag[] = ['OutOfMemoryError', 'ChildProcessCrashedError']
+
+const otherCrashTagOf = (tag: CrashTag): CrashTag =>
+  tag === 'OutOfMemoryError' ? 'ChildProcessCrashedError' : 'OutOfMemoryError'
+
+const crashTagForSlot = (slot: number, firstTag: CrashTag, secondTag: CrashTag): CrashTag =>
+  slot === 1 ? firstTag : secondTag
+
 function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPlan[] {
   const count = 2 + Math.abs(seed) % 4
   const plans: Mutant.MutantRunPlan[] = []
@@ -140,7 +150,7 @@ function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPl
 }
 
 describe('checker pool plan', () => {
-  it('keeps checker fan-out within the pool bound', function*({ expect }) {
+  it('Should_keep checker fan-out within the pool bound', function*({ expect }) {
     const outcomes = yield* Effect.forEach([0, 1, 2, 3], (seed) =>
       Effect.gen(function*() {
         const plans = groupPlansOf('2', seed)
@@ -176,22 +186,20 @@ describe('checker pool plan', () => {
     yield* expect(outcomes).toEqual([true, true, true, true])
   })
 
-  it('does not reuse a checker slot after a crash', function*({ expect }) {
-    const outcomes = yield* Effect.forEach(['OutOfMemoryError', 'ChildProcessCrashedError'] as const, (
-      firstCrashTag,
-    ) =>
+  it('Should_not reuse a checker slot after a crash', function*({ expect }) {
+    const outcomes = yield* Effect.forEach(CRASH_TAGS, (firstCrashTag) =>
       Effect.gen(function*() {
         const plans = [runPlanOf('0', 1)]
         const acquires = yield* Ref.make(0)
         const slotNumbers = yield* Ref.make<ReadonlyArray<number>>([])
-        const secondTag = firstCrashTag === 'OutOfMemoryError' ? 'ChildProcessCrashedError' : 'OutOfMemoryError'
+        const secondTag = otherCrashTagOf(firstCrashTag)
         const checkerServiceFor = (slot: number) =>
           checkerServiceOf({
             group: (_checkerName, mutants) => Effect.succeed(singletonGroups(mutants)),
             check: () =>
               Effect.andThen(
                 Ref.update(slotNumbers, (seen) => [...seen, slot]),
-                Effect.fail(crashOf(slot === 1 ? firstCrashTag : secondTag)),
+                Effect.fail(crashOf(crashTagForSlot(slot, firstCrashTag, secondTag))),
               ),
           })
         const pool = yield* checkerSlotPoolOf(

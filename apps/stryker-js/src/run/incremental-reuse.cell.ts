@@ -7,6 +7,7 @@ import * as Cause from 'effect/Cause'
 import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import * as HashSet from 'effect/HashSet'
 import * as MutableHashMap from 'effect/MutableHashMap'
 import * as MutableHashSet from 'effect/MutableHashSet'
 import * as Option from 'effect/Option'
@@ -287,7 +288,8 @@ const digestsFromAnalysisOf = (
       onFalse: () => Effect.succeed(analysis.projectDigest),
     })
     const pairs = yield* Effect.forEach(input.currentMutants, (mutant) => {
-      const covering = [...new Set(coveringTestFilesOf(input.testCoverage, mutant.id, input.basePath))].sort()
+      const covering = [...HashSet.fromIterable(coveringTestFilesOf(input.testCoverage, mutant.id, input.basePath))]
+        .sort()
       const computed = Boolean.match(covering.length > 0, {
         onTrue: () =>
           digest.digestHex(

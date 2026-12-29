@@ -228,10 +228,16 @@ const answeredProgramDigestOf = Effect.fn(SpanTaxonomy.Spans.checkerPoolProgramD
   )
   const answered = Option.all(lines)
   const digest = yield* Digest.Digest
-  return yield* Option.match(answered, {
-    onNone: () => Effect.succeed(undefined),
-    onSome: (digests) => digest.digestHex(Digest.sha256, encoder.encode([...digests].sort().join('\n'))),
-  })
+  return Option.getOrUndefined(
+    yield* Option.match(answered, {
+      onNone: () => Effect.succeed(Option.none<string>()),
+      onSome: (digests) =>
+        Effect.map(
+          digest.digestHex(Digest.sha256, encoder.encode([...digests].sort().join('\n'))),
+          Option.some,
+        ),
+    }),
+  )
 })
 
 const failedElement = (

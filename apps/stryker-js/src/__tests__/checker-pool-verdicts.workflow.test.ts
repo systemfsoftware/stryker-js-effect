@@ -122,6 +122,19 @@ const breachVerdictOf = (
   breachTag: string,
 ) => holds([observed.tag === 'StageError', observed.stage === 'mutationTest', observed.cause === breachTag])
 
+const failingAnswersWith = (
+  mutants: readonly Checker.CheckerMutantWire[],
+  failingId: Mutant.MutantId,
+): Record<string, Checker.CheckResult> =>
+  Object.fromEntries(
+    mutants.map((mutant): readonly [string, Checker.CheckResult] => [
+      mutant.id,
+      mutant.id === failingId
+        ? { status: 'compileError', reason: 'the second checker refused it' }
+        : { status: 'passed' },
+    ]),
+  )
+
 function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPlan[] {
   const count = 2 + Math.abs(seed) % 4
   const plans: Mutant.MutantRunPlan[] = []
@@ -132,7 +145,7 @@ function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPl
 }
 
 describe('checker pool verdicts', () => {
-  it('surfaces checker breaches as stage errors', function*({ expect }) {
+  it('Should_surface checker breaches as stage errors', function*({ expect }) {
     const tags = ['CheckerFailed', 'CheckerAnsweredUnrequested', 'CheckerSkippedRequested'] as const
     const outcomes = yield* Effect.forEach(tags, (breachTag) =>
       Effect.gen(function*() {
@@ -164,20 +177,13 @@ describe('checker pool verdicts', () => {
     yield* expect(outcomes).toEqual([true, true, true])
   })
 
-  it('does not turn a failed check into a passed one when checkers are chained', function*({ expect }) {
+  it('Should_not turn a failed check into a passed one when checkers are chained', function*({ expect }) {
     const outcomes = yield* Effect.forEach([0, 1, 2, 3], (seed) =>
       Effect.gen(function*() {
         const plans = groupPlansOf('chain', seed)
         const failingId = Option.getOrThrow(Array.get(plans, 0)).mutant.id
         const failingAnswers = (mutants: readonly Checker.CheckerMutantWire[]): Record<string, Checker.CheckResult> =>
-          Object.fromEntries(
-            mutants.map((mutant): readonly [string, Checker.CheckResult] => [
-              mutant.id,
-              mutant.id === failingId
-                ? { status: 'compileError', reason: 'the second checker refused it' }
-                : { status: 'passed' },
-            ]),
-          )
+          failingAnswersWith(mutants, failingId)
         const passing = checkerServiceOf({
           group: (_checkerName, mutants) => Effect.succeed(singletonGroups(mutants)),
           check: (_checkerName, mutants) => Effect.succeed(passedAnswers(mutants)),
@@ -191,8 +197,9 @@ describe('checker pool verdicts', () => {
           { checkerName: 'second', checker: refusing },
         ]
         const pool = yield* checkerSlotPoolOf(1, Effect.succeed(slot))
-        const groups = yield* withPhaseClock(
-          Stream.runCollect(checkPlansStream(makeCheckerPoolHandle(pool), plans)),
+        const groups = yield* checkPlansStream(makeCheckerPoolHandle(pool), plans).pipe(
+          Stream.runCollect,
+          withPhaseClock,
         )
         const passedIds = groups.flatMap((group) => group.passedPlans.map((plan) => plan.mutant.id))
         const failedIds = groups.flatMap((group) => group.failedChecks.map(([plan]) => plan.mutant.id))

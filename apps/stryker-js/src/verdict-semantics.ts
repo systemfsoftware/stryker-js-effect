@@ -1,6 +1,5 @@
 import { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
-import * as ByteSize from 'effect/ByteSize'
 import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -435,7 +434,7 @@ export const packageDigestOf = Effect.fnUntraced(function*(
     const labels = files.map((file) => encoder.encode(`\u0000${file}\u0000`))
     const sizes = yield* Effect.forEach(
       files,
-      (file) => Effect.map(fs.stat(pathService.join(root, file)), (info) => ByteSize.toNumberUnsafe(info.size)),
+      (file) => Effect.map(fs.stat(pathService.join(root, file)), (info) => Number(info.size)),
     )
     const total = Arr.zip(labels, sizes).reduce(
       (sum, [label, size]) => sum + label.length + size,

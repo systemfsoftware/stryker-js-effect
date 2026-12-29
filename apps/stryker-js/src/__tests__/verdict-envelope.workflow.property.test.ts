@@ -53,7 +53,7 @@ describe('buildVerdictEnvelope', () => {
     {
       of: [Report.MutationTestResult],
       subject: buildVerdictEnvelope,
-      cover: { files: [(report) => report.files !== undefined, 0.05] },
+      cover: { config: [(report) => report.config !== undefined, 0.05] },
     },
     (subject, [report]) => {
       const { incrementalMode } = subject(
@@ -77,7 +77,7 @@ describe('buildVerdictEnvelope', () => {
     {
       of: [Report.MutationTestResult],
       subject: buildVerdictEnvelope,
-      cover: { files: [(report) => report.files !== undefined, 0.05] },
+      cover: { config: [(report) => report.config !== undefined, 0.05] },
     },
     (subject, [report]) => {
       const { budget } = subject(report, 'machine', 'flag', fixedRunId, '/base', pathService, Option.none(), null)
@@ -93,7 +93,7 @@ describe('actionableMutants', () => {
     {
       of: [Report.FileResultDictionary],
       subject: actionableMutants,
-      cover: { files: [(files) => files !== undefined, 0.05] },
+      cover: { files: [(files) => Object.keys(files).length > 0, 0.05] },
     },
     (subject, [files]) => {
       const observed = subject(files)
