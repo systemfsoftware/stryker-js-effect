@@ -23,9 +23,14 @@ if (distFiles.length > 0) {
   throw new Error(`coverage report contains built bundle keys instead of source files:\n${distFiles.join('\n')}`)
 }
 
-const nonProductFiles = files.filter((file) => !/[/\\]packages[/\\].+[/\\]src[/\\]/.test(file))
+const productSource = /[/\\]packages[/\\](?:.+[/\\]src[/\\]|stryker-js-vitest-runner[/\\]sandbox[/\\])/
+const nonProductFiles = files.filter((file) => !productSource.test(file))
 if (nonProductFiles.length > 0) {
-  throw new Error(`coverage report contains non-product source keys:\n${nonProductFiles.join('\n')}`)
+  throw new Error(
+    `coverage report contains non-product source keys:\n${
+      nonProductFiles.join('\n')
+    }\nA file built into a package's dist belongs in the list in this script; anything else must not be instrumented by test/process-coverage.`,
+  )
 }
 
 const hasHits = (file: string): boolean => Object.values(report[file]?.s ?? {}).some((count) => count > 0)
