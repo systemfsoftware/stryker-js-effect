@@ -8,10 +8,15 @@ import { Checker } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Option from 'effect/Option'
 import * as S from 'effect/Schema'
 
+import { CompilerName } from './Compiler.schema.js'
+
 export const ImporterCheck = S.Literals(['location-rule', 'always'])
 export type ImporterCheck = typeof ImporterCheck.Type
 
-export const TypescriptCheckerBlock = S.Struct({ importerCheck: S.optional(ImporterCheck) })
+export const TypescriptCheckerBlock = S.Struct({
+  compiler: S.optional(CompilerName),
+  importerCheck: S.optional(ImporterCheck),
+})
 export type TypescriptCheckerBlock = typeof TypescriptCheckerBlock.Type
 
 export const TypescriptCheckerOptionsSchema = S.Struct({ typescriptChecker: S.optional(TypescriptCheckerBlock) })
@@ -24,6 +29,22 @@ export const importerCheckOf = (options: TypescriptCheckerOptions): ImporterChec
     Option.flatMapNullishOr(Option.fromUndefinedOr(options.typescriptChecker), (checker) => checker.importerCheck),
     (): ImporterCheck => 'location-rule',
   )
+
+export const compilerOf = (options: TypescriptCheckerOptions): CompilerName =>
+  Option.getOrElse(
+    Option.flatMapNullishOr(Option.fromUndefinedOr(options.typescriptChecker), (checker) => checker.compiler),
+    (): CompilerName => 'typescript',
+  )
+
+export interface CheckerSettings {
+  readonly compiler: CompilerName
+  readonly importerCheck: ImporterCheck
+}
+
+export const checkerSettingsOf = (options: TypescriptCheckerOptions): CheckerSettings => ({
+  compiler: compilerOf(options),
+  importerCheck: importerCheckOf(options),
+})
 
 export const readsEditSites = (importerCheck: ImporterCheck): boolean => importerCheck === 'location-rule'
 

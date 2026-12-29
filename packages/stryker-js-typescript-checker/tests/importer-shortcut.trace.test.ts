@@ -299,7 +299,7 @@ const refusedWith = (cause: string, tag: string, code: string, nextAction: strin
   cause.startsWith(`${tag}: typescript checker (${code}): `) && cause.includes(`. ${nextAction}\n`)
 
 const INVALID_OPTIONS_NEXT_ACTION =
-  "Set typescriptChecker.importerCheck to 'location-rule' or 'always', or remove it, and remove every other key from the typescriptChecker block"
+  "Set typescriptChecker.importerCheck to 'location-rule' or 'always', typescriptChecker.compiler to 'typescript' or 'tsrs', or remove them, and remove every other key from the typescriptChecker block"
 const DUPLICATE_IDS_NEXT_ACTION = 'Send each mutant id once per check call'
 
 const duplicateOutcomeOf = (
@@ -686,6 +686,7 @@ Feature('Skipping importer re-checks for edits inside a function body', { timeou
               number: { typescriptChecker: { importerCheck: 1 } },
               misspelled: { typescriptChecker: { importercheck: 'always' } },
               extraKey: { typescriptChecker: { importerCheck: 'always', strict: 'yes' } },
+              unknownCompiler: { typescriptChecker: { compiler: 'unknown' } },
               always: { typescriptChecker: { importerCheck: 'always' } },
               locationRule: { typescriptChecker: { importerCheck: 'location-rule' } },
               omitted: {},
@@ -705,6 +706,7 @@ Feature('Skipping importer re-checks for edits inside a function body', { timeou
             number: { refused: { mutantIds: [AE1], invalidOptions: true } },
             misspelled: { refused: { mutantIds: [AE1], invalidOptions: true } },
             extraKey: { refused: { mutantIds: [AE1], invalidOptions: true } },
+            unknownCompiler: { refused: { mutantIds: [AE1], invalidOptions: true } },
             always: { status: 'passed' },
             locationRule: { status: 'passed' },
             omitted: { status: 'passed' },

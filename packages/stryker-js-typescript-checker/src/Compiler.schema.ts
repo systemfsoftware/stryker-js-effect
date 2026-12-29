@@ -9,17 +9,42 @@ import * as Match from 'effect/Match'
 
 import { TsConfigNotFoundError, TsConfigParseError } from './Tsconfig.schema.js'
 
+export const CompilerName = S.Literals(['typescript', 'tsrs'])
+export type CompilerName = typeof CompilerName.Type
+
+export const PackageManifest = S.Struct({
+  version: S.String,
+  optionalDependencies: S.optional(S.Record(S.String, S.String)),
+})
+export type PackageManifest = typeof PackageManifest.Type
+
+/** The configured compiler package is not installed, or its platform binary is missing. */
+export class CompilerUnavailableError
+  extends S.TaggedError<CompilerUnavailableError, { readonly brand: unique symbol }>()(
+    'CompilerUnavailableError',
+    {
+      compiler: CompilerName,
+      installCommand: S.String,
+    },
+  )
+{
+  override get message(): string {
+    return `typescript checker: compiler '${this.compiler}' is not available. Install it with: ${this.installCommand}`
+  }
+}
+
 /** The installed TypeScript version is below the supported floor. */
 export class UnsupportedTypeScriptVersionError
   extends S.TaggedError<UnsupportedTypeScriptVersionError, { readonly brand: unique symbol }>()(
     'UnsupportedTypeScriptVersionError',
     {
+      compiler: CompilerName,
       version: S.String,
     },
   )
 {
   override get message(): string {
-    return `@systemfsoftware/stryker-js-typescript-checker only supports typescript@7.0.0 or higher. Found typescript@${this.version}`
+    return `@systemfsoftware/stryker-js-typescript-checker only supports ${this.compiler}@7.1.0 or higher. Found ${this.compiler}@${this.version}`
   }
 }
 
@@ -100,7 +125,7 @@ export class InvalidCheckerOptions
 {
   readonly code = 'invalid-checker-options' as const
   readonly nextAction =
-    "Set typescriptChecker.importerCheck to 'location-rule' or 'always', or remove it, and remove every other key from the typescriptChecker block"
+    "Set typescriptChecker.importerCheck to 'location-rule' or 'always', typescriptChecker.compiler to 'typescript' or 'tsrs', or remove them, and remove every other key from the typescriptChecker block"
 
   override get message(): string {
     return `typescript checker (${this.code}): the typescriptChecker options are invalid: ${this.detail}. ${this.nextAction}`
@@ -132,6 +157,7 @@ export class DryRunCompileErrors
 
 export type CompilerError =
   | CompilerFailed
+  | CompilerUnavailableError
   | InvalidCheckerOptions
   | DuplicateMutantIds
   | UnsupportedTypeScriptVersionError
