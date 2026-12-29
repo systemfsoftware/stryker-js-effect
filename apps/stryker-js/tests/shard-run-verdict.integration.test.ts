@@ -11,10 +11,6 @@ import { configOf } from './__fixtures__/shard-cli.fixture.js'
 
 const Feature = makeFeature({ it })
 
-const _PROJECTS = ['first', 'second'] as const
-
-const _CONSUMER_PACKAGE = '{ "name": "shard-run-consumer", "type": "module", "private": true }\n'
-
 const STREAM_FILE = 'mutation-stream.jsonl'
 const INCREMENTAL_FILE = 'stryker-incremental.json'
 

@@ -22,29 +22,9 @@ const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 const PROTOCOL_VERSION = '2025-06-18'
-const TARGET_FILE = 'src/target.ts'
-const _TARGET_SOURCE = [
-  'export const target = (value: number): number => {',
-  '  const doubled = value * 2',
-  '  return doubled + 1',
-  '}',
-  '',
-].join('\n')
 
 const FEEDBACK_FILE = 'reports/mutation/feedback.jsonl'
 const REPORT_FILE = 'reports/mutation/mutation.json'
-
-const _CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['${TARGET_FILE}'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  checkers: [],
-  reporters: ['json'],
-  cleanTempDir: 'always',
-}
-`
 
 const UTF8 = new TextEncoder()
 

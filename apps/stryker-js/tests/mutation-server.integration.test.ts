@@ -35,12 +35,6 @@ import {
 const Feature = makeFeature({ it })
 
 const TARGET_FILE = 'src/mäth.js'
-const _TARGET_SOURCE = [
-  'export const add = (left, right) => left + right',
-  '',
-  "export const label = 'héllo'",
-  '',
-].join('\n')
 
 const BUSY_CODE = -32000
 const BUSY_MESSAGE = 'a mutation test is already running'
@@ -51,18 +45,6 @@ const EXPOSURE_MARKER = 'not loopback'
 const LINE_WAIT = '60 seconds'
 const PROBE_WAIT = '30 seconds'
 const LOOPBACK_HOSTS: ReadonlyArray<string> = ['127.0.0.1', '::1', 'localhost']
-
-const _CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['${TARGET_FILE}'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  checkers: [],
-  reporters: [],
-  cleanTempDir: 'always',
-}
-`
 
 const UTF8 = new TextEncoder()
 const DECODE = new TextDecoder()

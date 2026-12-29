@@ -18,31 +18,9 @@ import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
-const PASSING_TEST = 'accepts a correct sum'
 const FIRST_FAILING_TEST = 'rejects a wrong sum of one and one'
 const SECOND_FAILING_TEST = 'rejects a wrong sum of two and two'
 const FAILING_TEST_NAMES = [FIRST_FAILING_TEST, SECOND_FAILING_TEST]
-
-const _SOURCE_FILE = 'src/math.ts'
-const _SOURCE_CONTENT = 'export const add = (left: number, right: number): number => left + right\n'
-
-const _TEST_FILE = 'test/math.test.mjs'
-const _TEST_CONTENT = [
-  "import { expect, test } from 'vitest'",
-  "import { add } from '../src/math.ts'",
-  '',
-  `test('${PASSING_TEST}', () => {`,
-  '  expect(add(1, 1)).toBe(2)',
-  '})',
-  '',
-  `test('${FIRST_FAILING_TEST}', () => {`,
-  '  expect(add(1, 1)).toBe(3)',
-  '})',
-  '',
-  `test('${SECOND_FAILING_TEST}', () => {`,
-  '  expect(add(2, 2)).toBe(5)',
-  '})',
-].join('\n')
 
 interface LogEntry {
   readonly level: string

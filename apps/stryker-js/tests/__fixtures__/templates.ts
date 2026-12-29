@@ -1048,7 +1048,6 @@ export const isPositive = (n) => n > 0
     files: [
       ['src/math.ts', SOURCE_MATH_TS],
       ['test/math.test.mjs', TEST_MATH_TS],
-      ['node_modules/left-pad/package.json', '{ "name": "left-pad" }\n'],
     ],
     links: [['node_modules', PACKAGE_MODULES]],
   })

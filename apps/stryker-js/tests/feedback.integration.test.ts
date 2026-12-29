@@ -23,21 +23,8 @@ const MCP_PROTOCOL_VERSION = '2025-06-18'
 const UTF8 = new TextEncoder()
 
 const FEEDBACK_FILE = 'reports/mutation/feedback.jsonl'
-const TARGET_FILE = 'src/sum.js'
 const UNKNOWN = 'ffffffffffffffff'
 const REASON = 'the guard is load-bearing'
-
-const _CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['${TARGET_FILE}'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  checkers: [],
-  reporters: ['json'],
-  cleanTempDir: 'always',
-}
-`
 
 type JsonRpcMessage = typeof JsonRpcResponse.Type
 type CallToolEnvelope = typeof CallToolResult.Type

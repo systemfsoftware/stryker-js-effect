@@ -1,7 +1,7 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent, ShardPlan } from '@systemfsoftware/stryker-js-cli-contract'
-import { Mutant, Report } from '@systemfsoftware/stryker-js-plugin-interface'
+import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
@@ -21,8 +21,6 @@ import { copyTemplate } from './__fixtures__/fixture-store.js'
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
-
-const _CONSUMER_PACKAGE = '{ "name": "shard-merge-consumer", "type": "module", "private": true }\n'
 
 const configOf = (thresholds: string): string =>
   `export default {
@@ -108,11 +106,6 @@ const verdictsOfReport = (text: string): readonly Verdict[] =>
         }))
       ),
   })
-
-const _subsumedPairsOf = (text: string): readonly string[] =>
-  testedOfStream(text).flatMap((tested) =>
-    S.is(Mutant.Subsumed)(tested.subsumption) ? [tested.id, tested.subsumption.dominators[0]] : []
-  )
 
 const decodeMergedCosts = S.decodeUnknownOption(
   S.fromJsonString(S.Struct({ costs: S.optional(S.Record(S.String, S.Unknown)) })),

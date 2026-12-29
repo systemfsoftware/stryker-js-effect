@@ -18,16 +18,6 @@ import { copyTemplate } from './__fixtures__/fixture-store.js'
 const Feature = makeFeature({ it })
 
 const SOURCE_FILE = 'src/math.ts'
-const _SOURCE_CONTENT = 'export const add = (left: number, right: number): number => left + right\n'
-
-const _TEST_FILE = 'test/math.test.mjs'
-const _TEST_CONTENT = [
-  "import { expect, test } from 'vitest'",
-  '',
-  "test('adds one and one', () => {",
-  '  expect(1 + 1).toBe(2)',
-  '})',
-].join('\n')
 
 const REPORT_FILE = 'reports/mutation/mutation.json'
 

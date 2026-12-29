@@ -18,22 +18,32 @@ const makeRoot: Effect.Effect<string, never, FileSystem.FileSystem> = Effect.gen
   return yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-js-fixtures-' }))
 }).pipe(Effect.orDie)
 
-export default async function setup(project: TestProject): Promise<() => Promise<void>> {
-  const root = await Effect.runPromise(makeRoot.pipe(Effect.provide(nodeLayer)))
-  setFixtureRoot(root)
-  project.provide('fixtureRoot', root)
-  await Effect.runPromise(
-    Effect.gen(function*() {
+const removeRoot = (root: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.remove(root, { recursive: true, force: true })
+  }).pipe(Effect.ignore)
+
+const teardownOf = (root: string): () => Promise<void> => () =>
+  Effect.runPromise(removeRoot(root).pipe(Effect.provide(nodeLayer)))
+
+export default function setup(project: TestProject): Promise<() => Promise<void>> {
+  const program = Effect.gen(function*() {
+    const root = yield* makeRoot
+    setFixtureRoot(root)
+    project.provide('fixtureRoot', root)
+    yield* Effect.gen(function*() {
       yield* buildTemplates
       yield* bakeFirstRuns
-    }).pipe(Effect.provide(nodeLayer)),
-  )
-  return async () => {
-    await Effect.runPromise(
-      Effect.gen(function*() {
-        const fs = yield* FileSystem.FileSystem
-        yield* fs.remove(root, { recursive: true, force: true })
-      }).pipe(Effect.provide(nodeLayer), Effect.ignore),
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.gen(function*() {
+          yield* removeRoot(root)
+          return yield* Effect.failCause(cause)
+        })
+      ),
     )
-  }
+    return teardownOf(root)
+  }).pipe(Effect.provide(nodeLayer))
+  return Effect.runPromise(program)
 }

@@ -19,8 +19,6 @@ const CONSUMER_PACKAGE = '{ "name": "shard-head-consumer", "type": "module", "pr
 
 const OTHER_HEAD = '0'.repeat(40)
 
-const OTHER_BASE = 'a'.repeat(40)
-
 const STALE_DIFF_FILE = 'plan-stale.json'
 
 const FULL_STALE_FILE = 'plan-full-stale.json'
@@ -71,30 +69,6 @@ const VERSION_ONE_FILE = 'plan-v1.json'
 const NO_SCOPE_FILE = 'plan-v2-no-scope.json'
 
 const NO_HEAD_FILE = 'plan-v2-no-head.json'
-
-const _VERSION_ONE_PLAN = JSON.stringify(
-  { version: 1, targetSeconds: 1, shards: [], matrix: { include: [] } },
-  null,
-  2,
-)
-
-const _NO_SCOPE_PLAN = JSON.stringify(
-  { version: 2, targetSeconds: 1, shards: [], matrix: { include: [] } },
-  null,
-  2,
-)
-
-const _NO_HEAD_PLAN = JSON.stringify(
-  {
-    version: 2,
-    scope: { _tag: 'DiffScoped', base: OTHER_BASE },
-    targetSeconds: 1,
-    shards: [],
-    matrix: { include: [] },
-  },
-  null,
-  2,
-)
 
 interface Fixture {
   readonly root: string

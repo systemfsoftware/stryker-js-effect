@@ -21,21 +21,6 @@ const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
-
-const _PARTICIPANT = '{ "type": "commonjs" }\n'
-
-const _CONFIG = `export default {
-  testRunner: 'vm',
-  testFiles: ['test/**/*.mjs'],
-  mutate: ['src/**/*.js'],
-  reporters: [],
-  checkers: [],
-  concurrency: 1,
-  cleanTempDir: 'always',
-}
-`
-
 const ALPHA_SOURCE = [
   'function add(left, right) {',
   '  return left + right;',
@@ -46,39 +31,6 @@ const ALPHA_SOURCE = [
   '}',
   '',
   'module.exports = { add, label };',
-  '',
-].join('\n')
-
-const _BETA_SOURCE = [
-  'function double(value) {',
-  '  return value * 2;',
-  '}',
-  '',
-  'module.exports = { double };',
-  '',
-].join('\n')
-
-const _ALPHA_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import alpha from '../src/alpha.js'",
-  '',
-  "test('adds two numbers', () => {",
-  '  expect(alpha.add(1, 2)).toBe(3)',
-  '})',
-  '',
-  "test('labels the alpha module', () => {",
-  "  expect(alpha.label()).toBe('alpha')",
-  '})',
-  '',
-].join('\n')
-
-const _BETA_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import beta from '../src/beta.js'",
-  '',
-  "test('doubles a number', () => {",
-  '  expect(beta.double(2)).toBe(4)',
-  '})',
   '',
 ].join('\n')
 

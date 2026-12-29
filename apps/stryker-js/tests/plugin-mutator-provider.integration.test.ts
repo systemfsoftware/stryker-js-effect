@@ -29,10 +29,6 @@ const RIVAL = pluginUrlOf('rival.mjs')
 const MUTATOR_NAME = 'acme/FlipSide'
 const PROVIDER_REPLACEMENT = '"right"'
 
-const _SOURCE_FILE = 'src/labels.ts'
-const _SOURCE_CONTENT = "export const side = (): string => 'left'\n"
-const _PACKAGE_SOURCE = '{ "type": "commonjs" }\n'
-
 const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
 interface Workspace {

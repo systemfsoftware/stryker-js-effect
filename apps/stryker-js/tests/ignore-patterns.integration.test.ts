@@ -14,8 +14,6 @@ import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
-const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
-
 const ALWAYS_IGNORED: ReadonlyArray<readonly [pattern: string, sample: string]> = [
   ['node_modules', 'node_modules/left-pad/index.js'],
   ['.git', '.git/HEAD'],
@@ -50,31 +48,6 @@ const NAMED_OUTPUTS = [
 ]
 
 const FOREIGN_REPORT = 'reports/coverage/lcov.info'
-
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  coverageAnalysis: 'off',
-  mutate: ['src/**/*.ts'],
-  checkers: [],
-  reporters: ['html', 'json', 'sarif'],
-  concurrency: 1,
-  cleanTempDir: 'always',
-  incremental: true,
-  ignorePatterns: [],
-  tempDirName: '.stryker-scratch',
-  incrementalFile: 'out/incremental.json',
-  progressStreamFile: 'out/stream.jsonl',
-  htmlReporter: { fileName: 'out/report.html' },
-  jsonReporter: { fileName: 'out/report.json' },
-}
-`
-
-const _PROJECT: ProjectFiles = [
-  ['package.json', '{ "name": "ignore-consumer", "type": "module", "private": true }\n'],
-  ['stryker.config.mjs', CONFIG],
-  ['src/math.ts', 'export const add = (left: number, right: number): number => left + right\n'],
-]
 
 const ALWAYS_IGNORED_LIST = /always ignored: \[([^\]]*)\]/
 

@@ -38,18 +38,6 @@ const SOURCES: Readonly<Record<string, string>> = {
   [FIXTURE_FILE]: FIXTURE_SOURCE,
 }
 
-const _PACKAGE_SOURCE = '{ "type": "commonjs" }\n'
-const _TEST_SOURCE = [
-  "import { expect, test } from 'vitest'",
-  "import { incrementBy, toggleValue } from '../src/lib/math.ts'",
-  '',
-  "test('the workspace test suite exercises the mutated module', () => {",
-  '  expect({ sum: incrementBy(1, 2), flipped: toggleValue(true) }).toEqual({ sum: 3, flipped: false })',
-  '})',
-].join('\n')
-
-const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
-
 interface Workspace {
   readonly directory: string
 }

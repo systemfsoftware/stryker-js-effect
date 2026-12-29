@@ -26,12 +26,9 @@ import {
 import { copyTemplate } from './__fixtures__/fixture-store.js'
 import { finishedBeforeStart, nearestWatchedAncestor } from './__fixtures__/trace-relations.fixture.js'
 
-const _PACKAGE_MODULES = decodeURIComponent(new URL('../node_modules', import.meta.url).pathname)
-
 const Feature = makeFeature({ it })
 
 const TEMP_DIR_NAME = '.stryker-tmp'
-const _SOURCE = 'export const add = (left: number, right: number): number => left + right\n'
 const START_SYMLINK = 'Start symlink node_modules'
 
 const WATCHED = [Acquire, Build, Symlink, Find, Link] as const
@@ -45,15 +42,6 @@ const SandboxAcquisition = Taxonomy.make('sandbox-acquisition').pipe(
   Taxonomy.add(Restore),
   Taxonomy.add(MutantRun),
 )
-
-const _TEST = [
-  "import { expect, test } from 'vitest'",
-  "import { add } from '../src/math.ts'",
-  '',
-  "test('adds one and one', () => {",
-  '  expect(add(1, 1)).toBe(2)',
-  '})',
-].join('\n')
 
 interface RunObservation {
   readonly succeeded: boolean
