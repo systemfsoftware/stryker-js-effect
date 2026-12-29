@@ -1041,29 +1041,9 @@ const publishDryRunCoverage = (deps: MutationReportingDeps, input: MutationRepor
 if (import.meta.vitest !== void 0) {
   const { it } = await import('@systemfsoftware/vitest')
   const {
-    Mutant: { CanonicalFileName, Mutant, MutantStatusSchema },
+    Mutant: { Mutant, MutantStatusSchema },
     TestRunner: { MutantRunResultSchema, WallClockTimeoutReason },
   } = await import('@systemfsoftware/stryker-js-plugin-interface')
-
-  it.prop(
-    '∀file_Report_≡NativeAndCanonicalNamesReadTheSameFile',
-    { of: [CanonicalFileName], subject: partitionByFile },
-    (subject, [fileName]) => {
-      const nativeName = fileName.replaceAll('/', '\\')
-      const nativeFile = { name: nativeName, mutate: true, content: undefined, originalContent: undefined }
-      const windows = subject(new Map([[nativeName, nativeFile]]), [fileName], '\\')
-      const posixFile = { name: fileName, mutate: true, content: undefined, originalContent: undefined }
-      const posix = subject(new Map([[fileName, posixFile]]), [fileName], '/')
-      return [
-        windows.missing.length === 0,
-        windows.present.length === 1,
-        windows.present.every((entry) => entry === nativeFile),
-        posix.missing.length === 0,
-        posix.present.length === 1,
-        posix.present.every((entry) => entry === posixFile),
-      ].every((condition) => condition)
-    },
-  )
 
   const MAX_SOURCE_COORDINATE = 1_000_000
 

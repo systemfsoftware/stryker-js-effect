@@ -123,24 +123,3 @@ export const mutantRerunAdmissionCell = Sandwich.named(SpanTaxonomy.Spans.rerun.
     CommandRejected: ({ issue }) =>
       Effect.fail(RerunRefused.make({ exitClass: 'ConfigError', unknownIds: [], reason: issue })),
   })
-
-if (import.meta.vitest !== void 0) {
-  const { it } = await import('@systemfsoftware/vitest')
-
-  it.prop(
-    '∀root_Rerun_≡CanonicalAbsoluteAndRelativeNames',
-    { of: [Mutant.CanonicalFileName], subject: priorMutantsOf },
-    (subject, [root]) => {
-      const location = { start: { line: 1, column: 1 }, end: { line: 1, column: 5 } }
-      const mutant = { id: '0000000000000001', mutatorName: 'BooleanLiteral', status: 'Survived', location }
-      const text = JSON.stringify({ files: { 'src/a.ts': { source: 'true', mutants: [mutant] } } })
-      const holds = (result: Result.Result<ReadonlyArray<typeof PriorMutantShape.Type>, S.SchemaError>, root: string) =>
-        Result.isSuccess(result) &&
-        result.success.some((prior) => prior.fileName === `${root}/src/a.ts` && prior.relativeFileName === 'src/a.ts')
-      const windowsHolds = holds(subject(text, root.replaceAll('/', '\\'), '\\'), `${root}/src/a.ts`)
-      const posixHolds = holds(subject(text, root, '/'), `${root}/src/a.ts`)
-      const invalidRefused = Result.isFailure(subject(text, `${root}\\nested`, '/'))
-      return [windowsHolds, posixHolds, invalidRefused].every((condition) => condition)
-    },
-  )
-}

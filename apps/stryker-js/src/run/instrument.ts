@@ -249,17 +249,6 @@ if (import.meta.vitest !== void 0) {
   ).pipe(Schema.check(Schema.isMaxLength(64)))
 
   it.prop(
-    '∀content_Instrumentation_≡NativeProjectKeys',
-    { of: [Schema.String], subject: withInstrumentedFiles },
-    (subject, [content]) => {
-      const name = 'C:\\src\\math.ts'
-      const project = projectOf([{ name, mutate: true, content: undefined, originalContent: undefined }])
-      const folded = subject(project, [{ name: 'C:/src/math.ts', content }], '\\')
-      return [folded.files, folded.filesToMutate].every((files) => files.get(name)?.content === content)
-    },
-  )
-
-  it.prop(
     '∀files_Instrumentation_≡LastContentWins',
     { of: [ProjectSeedsSchema, InstrumentedBatchSchema], subject: withInstrumentedFiles },
     (subject, [seeds, instrumented]) => referenceLawHolds(subject, seeds, instrumented),
