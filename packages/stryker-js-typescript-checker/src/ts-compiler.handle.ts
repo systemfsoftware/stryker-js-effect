@@ -1,11 +1,10 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Handle } from '@systemfsoftware/effect-cell-types'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { offsetAt } from '@systemfsoftware/stryker-js-instrumenter'
 import { Checker, type Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
+import * as Digest from 'effect/crypto/Digest'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -326,26 +325,30 @@ const checkerOptionsJsonOf = (options: Options.StrykerOptions): Effect.Effect<st
 
 const DIGEST_READ_CONCURRENCY = 32
 
+const encoder = new TextEncoder()
+
 const readProgramFiles = (
   rt: TSCompilerRuntime,
   root: string,
   fileNames: readonly string[],
-): Effect.Effect<readonly ProgramFile[], CompilerError> =>
-  Effect.forEach(
-    fileNames,
-    (fileName): Effect.Effect<ProgramFile, CompilerError> =>
-      Effect.map(
-        Effect.mapError(
-          rt.host.readFileString(fileName),
-          () => CompilerFailed.make({ reason: 'program-digest-unavailable', subject: fileName }),
-        ),
-        (content): ProgramFile => ({
-          fileName: normalizeFileName(rt.pathService.relative(root, fileName)),
-          digest: sha256HexOf(content),
+): Effect.Effect<readonly ProgramFile[], CompilerError, Digest.Digest> =>
+  Effect.gen(function*() {
+    const digest = yield* Digest.Digest
+    return yield* Effect.forEach(
+      fileNames,
+      (fileName): Effect.Effect<ProgramFile, CompilerError> =>
+        Effect.gen(function*() {
+          const content = yield* rt.host.readFileString(fileName).pipe(
+            Effect.mapError(() => CompilerFailed.make({ reason: 'program-digest-unavailable', subject: fileName })),
+          )
+          return {
+            fileName: normalizeFileName(rt.pathService.relative(root, fileName)),
+            digest: yield* digest.digestHex(Digest.sha256, encoder.encode(content)),
+          }
         }),
-      ),
-    { concurrency: DIGEST_READ_CONCURRENCY },
-  )
+      { concurrency: DIGEST_READ_CONCURRENCY },
+    )
+  })
 
 const sortedSourceFileNamesOf = (programs: ReadonlyArray<Program>): Effect.Effect<readonly string[]> =>
   Effect.map(
@@ -353,14 +356,16 @@ const sortedSourceFileNamesOf = (programs: ReadonlyArray<Program>): Effect.Effec
     (perProgram) => Arr.sort(Arr.dedupe(Arr.map(Arr.flatten(perProgram), normalizeFileName)), Order.String),
   )
 
-const sha256HexOf = (content: string): string => bytesToHex(sha256(utf8ToBytes(content)))
-
 const decidedProgramIdentity = (
   command: IdentifyProgramCommand,
-): Effect.Effect<Checker.ProgramDigest, CompilerError> => {
+): Effect.Effect<Checker.ProgramDigest, CompilerError, Digest.Digest> => {
   const identity = decided(identifyProgramWorkflow(command))
   return Match.value(identity).pipe(
-    Match.tag('ProgramIdentified', ({ key }) => Effect.succeed(Checker.ProgramDigest.make(sha256HexOf(key)))),
+    Match.tag('ProgramIdentified', ({ key }) =>
+      Effect.gen(function*() {
+        const digest = yield* Digest.Digest
+        return Checker.ProgramDigest.make(yield* digest.digestHex(Digest.sha256, encoder.encode(key)))
+      })),
     Match.tag(
       'ProgramUnidentified',
       ({ reason }) => Effect.fail(CompilerFailed.make({ reason: 'program-digest-unavailable', subject: reason })),
@@ -371,7 +376,7 @@ const decidedProgramIdentity = (
 
 export const programDigest = Effect.fn(SpanTaxonomy.Spans.typescriptCheckerCompilerProgramDigest.name)(function*(
   self: TSCompiler,
-): Effect.fn.Return<Checker.ProgramDigest, CompilerError> {
+): Effect.fn.Return<Checker.ProgramDigest, CompilerError, Digest.Digest> {
   const rt = runtimeOf(self)
   const programs = yield* programsOf(rt)
   const state = yield* SynchronizedRef.get(rt.state)
@@ -1886,6 +1891,10 @@ if (import.meta.vitest !== void 0) {
       of: [S.Literals(['present', 'absent']), S.String, S.String],
       subject: (presence: 'present' | 'absent', content: string, fileName: string) =>
         tceScriptOf(presence === 'present' ? Option.some(content) : Option.none(), fileName),
+      cover: {
+        present: [(presence) => presence === 'present', 0.05],
+        absent: [(presence) => presence === 'absent', 0.05],
+      },
     },
     (subject, [presence, content, fileName]) =>
       Result.match(subject(presence, content, fileName), {

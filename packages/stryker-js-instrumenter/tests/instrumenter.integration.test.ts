@@ -1,8 +1,9 @@
+import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import type { Ignorer, Node } from '@systemfsoftware/stryker-ignorer-interface'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
 import { Mutant as ApiMutant } from '@systemfsoftware/stryker-js-plugin-interface'
-import { Effect, Layer, Schema as S } from 'effect'
+import { Effect, Schema as S } from 'effect'
 
 import { stockOptions } from './__fixtures__/instrument.js'
 
@@ -259,7 +260,7 @@ const Feature = makeFeature({ it })
 
 Feature('Instrumenter characterization')
   .live('parses real source with the oxc parser loaded at run time')
-  .withLayer(Layer.empty)
+  .withLayer(NodeCrypto.layerDigest)
   .body(({ scenario }) => {
     scenario(
       'The baseline snippet yields thirteen mutants across six families',

@@ -1,6 +1,8 @@
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Tool, Toolkit } from 'effect/ai'
+import * as Digest from 'effect/crypto/Digest'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
@@ -13,6 +15,7 @@ import { SourceParser } from '../modules/files.js'
 import { SurvivorRef } from '../modules/reporting.js'
 import { EmptyDirectory } from '../modules/sandbox.js'
 import { WorkerLauncher } from '../modules/workers.js'
+import { NodeHost } from '../node-host.service.js'
 import { MutantDetail, RerunMutantFailure, ShowMutantFailure } from './mcp-tools.schema.js'
 
 const reportDependencies = [FileSystem.FileSystem, Path.Path]
@@ -22,8 +25,11 @@ const engineDependencies = [
   Path.Path,
   Stdio.Stdio,
   ChildProcessSpawner.ChildProcessSpawner,
+  Digest.Digest,
   EmptyDirectory,
   GitDiff,
+  NodeHost,
+  SecureRandom.SecureRandom,
   SourceParser,
   WorkerLauncher,
 ]

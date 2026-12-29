@@ -1,9 +1,10 @@
-import { randomBytes } from '@noble/hashes/utils.js'
 import { OutputMode, RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as DateTime from 'effect/DateTime'
+import * as Effect from 'effect/Effect'
 import { dual } from 'effect/Function'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
@@ -39,26 +40,30 @@ const drainQuints = (accumulator: Base32Accumulator): Base32Accumulator =>
 const pushByte = (accumulator: Base32Accumulator, byte: number): Base32Accumulator =>
   drainQuints({ value: (accumulator.value << 8) | byte, bits: accumulator.bits + 8, chars: accumulator.chars })
 
-export const runIdTextOf = (now: DateTime.Utc): string => {
-  const epoch = DateTime.toEpochMillis(now)
-  const bytes: ReadonlyArray<number> = [
-    (epoch / 0x10000000000) % 0x100,
-    (epoch / 0x100000000) % 0x100,
-    (epoch / 0x1000000) % 0x100,
-    (epoch / 0x10000) % 0x100,
-    (epoch / 0x100) % 0x100,
-    epoch % 0x100,
-    ...randomBytes(10),
-  ]
-  const drained = Arr.reduce(bytes, { value: 0, bits: 0, chars: '' }, pushByte)
-  return Match.value(drained.bits > 0).pipe(
-    Match.when(true, () => drained.chars + CROCKFORD_BASE32[(drained.value << (5 - drained.bits)) & 0x1f]),
-    Match.when(false, () => drained.chars),
-    Match.exhaustive,
-  )
-}
+export const runIdTextOf = (now: DateTime.Utc): Effect.Effect<string, never, SecureRandom.SecureRandom> =>
+  Effect.gen(function*() {
+    const secureRandom = yield* SecureRandom.SecureRandom
+    const random = yield* secureRandom.randomBytes(10)
+    const epoch = DateTime.toEpochMillis(now)
+    const bytes: ReadonlyArray<number> = [
+      (epoch / 0x10000000000) % 0x100,
+      (epoch / 0x100000000) % 0x100,
+      (epoch / 0x1000000) % 0x100,
+      (epoch / 0x10000) % 0x100,
+      (epoch / 0x100) % 0x100,
+      epoch % 0x100,
+      ...Arr.fromIterable(random),
+    ]
+    const drained = Arr.reduce(bytes, { value: 0, bits: 0, chars: '' }, pushByte)
+    return Match.value(drained.bits > 0).pipe(
+      Match.when(true, () => drained.chars + CROCKFORD_BASE32[(drained.value << (5 - drained.bits)) & 0x1f]),
+      Match.when(false, () => drained.chars),
+      Match.exhaustive,
+    )
+  })
 
-export const generateRunId = (now: DateTime.Utc): RunEvent.RunId => RunEvent.RunId.make(runIdTextOf(now))
+export const generateRunId = (now: DateTime.Utc): Effect.Effect<RunEvent.RunId, never, SecureRandom.SecureRandom> =>
+  Effect.map(runIdTextOf(now), (text) => RunEvent.RunId.make(text))
 
 const isActionableStatus = S.is(Mutant.ActionableStatusSchema)
 

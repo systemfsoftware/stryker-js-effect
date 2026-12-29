@@ -188,9 +188,6 @@ catalogs:
     '@microsoft/api-extractor':
       specifier: ^7
       version: 7.61.1
-    '@noble/hashes':
-      specifier: ^2
-      version: 2.5.0
     '@opentelemetry/exporter-metrics-otlp-http':
       specifier: ^0.222.0
       version: 0.222.0
@@ -415,9 +412,6 @@ importers:
       '@effect/platform-node-shared':
         specifier: 'catalog:'
         version: 4.2.2(effect@4.2.2)
-      '@noble/hashes':
-        specifier: 'catalog:'
-        version: 2.5.0
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
@@ -1214,9 +1208,6 @@ importers:
       '@eslint-community/regexpp':
         specifier: 'catalog:'
         version: 4.12.4
-      '@noble/hashes':
-        specifier: 'catalog:'
-        version: 2.5.0
       '@oxc-project/types':
         specifier: 'catalog:'
         version: 0.162.0
@@ -1457,9 +1448,6 @@ importers:
       '@effect/opentelemetry':
         specifier: 'catalog:'
         version: 4.1.7(@opentelemetry/api-logs@0.222.0)(@opentelemetry/api@1.9.1)(@opentelemetry/resources@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.222.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.11.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.11.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.11.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.2.2)
-      '@noble/hashes':
-        specifier: 'catalog:'
-        version: 2.5.0
       '@opentelemetry/exporter-trace-otlp-http':
         specifier: 'catalog:'
         version: 0.222.0(@opentelemetry/api@1.9.1)

@@ -135,6 +135,12 @@ const groupOf = (self: CheckerHandle, checkerName: string, mutants: readonly Che
 
 const digestOf = (self: CheckerHandle, checkerName: string) =>
   CheckerHandle.slot(self).digest({ checkerName }).pipe(
+    Effect.mapError((error) =>
+      Match.value(error).pipe(
+        Match.tag('CheckerFailed', (failed) => failed),
+        Match.orElse((cause) => connectionCrashed(cause.message)),
+      )
+    ),
     Effect.withSpan(SpanTaxonomy.Spans.checkerDigest.name, { attributes: { 'stryker.checker.name': checkerName } }),
   )
 

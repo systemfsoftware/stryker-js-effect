@@ -12,6 +12,7 @@ import { withPhaseSpan } from '../modules/reporting.js'
 import { Reporter } from '../modules/reporting.js'
 import { RunEvents } from '../modules/reporting.js'
 import { WorkerLauncher } from '../modules/workers.js'
+import { NodeHost } from '../node-host.service.js'
 import { planPrepare } from './plan-prepare.workflow.js'
 import { admitPreparedProject, type PrepareForInstrument, type PrepareRaw, readPrepare } from './prepare.js'
 import { RunEnvironment } from './RunEnvironment.service.js'
@@ -43,7 +44,7 @@ export const prepareForInstrumentCell: Cell.Cell<
   ReadProjectDone,
   PrepareForInstrument,
   StageError,
-  Scope.Scope | RunEnvironment | RunEvents | WorkerLauncher | FileSystem.FileSystem | Path.Path | Reporter
+  Scope.Scope | RunEnvironment | RunEvents | WorkerLauncher | FileSystem.FileSystem | NodeHost | Path.Path | Reporter
 > = Sandwich.named(SpanTaxonomy.Spans.prepare.name)(readPrepare)
   .decide(planPrepare)
   .write({

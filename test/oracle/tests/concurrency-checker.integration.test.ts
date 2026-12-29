@@ -1,4 +1,4 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner'
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
@@ -87,7 +87,7 @@ const instrumentedWires = (layout: FixtureLayout) =>
       excludedMutations: [],
       mutantSetPolicy: 'full',
       mutators: Mutator.selectMutators(Mutator.stockRegistry, []),
-    })
+    }).pipe(Effect.provide(NodeCrypto.layerDigest))
     return instrumented.mutants
       .filter((mutant) =>
         CONCURRENCY_MUTATORS.includes(mutant.mutatorName)
@@ -111,7 +111,12 @@ const rigLayers = (
   Layer.unwrap(
     optionsFor(layout).pipe(
       Effect.orDie,
-      Effect.map((options) => TypeScriptCheckerRuntime.layer(options).pipe(Layer.provide(spawnerLayer))),
+      Effect.map((options) =>
+        TypeScriptCheckerRuntime.layer(options).pipe(
+          Layer.provide(spawnerLayer),
+          Layer.provide(NodeCrypto.layerDigest),
+        )
+      ),
     ),
   )
 

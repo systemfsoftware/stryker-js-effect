@@ -5,6 +5,7 @@ import { Checker, Mutant, type Options, TypeQuery } from '@systemfsoftware/stryk
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Context from 'effect/Context'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as HashMap from 'effect/HashMap'
@@ -49,11 +50,14 @@ const toCheckResult = (event: CheckEvent): Checker.CheckResult =>
 const checkResultsOf = (events: ReadonlyArray<CheckEvent>): HashMap.HashMap<string, Checker.CheckResult> =>
   HashMap.fromIterable(Arr.map(events, (event) => [event.id, toCheckResult(event)] as const))
 
-export const make: (compiler: TSCompiler) => Effect.Effect<Checker.Checker['Service'], Checker.CheckerFailed> = Effect
+export const make: (
+  compiler: TSCompiler,
+) => Effect.Effect<Checker.Checker['Service'], Checker.CheckerFailed, Digest.Digest> = Effect
   .fn(SpanTaxonomy.Spans.typescriptCheckerRuntimeMakeChecker.name)(function*(
     compiler: TSCompiler,
-  ): Effect.fn.Return<Checker.Checker['Service'], Checker.CheckerFailed> {
+  ): Effect.fn.Return<Checker.Checker['Service'], Checker.CheckerFailed, Digest.Digest> {
     const verify = Cell.provideContext(checkCell, Context.make(TypeScriptCompiler, compiler))
+    const digestService = yield* Digest.Digest
 
     const createErrorText = (errors: readonly Diagnostic[]) =>
       Effect.map(
@@ -91,7 +95,10 @@ export const make: (compiler: TSCompiler) => Effect.Effect<Checker.Checker['Serv
 
       group: (mutants) => groups([...mutants]),
 
-      digest: programDigest(compiler).pipe(Effect.mapError((cause) => refuse({ mutantIds: [], cause }))),
+      digest: programDigest(compiler).pipe(
+        Effect.provideService(Digest.Digest, digestService),
+        Effect.mapError((cause) => refuse({ mutantIds: [], cause })),
+      ),
     }
 
     yield* service.init
@@ -103,13 +110,15 @@ export const layer = (
 ): Layer.Layer<
   CheckerRuntime | TypeScriptCompiler,
   never,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > =>
   Layer.effect(
     CheckerRuntime,
     Effect.gen(function*() {
       const compiler = yield* TypeScriptCompiler
+      const digest = yield* Digest.Digest
       const checker = yield* make(compiler).pipe(
+        Effect.provideService(Digest.Digest, digest),
         Effect.catchCause((cause) => Effect.fail(cause)),
         Effect.cached,
       )

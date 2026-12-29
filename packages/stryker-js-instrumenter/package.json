@@ -37,7 +37,6 @@
   "license": "Apache-2.0",
   "dependencies": {
     "@eslint-community/regexpp": "catalog:",
-    "@noble/hashes": "catalog:",
     "@oxc-project/types": "catalog:",
     "@systemfsoftware/effect-cell-types": "catalog:",
     "@systemfsoftware/stryker-framework-interface": "workspace:^",

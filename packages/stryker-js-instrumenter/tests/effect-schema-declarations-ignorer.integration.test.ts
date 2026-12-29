@@ -1,3 +1,4 @@
+import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { recursionBudgetTransform } from '@systemfsoftware/effect-schema-recursion-budget'
 import {
@@ -9,7 +10,7 @@ import {
   strykerIgnorers,
 } from '@systemfsoftware/stryker-ignorer-effect-schema-declarations'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 
 import { stockOptions } from './__fixtures__/instrument.js'
 
@@ -86,7 +87,7 @@ const Feature = makeFeature({ it })
 
 Feature('Skipping recursion-budget metadata in Effect Schema declarations')
   .live('instruments real source through the published ignorer and the published recursion-budget transform')
-  .withLayer(Layer.empty)
+  .withLayer(NodeCrypto.layerDigest)
   .body(({ scenario }) => {
     scenario(
       'A recursion budget beside an equivalence hook still reaches the transform while the hook is tested',

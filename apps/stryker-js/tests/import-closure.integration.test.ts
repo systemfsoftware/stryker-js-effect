@@ -1,5 +1,5 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
-import { Engine, ImportClosure, type SourceParser } from '@systemfsoftware/stryker-js'
+import { Engine, ImportClosure } from '@systemfsoftware/stryker-js'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
@@ -10,7 +10,7 @@ type ImportClosureAnalysis = ImportClosure.ImportClosureAnalysis
 
 const analyzeImportClosure = ImportClosure.analyzeImportClosure
 
-type ClosurePorts = FileSystem.FileSystem | Path.Path | SourceParser.SourceParser
+type ClosurePorts = Engine.EnginePorts
 
 const Feature = makeFeature({ it })
 
@@ -499,6 +499,15 @@ const manifestReadingSpecWith = (changedManifest: string): FixtureSpec => ({
 const VERSION_BUMP = manifestReadingSpecWith('{"name":"@fixture/app","version":"1.0.1","type":"module"}')
 
 const MANIFEST_FIELD_CHANGE = manifestReadingSpecWith('{"name":"@fixture/app","version":"1.0.0","type":"commonjs"}')
+
+const RELEASED_DIGEST_FIXTURE: FixtureSpec = {
+  files: {
+    'src/app.ts': 'export const app = 1\n',
+    'test/app.test.ts':
+      "import { test } from 'vitest'\nimport { app } from '../src/app.js'\ntest('app', () => { app })\n",
+  },
+  testFiles: ['test/app.test.ts'],
+}
 
 Feature('Mapping a test file to the import closure it can reach')
   .withLayer(Engine.nodePlatformLayer)
@@ -1025,6 +1034,26 @@ Feature('Mapping a test file to the import closure it can reach')
         ),
         Then('the closure is open')((s, expect) =>
           expect({ open: openOf(s.observation.before, 'test/plugin.test.ts') }).toEqual({ open: true })
+        ),
+      ),
+    )
+
+    scenario(
+      'The closure digest matches the one the released package wrote for the same sources',
+      Gherkin.Do.pipe(
+        Given('a project whose test file imports one module')('root', () => writeFixture(RELEASED_DIGEST_FIXTURE)),
+        When('the closure is analyzed')(
+          'observation',
+          (s) => observe(s.root, RELEASED_DIGEST_FIXTURE).pipe(Effect.ensuring(removeDirectory(s.root))),
+        ),
+        Then('the project and closure digests equal the released values')((s, expect) =>
+          expect({
+            projectDigest: s.observation.before.projectDigest,
+            closureDigest: digestOf(s.observation.before, 'test/app.test.ts'),
+          }).toEqual({
+            projectDigest: 'dbb279e22bebecae3e87858a3ba2437aa7d10d4fc4cea3881022fbf89fec8979',
+            closureDigest: 'dbb279e22bebecae3e87858a3ba2437aa7d10d4fc4cea3881022fbf89fec8979',
+          })
         ),
       ),
     )

@@ -1,4 +1,4 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
@@ -41,6 +41,7 @@ const FILE_AND_PATH = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
 const FILE_PORTS = Layer.mergeAll(
   FILE_AND_PATH,
+  NodeCrypto.layerDigest,
   NodeChildProcessSpawner.layer.pipe(Layer.provide(FILE_AND_PATH)),
 )
 
@@ -77,7 +78,9 @@ const instrumentedOf = (
   fixture: SliceFixture,
 ): Effect.Effect<ReadonlyArray<Mutant.Mutant>, Instrument.InstrumentError> =>
   Effect.map(
-    Instrument.instrument(files.map(fileOf), instrumentOptionsOf(fixture.mutators, fixture.slice)),
+    Instrument.instrument(files.map(fileOf), instrumentOptionsOf(fixture.mutators, fixture.slice)).pipe(
+      Effect.provide(NodeCrypto.layerDigest),
+    ),
     (result) => result.mutants,
   )
 
