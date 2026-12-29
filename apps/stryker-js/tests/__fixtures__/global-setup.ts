@@ -25,7 +25,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   await Effect.runPromise(
     Effect.gen(function*() {
       yield* buildTemplates
-      yield* bakeFirstRuns(root)
+      yield* bakeFirstRuns
     }).pipe(Effect.provide(nodeLayer)),
   )
   return async () => {

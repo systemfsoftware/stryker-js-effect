@@ -1,6 +1,7 @@
 import { inject } from '@systemfsoftware/vitest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import * as Hash from 'effect/Hash'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 
@@ -22,6 +23,8 @@ export const RELEASED_CLI = decodeURIComponent(
 
 export const FIXTURE_ROOT_TOKEN = '__STRYKER_FIXTURE_ROOT__'
 
+const pathService = Effect.runSync(Effect.provide(Path.Path, Path.layer))
+
 let fixtureRootOverride: string | undefined
 
 export const setFixtureRoot = (root: string): void => {
@@ -30,21 +33,7 @@ export const setFixtureRoot = (root: string): void => {
 
 export type ProjectFiles = ReadonlyArray<readonly [string, string]>
 
-export const filesKeyOf = (files: ProjectFiles): string => {
-  let hash = 0x811c9dc5
-  const mix = (text: string): void => {
-    for (let index = 0; index < text.length; index += 1) {
-      hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0
-    }
-  }
-  for (const [file, content] of files) {
-    mix(file)
-    mix('\0')
-    mix(content)
-    mix('\0')
-  }
-  return hash.toString(16).padStart(8, '0')
-}
+export const filesKeyOf = (files: ProjectFiles): string => (Hash.hash(files) >>> 0).toString(16).padStart(8, '0')
 
 export const fixtureRootPath = (): string => {
   if (fixtureRootOverride !== undefined) return fixtureRootOverride
@@ -55,30 +44,15 @@ export const fixtureRootPath = (): string => {
   return root
 }
 
-export const templateRootPath = (): string => {
-  const path = globalThis.process.getBuiltinModule('node:path')
-  return path.join(fixtureRootPath(), 'templates')
-}
+export const templateRootPath = (): string => pathService.join(fixtureRootPath(), 'templates')
 
-export const templatePath = (name: string): string => {
-  const path = globalThis.process.getBuiltinModule('node:path')
-  return path.join(templateRootPath(), name)
-}
+export const templatePath = (name: string): string => pathService.join(templateRootPath(), name)
 
-export const firstRunRootPath = (): string => {
-  const path = globalThis.process.getBuiltinModule('node:path')
-  return path.join(fixtureRootPath(), 'first-runs')
-}
+export const firstRunRootPath = (): string => pathService.join(fixtureRootPath(), 'first-runs')
 
-export const firstRunProjectPath = (name: string): string => {
-  const path = globalThis.process.getBuiltinModule('node:path')
-  return path.join(firstRunRootPath(), name, 'project')
-}
+export const firstRunProjectPath = (name: string): string => pathService.join(firstRunRootPath(), name, 'project')
 
-export const firstRunMetaPath = (name: string): string => {
-  const path = globalThis.process.getBuiltinModule('node:path')
-  return path.join(firstRunRootPath(), name, 'meta.json')
-}
+export const firstRunMetaPath = (name: string): string => pathService.join(firstRunRootPath(), name, 'meta.json')
 
 interface CopyRewrite {
   readonly from: string

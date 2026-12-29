@@ -160,13 +160,14 @@ const bakeCompileErrorFirstRuns = Effect.gen(function*() {
   )
 }).pipe(Effect.orDie)
 
-export const bakeFirstRuns = (
-  _root?: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner> =>
-  Effect.gen(function*() {
-    yield* bakeCompileErrorFirstRuns
-    yield* bakeWorkspaceFirstRuns
-    yield* bakeProgressStreamFirstRuns
-    yield* bakeLockfileFirstRuns
-    yield* bakeIncrementalFirstRuns
-  })
+export const bakeFirstRuns: Effect.Effect<
+  void,
+  never,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> = Effect.gen(function*() {
+  yield* bakeCompileErrorFirstRuns
+  yield* bakeWorkspaceFirstRuns
+  yield* bakeProgressStreamFirstRuns
+  yield* bakeLockfileFirstRuns
+  yield* bakeIncrementalFirstRuns
+})
