@@ -357,7 +357,7 @@ const resolveExtends = Effect.fn(SpanTaxonomy.Spans.configExtends.name)(function
     const readChild: (
       specifier: string,
       nextState: ExtendsStepState,
-    ) => Effect.Effect<ConfigDocument, ConfigReadError, FileSystem.FileSystem | Path.Path> = Effect.fn(
+    ) => Effect.Effect<ConfigDocument, ConfigDocumentReadError, FileSystem.FileSystem | Path.Path> = Effect.fn(
       SpanTaxonomy.Spans.configExtendsChild.name,
     )(function*(specifier: string, nextState: ExtendsStepState) {
       const childFile = pathService.resolve(pathService.dirname(canonicalFile), specifier)
@@ -367,7 +367,7 @@ const resolveExtends = Effect.fn(SpanTaxonomy.Spans.configExtends.name)(function
     const resolvedChild = (
       specifier: string,
       nextState: ExtendsStepState,
-    ): Effect.Effect<ConfigDocument, ConfigReadError, FileSystem.FileSystem | Path.Path> =>
+    ): Effect.Effect<ConfigDocument, ConfigDocumentReadError, FileSystem.FileSystem | Path.Path> =>
       resolveExtendsSpecifier(specifier).pipe(
         Effect.flatMap((resolvedUrl) =>
           readExtendsChild(resolvedUrl, configEnv).pipe(
