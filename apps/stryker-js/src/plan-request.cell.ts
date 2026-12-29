@@ -215,7 +215,14 @@ const programDigestAtPlanTime = ({
         const pool = yield* checkerPoolsScoped({ options, loadedPlugins, size: 1, workingDirectory: project })
         return yield* Option.match(Option.fromNullishOr(pool), {
           onNone: () => Effect.as(Effect.void, undefined),
-          onSome: (present) => programDigestOf(makeCheckerPoolHandle(present), project),
+          onSome: (present) =>
+            programDigestOf(makeCheckerPoolHandle(present), project).pipe(
+              Effect.catch((error) =>
+                Effect.logWarning(`Program digest unavailable during planning: ${error.message}`).pipe(
+                  Effect.as(undefined),
+                )
+              ),
+            ),
         })
       }).pipe(Effect.provide(context), Effect.scoped),
     onFalse: () => Effect.as(Effect.void, undefined),

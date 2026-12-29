@@ -48,6 +48,8 @@ const EMPTY_CONFIG: Record<string, string> = {}
 
 const encoder = new TextEncoder()
 
+const SOURCE_HASH_CONCURRENCY = 24
+
 type ResolveAbsolutePath = (file: string) => string
 
 type RelativizeFileName = (fileName: string) => string
@@ -55,11 +57,15 @@ type RelativizeFileName = (fileName: string) => string
 const priorSourceHashesOf = Effect.fnUntraced(function*(priorReport: PriorReportDocument) {
   const digest = yield* Digest.Digest
   return Object.fromEntries(
-    yield* Effect.forEach(Object.entries(priorReport.files), ([file, fileResult]) =>
-      Effect.map(
-        digest.digestHex(Digest.sha256, encoder.encode(fileResult.source)),
-        (hash) => [file, hash] as const,
-      )),
+    yield* Effect.forEach(
+      Object.entries(priorReport.files),
+      ([file, fileResult]) =>
+        Effect.map(
+          digest.digestHex(Digest.sha256, encoder.encode(fileResult.source)),
+          (hash) => [file, hash] as const,
+        ),
+      { concurrency: SOURCE_HASH_CONCURRENCY },
+    ),
   )
 })
 
@@ -163,8 +169,6 @@ const readSourceFile = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissionReadSource
     Effect.mapError((cause) => ConfigFileUnreadableError.make({ file, cause })),
   )
 })
-
-const SOURCE_HASH_CONCURRENCY = 24
 
 const currentSourceHashesFor = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissionHashSources.name)(
   function*(files: readonly string[]) {

@@ -68,6 +68,8 @@ const LOCKFILE_NAMES: readonly string[] = [
 
 const encoder = new TextEncoder()
 
+const PACKAGE_FILE_READ_CONCURRENCY = 24
+
 const isJsonObject = (value: Json): value is JsonObject => Match.record(value)
 
 const byKey = Order.mapInput(Order.String, ([key]: readonly [string, Json]) => key)
@@ -413,7 +415,11 @@ export const packageDigestOf = Effect.fnUntraced(function*(
     const manifest = yield* S.decodeEffect(S.fromJsonString(EngineManifestSchema))(manifestText)
     const declared = yield* Effect.forEach(manifest.files, (entry) => filesOfEntry(fs, pathService, root, entry))
     const files = Arr.sort(Arr.dedupe(declared.flat()), Order.String)
-    const contents = yield* Effect.forEach(files, (file) => fs.readFile(pathService.join(root, file)))
+    const contents = yield* Effect.forEach(
+      files,
+      (file) => fs.readFile(pathService.join(root, file)),
+      { concurrency: PACKAGE_FILE_READ_CONCURRENCY },
+    )
     const parts = [
       encoder.encode(manifestText),
       ...Arr.zip(files, contents).flatMap(([file, bytes]) => [encoder.encode(`\u0000${file}\u0000`), bytes]),
@@ -452,6 +458,7 @@ export const engineDigestOf = Effect.fnUntraced(function*(
         Effect.flatMap((manifestPath) => packageDigestOf(fs, pathService, manifestPath)),
         Effect.map((digest) => `${specifier}\u0000${digest}`),
       ),
+    { concurrency: 2 },
   ).pipe(Effect.orDie)
   const digest = yield* Digest.Digest
   return yield* digest.digestHex(Digest.sha256, encoder.encode(digests.join('\u0000')))

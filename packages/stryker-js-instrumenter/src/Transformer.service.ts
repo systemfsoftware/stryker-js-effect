@@ -129,6 +129,8 @@ import {
 
 const encoder = new TextEncoder()
 
+const MUTANT_ID_DIGEST_CONCURRENCY = 32
+
 const comparePositions = (a: ApiMutant.Position, b: ApiMutant.Position): number => {
   const lineDelta = a.line - b.line
   return lineDelta !== 0 ? lineDelta : a.column - b.column
@@ -1405,15 +1407,19 @@ const digestCandidates = (
   Effect.gen(function*() {
     const digest = yield* Digest.Digest
     const all = [...prepared.values()].flatMap((candidates) => candidates)
-    const hashed = yield* Effect.forEach(all, (candidate) =>
-      Effect.map(
-        digest.digestHex(Digest.sha256, encoder.encode(mutantIdentityInputOf(candidate.identity))),
-        (hex): MutableCandidate => ({
-          node: candidate.node,
-          replacement: candidate.replacement,
-          data: { id: mutantIdFromHex(hex), ...candidate.data },
-        }),
-      ))
+    const hashed = yield* Effect.forEach(
+      all,
+      (candidate) =>
+        Effect.map(
+          digest.digestHex(Digest.sha256, encoder.encode(mutantIdentityInputOf(candidate.identity))),
+          (hex): MutableCandidate => ({
+            node: candidate.node,
+            replacement: candidate.replacement,
+            data: { id: mutantIdFromHex(hex), ...candidate.data },
+          }),
+        ),
+      { concurrency: MUTANT_ID_DIGEST_CONCURRENCY },
+    )
     return candidatesByNode(prepared, hashed)
   })
 

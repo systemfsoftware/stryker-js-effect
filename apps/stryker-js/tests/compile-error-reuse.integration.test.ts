@@ -4,7 +4,7 @@ import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import type { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Boolean from 'effect/Boolean'
-import type * as Cause from 'effect/Cause'
+import * as Cause from 'effect/Cause'
 import * as Console from 'effect/Console'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
@@ -299,9 +299,6 @@ const executeRunWith = (
     }
   }).pipe(Effect.provide(filePorts))
 
-const executeRun = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
-  executeRunWith(workspace, runCliOptionsOf(workspace))
-
 const withChdir = <A, E, R>(directory: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
@@ -312,6 +309,9 @@ const withChdir = <A, E, R>(directory: string, effect: Effect.Effect<A, E, R>): 
     () => effect,
     (previous) => Effect.sync(() => globalThis.process.chdir(previous)),
   )
+
+const executeRun = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
+  withChdir(workspace.directory, executeRunWith(workspace, runCliOptionsOf(workspace)))
 
 const executeConfiguredRun = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
   withChdir(workspace.directory, executeRunWith(workspace, {}))
@@ -432,6 +432,12 @@ const reusedOf = (observation: ReuseObservation): number => observation.reuse?.r
 
 const programChangedOf = (observation: ReuseObservation): number => observation.reuse?.refused.programChanged ?? -1
 
+const exitErrorOf = <A, E>(exit: Exit.Exit<A, E>): string | undefined =>
+  Exit.match(exit, {
+    onSuccess: () => undefined,
+    onFailure: (cause) => Cause.pretty(cause),
+  })
+
 const OTHER_FILE = 'src/lib/other.ts'
 
 const OTHER_SOURCE = 'export const tripled = (value: number): number => value * 3\n'
@@ -543,6 +549,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
           'the first run stamped every CompileError verdict with a program digest and the second run reused them all without a check',
         )((s, expect) =>
           expect({
+            firstExitError: exitErrorOf(s.runs.first.exit),
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
             firstDigestsStamped: digestCountOf(s.runs.first.mutants) ===
               compileErrorRows(s.runs.first.mutants).length,
@@ -551,6 +558,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
             secondRanNothing: ranOf(s.runs.second),
             secondRefusals: programChangedOf(s.runs.second),
           }).toEqual({
+            firstExitError: undefined,
             firstCompileErrors: true,
             firstDigestsStamped: true,
             secondSucceeded: true,

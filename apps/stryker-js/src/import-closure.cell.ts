@@ -780,7 +780,11 @@ export const analyzeImportClosure = Effect.fnUntraced(function*(
   const baseClosures = closuresOf(commandOf(input, roots, baseScanned, unevidenced, 'Combined'))
   if (evidenced.length === 0) {
     return {
-      closures: yield* Effect.forEach(baseClosures, (closure) => closureWithDigest(baseHashes, projectDigest, closure)),
+      closures: yield* Effect.forEach(
+        baseClosures,
+        (closure) => closureWithDigest(baseHashes, projectDigest, closure),
+        { concurrency: CONCURRENCY },
+      ),
       projectDigest,
     }
   }
@@ -800,7 +804,11 @@ export const analyzeImportClosure = Effect.fnUntraced(function*(
   )
   const closures = testKeys.flatMap((key) => Option.toArray(Option.fromUndefinedOr(byTestFile.get(key))))
   return {
-    closures: yield* Effect.forEach(closures, (closure) => closureWithDigest(hashes, projectDigest, closure)),
+    closures: yield* Effect.forEach(
+      closures,
+      (closure) => closureWithDigest(hashes, projectDigest, closure),
+      { concurrency: CONCURRENCY },
+    ),
     projectDigest,
   }
 })

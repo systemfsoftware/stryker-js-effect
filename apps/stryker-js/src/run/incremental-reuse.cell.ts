@@ -38,6 +38,8 @@ import { type IncrementalSourceRead, incrementalSourceReadsOf, optionalField } f
 
 const encoder = new TextEncoder()
 
+const DIGEST_CONCURRENCY = 32
+
 const emptyRefusalCounts = (): Record<ReuseRefusalReason, number> => ({
   semanticsChanged: 0,
   policyChanged: 0,
@@ -287,26 +289,30 @@ const digestsFromAnalysisOf = (
       onTrue: () => digest.digestHex(Digest.sha256, encoder.encode(wholeSuiteInput)),
       onFalse: () => Effect.succeed(analysis.projectDigest),
     })
-    const pairs = yield* Effect.forEach(input.currentMutants, (mutant) => {
-      const covering = [...HashSet.fromIterable(coveringTestFilesOf(input.testCoverage, mutant.id, input.basePath))]
-        .sort()
-      const computed = Boolean.match(covering.length > 0, {
-        onTrue: () =>
-          digest.digestHex(
-            Digest.sha256,
-            encoder.encode(
-              covering.map((file) => `${file}\u0000${coveringEntryOf(entryByTestFile, analysis.projectDigest, file)}`)
-                .join('\n'),
+    const pairs = yield* Effect.forEach(
+      input.currentMutants,
+      (mutant) => {
+        const covering = [...HashSet.fromIterable(coveringTestFilesOf(input.testCoverage, mutant.id, input.basePath))]
+          .sort()
+        const computed = Boolean.match(covering.length > 0, {
+          onTrue: () =>
+            digest.digestHex(
+              Digest.sha256,
+              encoder.encode(
+                covering.map((file) => `${file}\u0000${coveringEntryOf(entryByTestFile, analysis.projectDigest, file)}`)
+                  .join('\n'),
+              ),
             ),
-          ),
-        onFalse: () =>
-          Boolean.match(runsWholeSuite(input.testCoverage, mutant.id), {
-            onTrue: () => Effect.succeed(wholeSuiteDigest),
-            onFalse: () => digest.digestHex(Digest.sha256, encoder.encode('')),
-          }),
-      })
-      return Effect.map(computed, (value) => [mutant.id, value] as const)
-    })
+          onFalse: () =>
+            Boolean.match(runsWholeSuite(input.testCoverage, mutant.id), {
+              onTrue: () => Effect.succeed(wholeSuiteDigest),
+              onFalse: () => digest.digestHex(Digest.sha256, encoder.encode('')),
+            }),
+        })
+        return Effect.map(computed, (value) => [mutant.id, value] as const)
+      },
+      { concurrency: DIGEST_CONCURRENCY },
+    )
     return Object.fromEntries(pairs)
   })
 
@@ -527,7 +533,7 @@ export interface IncrementalReuseInput {
   readonly globalTestInputs: readonly string[]
   readonly observedModules: Readonly<Record<string, readonly string[]>> | undefined
   readonly originalFileOf: (file: string) => string
-  readonly programDigestOf: Effect.Effect<string | undefined, never, Digest.Digest>
+  readonly programDigestOf: Effect.Effect<string | undefined, StageError, Digest.Digest>
 }
 
 export type RefusalCounts = Record<ReuseRefusalReason, number>

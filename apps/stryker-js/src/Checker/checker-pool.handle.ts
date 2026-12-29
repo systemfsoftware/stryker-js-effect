@@ -187,35 +187,40 @@ export const splitCheckedPlans = Effect.fn(SpanTaxonomy.Spans.checkerPoolSplitCh
 const checkerNamesOf = (pool: CheckerPool): Effect.Effect<readonly string[], StageError | CheckerCrash> =>
   Pool.use(pool, (slot) => Effect.succeed(slot.map(({ checkerName }) => checkerName)))
 
-const noDigest = (message: string): Effect.Effect<Option.Option<string>> =>
-  Effect.logWarning(message).pipe(Effect.as(Option.none<string>()))
-
 const digestLineOf = (
   project: string,
   { checkerName, checker }: CheckerSlot[number],
-): Effect.Effect<Option.Option<string>> =>
+): Effect.Effect<string, StageError> =>
   checker.digest(checkerName).pipe(
-    Effect.map((digest) => Option.some(`${checkerName}\u0000${digest}`)),
-    Effect.catchTags({
-      CheckerFailed: (error) =>
-        noDigest(`Checker "${checkerName}" could not digest the program of project "${project}": ${error.cause}`),
-      ChildProcessCrashedError: (error) =>
-        noDigest(
-          `Checker "${checkerName}" crashed before it could digest the program of project "${project}": ${error.message}`,
-        ),
-      OutOfMemoryError: (error) =>
-        noDigest(
-          `Checker "${checkerName}" ran out of memory before it could digest the program of project "${project}": ${error.message}`,
-        ),
-    }),
+    Effect.map((digest) => `${checkerName}\u0000${digest}`),
+    Effect.mapError((error) =>
+      Match.value(error).pipe(
+        Match.tag('CheckerFailed', (failed) => checkerBreachToStageError(failed)),
+        Match.tag('ChildProcessCrashedError', (crash) =>
+          StageError.make({
+            stage: 'mutationTest',
+            reason:
+              `Checker "${checkerName}" crashed before it could digest the program of project "${project}": ${crash.message}`,
+            cause: crash,
+          })),
+        Match.tag('OutOfMemoryError', (crash) =>
+          StageError.make({
+            stage: 'mutationTest',
+            reason:
+              `Checker "${checkerName}" ran out of memory before it could digest the program of project "${project}": ${crash.message}`,
+            cause: crash,
+          })),
+        Match.exhaustive,
+      )
+    ),
   )
 
 export const programDigestOf = dual<
-  (project: string) => (handle: CheckerPoolHandle) => Effect.Effect<string | undefined, never, Digest.Digest>,
-  (handle: CheckerPoolHandle, project: string) => Effect.Effect<string | undefined, never, Digest.Digest>
+  (project: string) => (handle: CheckerPoolHandle) => Effect.Effect<string, StageError, Digest.Digest>,
+  (handle: CheckerPoolHandle, project: string) => Effect.Effect<string, StageError, Digest.Digest>
 >(
   2,
-  (handle, project) => Effect.orElseSucceed(answeredProgramDigestOf(handle, project), () => undefined),
+  (handle, project) => answeredProgramDigestOf(handle, project),
 )
 
 const answeredProgramDigestOf = Effect.fn(SpanTaxonomy.Spans.checkerPoolProgramDigest.name)(function*(
@@ -224,17 +229,33 @@ const answeredProgramDigestOf = Effect.fn(SpanTaxonomy.Spans.checkerPoolProgramD
 ) {
   const lines = yield* Pool.use(
     CheckerPoolHandle.slot(handle),
-    (slot) => Effect.forEach(slot, (entry) => digestLineOf(project, entry)),
+    (slot) =>
+      Effect.forEach(slot, (entry) => digestLineOf(project, entry), {
+        concurrency: 8,
+      }),
+  ).pipe(
+    Effect.mapError((error) =>
+      Match.value(error).pipe(
+        Match.tag('StageError', (stageError) => stageError),
+        Match.tag('ChildProcessCrashedError', (crash) =>
+          StageError.make({
+            stage: 'mutationTest',
+            reason: `Checker pool crashed before it could digest the program of project "${project}": ${crash.message}`,
+            cause: crash,
+          })),
+        Match.tag('OutOfMemoryError', (crash) =>
+          StageError.make({
+            stage: 'mutationTest',
+            reason:
+              `Checker pool ran out of memory before it could digest the program of project "${project}": ${crash.message}`,
+            cause: crash,
+          })),
+        Match.exhaustive,
+      )
+    ),
   )
-  const answered = Option.all(lines)
   const digest = yield* Digest.Digest
-  return Option.getOrUndefined(
-    yield* Option.match(answered, {
-      onNone: () => Effect.succeed(Option.none<string>()),
-      onSome: (digests) =>
-        Effect.asSome(digest.digestHex(Digest.sha256, encoder.encode([...digests].sort().join('\n')))),
-    }),
-  )
+  return yield* digest.digestHex(Digest.sha256, encoder.encode([...lines].sort().join('\n')))
 })
 
 const failedElement = (
