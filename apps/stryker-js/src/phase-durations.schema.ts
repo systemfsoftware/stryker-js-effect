@@ -8,9 +8,12 @@ export const PhaseMarkSchema = S.Struct({
 })
 export type PhaseMark = typeof PhaseMarkSchema.Type
 
+const MAX_DATE_MS = 8_640_000_000_000_000
+const CheckerBusyMsSchema = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_DATE_MS }))
+
 export const CheckerBusyReadingSchema = S.Struct({
-  startMs: Report.NonNegativeFinite,
-  endMs: Report.NonNegativeFinite,
+  startMs: CheckerBusyMsSchema,
+  endMs: CheckerBusyMsSchema,
 })
 export type CheckerBusyReading = typeof CheckerBusyReadingSchema.Type
 
@@ -44,31 +47,30 @@ if (import.meta.vitest !== void 0) {
 
   const holds = (conditions: readonly boolean[]): boolean => conditions.every((condition) => condition)
 
+  const isSupportedMs = (ms: number): boolean => holds([Number.isInteger(ms), ms >= 0, ms <= MAX_DATE_MS])
+
   const isBusyReading = (reading: CheckerBusyReading): boolean =>
-    holds([reading.startMs >= 0, reading.endMs >= 0, reading.endMs >= reading.startMs])
+    holds([isSupportedMs(reading.startMs), isSupportedMs(reading.endMs), reading.endMs >= reading.startMs])
 
   const orderedEndOf = (reading: CheckerBusyReading, interval: CheckerBusyInterval): boolean =>
     reading.endMs >= reading.startMs ? interval.endMs === reading.endMs : interval.endMs === reading.startMs
 
   const acceptedByTheSchema = S.is(CheckerBusyIntervalSchema)
 
-  const BOUNDARY_MS = [-1, 0, 1, Number.MAX_SAFE_INTEGER]
+  const BOUNDARY_MS = [-1, 0, 0.5, 1, MAX_DATE_MS, MAX_DATE_MS + 1, Number.MAX_SAFE_INTEGER]
   const withBoundaryMs = (drawn: number): ReadonlyArray<number> => [...BOUNDARY_MS, drawn]
 
-  const SPAN_WINDOW_MS = 3_600_000
-  const scaledMsOf = (magnitude: number): number => (magnitude / (1 + magnitude)) * SPAN_WINDOW_MS
+  const coveredMsOf = (intervals: readonly CheckerBusyInterval[], start: number, end: number): number =>
+    intervals.some((interval) => holds([interval.startMs <= start, interval.endMs >= end])) ? end - start : 0
 
-  const laidOutOf = (segments: ReadonlyArray<readonly [number, number]>): ReadonlyArray<CheckerBusyInterval> => {
-    let cursor = 0
-    return segments.map(([gap, length]) => {
-      const startMs = cursor + scaledMsOf(gap)
-      cursor = startMs + scaledMsOf(length)
-      return { startMs, endMs: cursor }
-    })
+  const unionMsOf = (intervals: readonly CheckerBusyInterval[]): number => {
+    const endpoints = [...new Set(intervals.flatMap(({ startMs, endMs }) => [startMs, endMs]))].sort((a, b) => a - b)
+    const pairs = endpoints.slice(1).map((end, index) => [endpoints[index] ?? end, end] as const)
+    return pairs.reduce((total, [start, end]) => total + coveredMsOf(intervals, start, end), 0)
   }
 
   it.prop(
-    '∀r_CheckerBusyReading_≡RefusedExactlyWhenAReadingIsNegativeOrItsEndPrecedesItsStart',
+    '∀r_CheckerBusyReading_≡RefusedExactlyWhenAReadingIsNotASupportedMsOrItsEndPrecedesItsStart',
     { of: [S.Tuple([S.Int, S.Int])], subject: acceptedByTheSchema },
     (subject, [[drawnStart, drawnEnd]]) =>
       Arr.every(
@@ -100,18 +102,18 @@ if (import.meta.vitest !== void 0) {
       const longest = Math.max(0, ...spans)
       const sum = spans.reduce((total, span) => total + span, 0)
       const busyMs = subject(intervals)
-      return holds([busyMs >= longest, busyMs <= sum])
+      return holds([busyMs === unionMsOf(intervals), busyMs >= longest, busyMs <= sum])
     },
   )
 
   it.prop(
     '∀segments_DisjointCheckerBusyMs_≡Sum',
-    {
-      of: [S.Array(S.Tuple([Report.NonNegativeFinite, Report.NonNegativeFinite]))],
-      subject: checkerBusyMsOf,
-    },
-    (subject, [segments]) => {
-      const intervals = laidOutOf(segments)
+    { of: [S.Array(CheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
+    (subject, [drawn]) => {
+      const endpoints = [...new Set(drawn.flatMap(({ startMs, endMs }) => [startMs, endMs]))].sort((a, b) => a - b)
+      const intervals = endpoints
+        .slice(1)
+        .map((end, index) => ({ startMs: endpoints[index] ?? end, endMs: end }))
       return subject(intervals) ===
         intervals.reduce((total, interval) => total + (interval.endMs - interval.startMs), 0)
     },
@@ -120,18 +122,23 @@ if (import.meta.vitest !== void 0) {
   it.prop(
     '∀intervals_CheckerBusyMs_≡Reordered',
     { of: [S.Array(CheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
-    (subject, [intervals]) => subject(intervals) === subject([...intervals].reverse()),
+    (subject, [intervals]) =>
+      subject(intervals) === unionMsOf(intervals) &&
+      subject([...intervals].reverse()) === unionMsOf(intervals),
   )
 
   it.prop(
     '∀intervals_CheckerBusyMs_≡SplitFirst',
-    { of: [S.Array(CheckerBusyIntervalSchema), Report.NonNegativeFinite], subject: checkerBusyMsOf },
+    {
+      of: [S.Array(CheckerBusyIntervalSchema), CheckerBusyMsSchema],
+      subject: checkerBusyMsOf,
+    },
     (subject, [intervals, rawCut]) => {
       const first = intervals[0]
       if (first === undefined) {
         return true
       }
-      const cut = first.startMs + (first.endMs - first.startMs) * (rawCut / (1 + rawCut))
+      const cut = first.startMs + Math.min(first.endMs - first.startMs, rawCut)
       return subject(intervals) ===
         subject([{ startMs: first.startMs, endMs: cut }, { startMs: cut, endMs: first.endMs }, ...intervals.slice(1)])
     },
@@ -140,6 +147,8 @@ if (import.meta.vitest !== void 0) {
   it.prop(
     '∀intervals_CheckerBusyMs_≡Duplicated',
     { of: [S.Array(CheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
-    (subject, [intervals]) => subject(intervals) === subject([...intervals, ...intervals]),
+    (subject, [intervals]) =>
+      subject(intervals) === unionMsOf(intervals) &&
+      subject([...intervals, ...intervals]) === unionMsOf(intervals),
   )
 }

@@ -60,7 +60,7 @@ const acquire = Effect.fnUntraced(function*(spec: CheckerPoolSpec) {
     onFalse: () =>
       Effect.andThen(
         phaseClock.markCheckersConfigured,
-        Pool.make({
+        Pool.makeWithStrategy({
           acquire: Effect.forEach(spec.options.checkers, (checker) =>
             Effect.gen(function*() {
               const resolved = yield* checkerWorkerSpawnOf(
@@ -78,7 +78,13 @@ const acquire = Effect.fnUntraced(function*(spec: CheckerPoolSpec) {
               yield* reports.report('checker', endedAt - startedAt)
               return { checkerName: resolved.name, checker: service }
             })),
-          size: spec.size,
+          min: 0,
+          max: spec.size,
+          strategy: {
+            run: () => Effect.void,
+            onAcquire: () => Effect.void,
+            reclaim: () => Effect.undefined,
+          },
         }),
       ),
   })
