@@ -41,6 +41,8 @@ export interface RunContext {
   readonly rememberedMutantIds: ReadonlyArray<string>
   readonly pathService: Path.Path
   readonly timeoutEvidence: Ref.Ref<Readonly<Record<string, TimeoutEvidence>>>
+  readonly closureDigestsByMutantId: Readonly<Record<string, string>>
+  readonly programDigest: string | undefined
 }
 
 export interface ReportingInputArgs {
@@ -48,6 +50,9 @@ export interface ReportingInputArgs {
   readonly env: RunEnvironmentShape
   readonly results: readonly Mutant.RunMutantResult[]
   readonly rememberedMutantIds: ReadonlyArray<string>
+  readonly closureDigestsByMutantId: Readonly<Record<string, string>>
+  readonly timeoutEvidenceByMutantId: Readonly<Record<string, TimeoutEvidence>>
+  readonly programDigest: string | undefined
 }
 
 export const reportingInputOf = (input: ReportingInputArgs): MutationReportingInput => ({
@@ -64,6 +69,9 @@ export const reportingInputOf = (input: ReportingInputArgs): MutationReportingIn
   concurrency: input.prev.concurrency.testRunners + input.prev.concurrency.checkers,
   runStartedAt: input.env.runStartedAt,
   rememberedMutantIds: input.rememberedMutantIds,
+  closureDigestsByMutantId: input.closureDigestsByMutantId,
+  timeoutEvidenceByMutantId: input.timeoutEvidenceByMutantId,
+  programDigest: input.programDigest,
 })
 
 const preparedStreamableOf = Effect.fnUntraced(function*(context: RunContext, result: Mutant.RunMutantResult) {
@@ -190,15 +198,15 @@ const writeCheckpoint = (context: RunContext, results: readonly Mutant.RunMutant
   Ref.get(context.timeoutEvidence).pipe(
     Effect.flatMap((evidence) =>
       context.reporting.checkpoint(
-        {
-          ...reportingInputOf({
-            prev: context.prev,
-            env: context.env,
-            results,
-            rememberedMutantIds: context.rememberedMutantIds,
-          }),
+        reportingInputOf({
+          prev: context.prev,
+          env: context.env,
+          results,
+          rememberedMutantIds: context.rememberedMutantIds,
+          closureDigestsByMutantId: context.closureDigestsByMutantId,
           timeoutEvidenceByMutantId: evidence,
-        },
+          programDigest: context.programDigest,
+        }),
         context.plannedMutants,
       )
     ),
