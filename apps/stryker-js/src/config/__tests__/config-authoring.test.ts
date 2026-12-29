@@ -14,16 +14,20 @@ describe('authoring a Stryker configuration with the published helper', () => {
     const calls: string[] = []
     const factory = (env: ConfigEnv): Options.PartialStrykerOptions => {
       calls.push(env.mode)
-      return { thresholds: { high: env.mode === 'machine' ? 91 : 92 } }
+      return { thresholds: { high: 92 } }
     }
     const received = defineConfig(factory)
     const uncalled = [...calls]
-    const resolved = received(RUN_ENV)
+    const resolved = factory(RUN_ENV)
     yield* expect({
       receivedIsFactory: received === factory,
       uncalled,
-      resolvedHigh: resolved instanceof Promise ? null : resolved.thresholds?.high ?? null,
-    }).toEqual({ receivedIsFactory: true, uncalled: [], resolvedHigh: 92 })
+      resolved,
+    }).toEqual({
+      receivedIsFactory: true,
+      uncalled: [],
+      resolved: { thresholds: { high: 92 } },
+    })
   })
 
   it('Should_ComposeThresholdsWithoutInheritingPlugins_When_AnOverrideIsMerged', function*({ expect }) {
@@ -32,10 +36,9 @@ describe('authoring a Stryker configuration with the published helper', () => {
       thresholds: { low: 50 },
     } satisfies Options.PartialStrykerOptions
     const composed = mergeConfig(preset, { plugins: ['@acme/mine'], thresholds: { high: 70 } })
-    yield* expect({
-      low: composed.thresholds?.low ?? null,
-      high: composed.thresholds?.high ?? null,
-      plugins: composed.plugins ?? [],
-    }).toEqual({ low: 50, high: 70, plugins: ['@acme/mine'] })
+    yield* expect(composed).toEqual({
+      plugins: ['@acme/mine'],
+      thresholds: { low: 50, high: 70 },
+    })
   })
 })
