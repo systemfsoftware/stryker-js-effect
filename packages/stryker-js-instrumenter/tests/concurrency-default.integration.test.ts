@@ -1,7 +1,7 @@
-import { NodeFileSystem } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
 import { type ShapeEntry, shapes } from '../testResources/effect-concurrency/shapes.js'
 import { effectConcurrencyFixtureFiles, type FixtureFile } from './__fixtures__/effect-concurrency-files.js'
@@ -46,7 +46,7 @@ const Feature = makeFeature({ it })
 
 Feature('Planting the Effect concurrency faults by default')
   .live('reads fixture files from disk and parses real source with the oxc parser')
-  .withLayer(NodeFileSystem.layer)
+  .withLayer(Layer.mergeAll(NodeFileSystem.layer, NodeCrypto.layerDigest))
   .body(({ scenario }) => {
     scenario(
       "A run whose mutator selection is the stock registry's defaults with an empty opt-in list plants every concurrency fault, and every fixture still carries ordinary mutants",

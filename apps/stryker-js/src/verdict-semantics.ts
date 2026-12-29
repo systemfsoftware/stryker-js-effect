@@ -683,7 +683,7 @@ if (import.meta.vitest !== void 0) {
       fs: FileSystem.FileSystem,
       pathService: Path.Path,
       root: string,
-    ) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
+    ) => Effect.Effect<A, E, Digest.Digest | NodeHost>,
   ) =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem

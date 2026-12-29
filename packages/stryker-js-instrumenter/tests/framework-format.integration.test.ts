@@ -1,6 +1,7 @@
+import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Format, Instrument } from '@systemfsoftware/stryker-js-instrumenter'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 
 import { failingFramework, fixtureDocument, fixtureFramework } from './__fixtures__/framework.js'
 import { instrument, stockOptions } from './__fixtures__/instrument.js'
@@ -14,7 +15,7 @@ const Feature = makeFeature({ it })
 
 Feature('Instrumenting files in formats a framework plugin teaches')
   .live('parses real source with the oxc parser loaded at run time')
-  .withLayer(Layer.empty)
+  .withLayer(NodeCrypto.layerDigest)
   .body(({ scenario }) => {
     scenario(
       'A document in a plugin format gets mutants only inside its script region',

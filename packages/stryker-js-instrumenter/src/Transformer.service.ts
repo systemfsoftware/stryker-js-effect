@@ -1354,7 +1354,7 @@ const foldChildren = (
 ): Effect.Effect<FoldState, InstrumentError, Digest.Digest> =>
   childNodes(frame.node).reduce<Effect.Effect<FoldState, InstrumentError, Digest.Digest>>(
     (accumulated, child) =>
-      Effect.flatMap(accumulated, (current) => foldPlacements({ node: child, parent: frame }, current, context)),
+      Effect.flatMap(accumulated, (current) => foldPlacements({ node: child.node, parent: frame }, current, context)),
     Effect.succeed(state),
   )
 

@@ -3,6 +3,7 @@ import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/ef
 import { StockCatalog } from '@systemfsoftware/stryker-js-cli-contract'
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
 import { Effect } from 'effect'
+import type * as Digest from 'effect/crypto/Digest'
 
 interface AuthoredExample {
   readonly before: string
@@ -41,7 +42,7 @@ interface EntryRun {
 
 const runEntries = (
   entries: readonly CatalogEntry[],
-): Effect.Effect<readonly EntryRun[], Instrument.InstrumentError> =>
+): Effect.Effect<readonly EntryRun[], Instrument.InstrumentError, Digest.Digest> =>
   Effect.forEach(entries, (entry) =>
     Effect.map(
       Instrument.instrument(

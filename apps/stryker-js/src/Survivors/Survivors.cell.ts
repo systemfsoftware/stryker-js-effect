@@ -205,7 +205,7 @@ const survivorsRawOf = Effect.fnUntraced(function*(input: {
       ),
     onTrue: () =>
       Effect.gen(function*() {
-        const document = yield* S.decodeEffect(PriorReportDocument)(read.raw)
+        const document = yield* S.decodeUnknownEffect(PriorReportDocument)(read.raw)
         return Option.some({ document, hashes: yield* priorSourceHashesOf(document) })
       }),
   })

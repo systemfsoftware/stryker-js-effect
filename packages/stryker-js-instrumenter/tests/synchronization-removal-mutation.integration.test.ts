@@ -1,8 +1,8 @@
-import { NodeFileSystem } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
 import { shapes } from '../testResources/effect-concurrency/shapes.js'
 import {
@@ -133,7 +133,7 @@ const Feature = makeFeature({ it })
 
 Feature('Exposing unguarded concurrency by removing synchronization from effects')
   .live('reads fixture files from disk and parses real source with the oxc parser')
-  .withLayer(NodeFileSystem.layer)
+  .withLayer(Layer.mergeAll(NodeFileSystem.layer, NodeCrypto.layerDigest))
   .body(({ scenario }) => {
     const countsScenario = (
       title: `${string} ${string}`,
