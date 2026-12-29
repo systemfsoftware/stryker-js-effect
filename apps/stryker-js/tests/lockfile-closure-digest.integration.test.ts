@@ -9,7 +9,6 @@ import {
   liveLockfileText,
   lockfileFirstRuns,
   lockfileRepositoryWorkspace,
-  lockfileSecondRunOutcomes,
   lockfileSecondRunOutcomesBaked,
   lockfileSingleProjectWorkspace,
   mutatedProjects,
@@ -50,9 +49,6 @@ const repositoryWorkspaceOf = (lockfile: string, projects: ReadonlyArray<string>
 const singleProjectWorkspaceOf = (lockfileName: string, lockfile: string) =>
   lockfileSingleProjectWorkspace({ lockfileName, lockfile })
 
-const secondRunOutcomesOf = (before: Workspace, after: Workspace, projects: ReadonlyArray<string>) =>
-  lockfileSecondRunOutcomes({ before, after, projects })
-
 const secondRunOutcomesOfBaked = (
   group: Parameters<typeof lockfileSecondRunOutcomesBaked>[0]['group'],
   after: Workspace,
@@ -72,12 +68,11 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
       'A lockfile edit that adds a package no mutated project depends on keeps every mutated project verdicts',
       Gherkin.Do.pipe(
         Given(
-          'the repository lockfile before and after a new test package was added, and the projects the frozen lockfiles record',
+          'the repository lockfile after a new test package was added, and the projects the frozen lockfiles record',
         )(
           'locks',
           () =>
             Effect.all({
-              before: fixtureTextOf('real/pnpm-lock.56426ca94.yaml'),
               after: fixtureTextOf('real/pnpm-lock.ec9dcf63c.yaml'),
               projects: Effect.succeed(FROZEN_LOCKFILE_PROJECTS),
             }),
@@ -85,8 +80,8 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
         When('each mutated project runs once on the older lockfile and again on the newer one')(
           'outcomes',
           (s) =>
-            secondRunOutcomesOf(
-              repositoryWorkspaceOf(s.locks.before, s.locks.projects),
+            secondRunOutcomesOfBaked(
+              'frozen-real',
               repositoryWorkspaceOf(s.locks.after, s.locks.projects),
               s.locks.projects,
             ),

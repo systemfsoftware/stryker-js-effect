@@ -12,9 +12,11 @@ import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
+import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
+import { childEventsOf, childFailureDetailOf, runBuiltCli, withTemporaryConfig } from './child-cli.js'
 import {
   copyFirstRunProject,
   copyTemplate,
@@ -192,29 +194,42 @@ const preparedRunOf = (
   key: IncrementalVariantKey,
   root: string,
   options: Options.PartialStrykerOptions,
-): Effect.Effect<PreparedRunObservation, never, never> =>
-  attemptRun(root, options).pipe(
-    Effect.flatMap((attempt) => {
-      const failure = Exit.match(attempt.exit, {
-        onFailure: (cause) => cause,
-        onSuccess: () => undefined,
-      })
-      if (failure !== undefined) {
-        return Effect.die(new Error(`prepared incremental variant ${key} failed: ${Cause.pretty(failure)}`))
-      }
-      return Option.match(attempt.incrementalText, {
-        onNone: () => Effect.die(new Error(`prepared incremental variant ${key} wrote no incremental report`)),
-        onSome: (incrementalText) =>
-          Effect.succeed({
-            events: attempt.events,
-            reuse: attempt.reuse,
-            verdict: attempt.verdict,
-            mutants: mutantsOf(incrementalText),
-            incrementalText,
-          }),
-      })
-    }),
-  )
+): Effect.Effect<
+  PreparedRunObservation,
+  never,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const result = yield* withTemporaryConfig(root, options, runBuiltCli({ root, args: ['run'] }))
+    if (result.exitCode !== 0) {
+      return yield* Effect.die(
+        new Error(
+          `prepared incremental variant ${key} failed with exit code ${result.exitCode}: ${
+            childFailureDetailOf(result)
+          }`,
+        ),
+      )
+    }
+    const events = yield* childEventsOf(result, `prepared incremental variant ${key}`)
+    const reportPath = path.join(root, 'reports', 'main.json')
+    if (!(yield* fs.exists(reportPath))) {
+      return yield* Effect.die(
+        new Error(`prepared incremental variant ${key} wrote no incremental report at ${reportPath}`),
+      )
+    }
+    const incrementalText = yield* fs.readFileString(reportPath).pipe(Effect.orDie)
+    const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
+    const verdict = events.find((event): event is RunEvent.VerdictReached => S.is(RunEvent.VerdictReached)(event))
+    return {
+      events,
+      reuse,
+      verdict,
+      mutants: mutantsOf(incrementalText),
+      incrementalText,
+    }
+  }).pipe(Effect.orDie)
 
 const optionsOf = (
   root: string,

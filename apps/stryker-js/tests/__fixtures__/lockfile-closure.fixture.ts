@@ -14,6 +14,7 @@ import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 import { parseDocument, stringify } from 'yaml'
 
+import { childFailureDetailOf, runBuiltCli, withTemporaryConfig } from './child-cli.js'
 import { copyFirstRunProject, firstRunMetaPath, firstRunProjectPath } from './fixture-store.js'
 
 export const FROZEN_LOCKFILE_PROJECTS = [
@@ -38,7 +39,7 @@ export const SOURCE = 'export const add = (left: number, right: number): number 
 
 const ROOT_MANIFEST = '{ "name": "lockfile-closure-root", "private": true, "packageManager": "pnpm@11.27.0" }\n'
 
-const FALLBACK_LINE = /^Run-inputs digest fell back to the whole lockfile .*: (\w+) \(/
+const FALLBACK_LINE = /Run-inputs digest fell back to the whole lockfile .*: (\w+) \(/
 
 type Json = S.Json
 
@@ -255,29 +256,6 @@ const stagedRunsOf = <A>(
     }),
   ).pipe(Effect.orDie)
 
-const secondRunOutcomesOf = (
-  before: Workspace,
-  after: Workspace,
-  projects: ReadonlyArray<string>,
-): Effect.Effect<Readonly<Record<string, ProjectOutcome>>, never, FileSystem.FileSystem | Path.Path> =>
-  stagedRunsOf(before, projects, (root) =>
-    Effect.gen(function*() {
-      const pathService = yield* Path.Path
-      const first = yield* Effect.forEach(projects, (project) => runOf(pathService.join(root, project)))
-      yield* writeWorkspace(root, after)
-      const second = yield* Effect.forEach(projects, (project) => runOf(pathService.join(root, project)))
-      return Object.fromEntries(
-        Arr.zipWith(Arr.zip(projects, first), second, ([project, earlier], later) => [
-          project,
-          {
-            completed: earlier.completed && later.completed,
-            second: secondRunOf(later.reuse),
-            fallbacks: Arr.dedupe([...earlier.fallbacks, ...later.fallbacks]),
-          },
-        ]),
-      )
-    }))
-
 const firstRunsOf = (
   workspace: Workspace,
   projects: ReadonlyArray<string>,
@@ -305,6 +283,7 @@ export const pnpmTwoDocumentBefore = twoDocumentLockfile('12.0.0')
 export const pnpmTwoDocumentAfter = twoDocumentLockfile('12.0.1')
 
 export const LOCKFILE_BAKED_GROUPS = {
+  'frozen-real': { projects: FROZEN_LOCKFILE_PROJECTS },
   'base-ab': { projects: ORACLE_PROJECTS },
   'base-abc': { projects: ['a', 'b', 'c'] as const },
   'package-lock': { projects: ['a'] as const },
@@ -319,6 +298,11 @@ const beforeWorkspaceOf = (
   group: LockfileBakedGroup,
 ): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> => {
   switch (group) {
+    case 'frozen-real':
+      return Effect.map(
+        fixtureTextOf('real/pnpm-lock.56426ca94.yaml'),
+        (lockfile) => repositoryWorkspaceOf(lockfile, FROZEN_LOCKFILE_PROJECTS),
+      )
     case 'base-ab':
     case 'base-abc':
       return oracleWorkspaceOf('base')
@@ -393,15 +377,6 @@ export const lockfileSingleProjectWorkspace = (
   input: { readonly lockfileName: string; readonly lockfile: string },
 ): Workspace => singleProjectWorkspaceOf(input.lockfileName, input.lockfile)
 
-export const lockfileSecondRunOutcomes = (
-  input: {
-    readonly before: Workspace
-    readonly after: Workspace
-    readonly projects: ReadonlyArray<string>
-  },
-): Effect.Effect<Readonly<Record<string, ProjectOutcome>>, never, FileSystem.FileSystem | Path.Path> =>
-  secondRunOutcomesOf(input.before, input.after, input.projects)
-
 export const lockfileSecondRunOutcomesBaked = (
   input: {
     readonly group: LockfileBakedGroup
@@ -435,32 +410,33 @@ export const bakeLockfileFirstRuns = Effect.gen(function*() {
         })
         const first = yield* Effect.forEach(projects, (project) => {
           const projectRoot = path.join(root, project)
-          return runAttemptOf(projectRoot).pipe(
-            Effect.flatMap((attempt) => {
-              const failure = Exit.match(attempt.exit, {
-                onFailure: (cause) => cause,
-                onSuccess: () => undefined,
-              })
-              if (failure !== undefined) {
-                return Effect.die(
-                  new Error(
-                    `prepared lockfile variant ${group} project ${project} failed: ${Cause.pretty(failure)}`,
-                  ),
-                )
-              }
-              return Effect.gen(function*() {
-                const reportPath = path.join(projectRoot, 'reports', 'main.json')
-                if (!(yield* fs.exists(reportPath))) {
-                  return yield* Effect.die(
-                    new Error(
-                      `prepared lockfile variant ${group} project ${project} wrote no incremental report at ${reportPath}`,
-                    ),
-                  )
-                }
-                return { fallbacks: Arr.dedupe(attempt.fallbacks) }
-              })
-            }),
-          )
+          return Effect.gen(function*() {
+            const result = yield* withTemporaryConfig(
+              projectRoot,
+              optionsOf(projectRoot),
+              runBuiltCli({ root: projectRoot, args: ['run'] }),
+            )
+            if (result.exitCode !== 0) {
+              return yield* Effect.die(
+                new Error(
+                  `prepared lockfile variant ${group} project ${project} failed with exit code ${result.exitCode}: ${
+                    childFailureDetailOf(result)
+                  }`,
+                ),
+              )
+            }
+            const reportPath = path.join(projectRoot, 'reports', 'main.json')
+            if (!(yield* fs.exists(reportPath))) {
+              return yield* Effect.die(
+                new Error(
+                  `prepared lockfile variant ${group} project ${project} wrote no incremental report at ${reportPath}`,
+                ),
+              )
+            }
+            return {
+              fallbacks: Arr.dedupe(fallbackReasonsOf([...result.stderr.split('\n'), ...result.stdout.split('\n')])),
+            }
+          })
         })
         const outcomes = Object.fromEntries(
           Arr.zipWith(projects, first, (project, run) => [project, { fallbacks: run.fallbacks }]),

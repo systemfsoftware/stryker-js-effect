@@ -1,16 +1,12 @@
-import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import type { Options } from '@systemfsoftware/stryker-js-plugin-interface'
-import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
-import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
-import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
 import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
-import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
+import { childEventsOf, childFailureDetailOf, runBuiltCli, withTemporaryConfig } from './child-cli.js'
 import {
   BakedCompileFirstRunMeta,
   COMPILE_BAKED_NAMES,
@@ -30,15 +26,6 @@ import { bakeLockfileFirstRuns } from './lockfile-closure.fixture.js'
 import { bakeProgressStreamFirstRuns } from './progress-stream-file.fixture.js'
 import { bakeWorkspaceFirstRuns } from './workspace-package-exports-reuse.fixture.js'
 
-const compileEnvironment = (directory: string): Engine.RunEnvironmentShape => ({
-  runId: '01ARZ3NDEKTSV4RRFFQ69G5FAX',
-  resolvedMode: { mode: 'machine', signal: 'flag', stdoutIsTTY: false },
-  runStartedAt: 0,
-  basePath: directory,
-  builtinReporters: {},
-  allowConsoleColors: false,
-})
-
 const startupsOf = (events: ReadonlyArray<RunEvent.RunEvent>, role: RunEvent.WorkerRole): number =>
   events.filter((event) => S.is(RunEvent.WorkerReported)(event) && event.role === role).length
 
@@ -47,33 +34,34 @@ const beforeMutationTesting = (events: ReadonlyArray<RunEvent.RunEvent>): Readon
   return entered === -1 ? events : events.slice(0, entered)
 }
 
+type FixtureServices =
+  | FileSystem.FileSystem
+  | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner
+
 const runCompileProject = (
   name: string,
   project: string,
-  cliOptions: Options.PartialStrykerOptions,
-): Effect.Effect<typeof BakedCompileFirstRunMeta.Type, never, never> =>
+  temporaryConfig: Options.PartialStrykerOptions | undefined,
+): Effect.Effect<typeof BakedCompileFirstRunMeta.Type, never, FixtureServices> =>
   Effect.gen(function*() {
-    const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
-    const runLayer = Layer.merge(
-      Layer.provide(Engine.RunEnvironment.layerStage(compileEnvironment(project), queue), Engine.nodePlatformLayer),
-      Engine.nodePlatformLayer,
-    )
-    const exit = yield* Engine.mutationTestCell
-      .run({ cliOptions, targetMutatePatterns: undefined })
-      .pipe(Effect.provide(runLayer), Effect.scoped, Effect.exit)
-    const failure = Exit.match(exit, {
-      onFailure: (cause) => cause,
-      onSuccess: () => undefined,
+    const run = Effect.gen(function*() {
+      const result = yield* runBuiltCli({ root: project, args: ['run'] })
+      if (result.exitCode !== 0) {
+        return yield* Effect.die(
+          new Error(
+            `prepared compile-error variant ${name} failed with exit code ${result.exitCode}: ${
+              childFailureDetailOf(result)
+            }`,
+          ),
+        )
+      }
+      return result
     })
-    if (failure !== undefined) {
-      return yield* Effect.die(new Error(`prepared compile-error variant ${name} failed: ${Cause.pretty(failure)}`))
-    }
-    const events = [
-      ...(yield* Queue.end(queue).pipe(
-        Effect.andThen(Queue.takeAll(queue)),
-        Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
-      )),
-    ]
+    const result = yield* temporaryConfig === undefined
+      ? run
+      : withTemporaryConfig(project, temporaryConfig, run)
+    const events = yield* childEventsOf(result, `prepared compile-error variant ${name}`)
     const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
     const reuseJson = reuse === undefined
       ? null
@@ -88,8 +76,8 @@ const runCompileProject = (
 const bakeCompileProject = (
   name: string,
   build: (project: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>,
-  cliOptions: (project: string) => Options.PartialStrykerOptions,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
+  temporaryConfig?: (project: string) => Options.PartialStrykerOptions,
+): Effect.Effect<void, never, FixtureServices> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -97,7 +85,7 @@ const bakeCompileProject = (
     yield* fs.remove(project, { recursive: true, force: true })
     yield* copyTemplateInto('compile-error-reuse/base', project)
     yield* build(project)
-    const meta = yield* runCompileProject(name, project, cliOptions(project))
+    const meta = yield* runCompileProject(name, project, temporaryConfig?.(project))
     const reportPath = path.join(project, 'reports', 'main.json')
     if (!(yield* fs.exists(reportPath))) {
       return yield* Effect.die(
@@ -138,7 +126,6 @@ const bakeCompileErrorFirstRuns = Effect.gen(function*() {
     COMPILE_BAKED_NAMES.configured,
     (project) =>
       fs.writeFileString(path.join(project, 'stryker.config.mjs'), compileConfigSourceOf(project)).pipe(Effect.orDie),
-    () => ({}),
   )
   yield* bakeCompileProject(
     COMPILE_BAKED_NAMES.twoModule,
@@ -153,7 +140,6 @@ const bakeCompileErrorFirstRuns = Effect.gen(function*() {
             Effect.orDie,
           )
       }),
-    () => ({}),
   )
 }).pipe(Effect.orDie)
 
