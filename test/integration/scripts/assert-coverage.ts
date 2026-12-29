@@ -30,12 +30,17 @@ const relativeToRoot = (file: string): string | undefined => {
   return normalized.startsWith(prefix) ? normalized.slice(prefix.length) : undefined
 }
 
+const productSource = /^(?:apps\/[^/]+\/src\/|packages\/.+\/src\/|packages\/stryker-js-vitest-runner\/sandbox\/)/
 const nonProductFiles = files.filter((file) => {
   const relative = relativeToRoot(file)
-  return relative === undefined || !/^(?:apps\/[^/]+\/src\/|packages\/.+\/src\/)/.test(relative)
+  return relative === undefined || !productSource.test(relative)
 })
 if (nonProductFiles.length > 0) {
-  throw new Error(`coverage report contains non-product source keys:\n${nonProductFiles.join('\n')}`)
+  throw new Error(
+    `coverage report contains non-product source keys:\n${
+      nonProductFiles.join('\n')
+    }\nA file built into a package's dist belongs in the list in this script; anything else must not be instrumented by test/process-coverage.`,
+  )
 }
 
 const hasHits = (file: string): boolean => Object.values(report[file]?.s ?? {}).some((count) => count > 0)
