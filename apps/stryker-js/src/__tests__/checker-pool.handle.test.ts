@@ -212,7 +212,9 @@ const chainedCheckOf = (plans: readonly Mutant.MutantRunPlan[], failingId: Mutan
       { checkerName: 'second', checker: refusing },
     ]
     const pool = yield* checkerSlotPoolOf(1, Effect.succeed(slot))
-    return yield* withPhaseClock(Stream.runCollect(checkPlansStream(makeCheckerPoolHandle(pool), plans)))
+    const handle = makeCheckerPoolHandle(pool)
+    const stream = checkPlansStream(handle, plans)
+    return yield* stream.pipe(Stream.runCollect, withPhaseClock)
   })
 
 describe('checker pool handle', () => {
