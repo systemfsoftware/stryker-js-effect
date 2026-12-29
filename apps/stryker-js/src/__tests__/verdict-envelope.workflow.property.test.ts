@@ -40,7 +40,10 @@ describe('buildVerdictEnvelope', () => {
     {
       of: [Report.MutationTestResult],
       subject: buildVerdictEnvelope,
-      cover: { schemaVersion: [(report) => typeof report.schemaVersion === 'string', 0.05] },
+      cover: {
+        filesEmpty: [(report) => Object.keys(report.files).length === 0, 0.05],
+        filesPresent: [(report) => Object.keys(report.files).length > 0, 0.05],
+      },
     },
     (subject, [report]) => {
       const { counts } = subject(report, 'machine', 'flag', fixedRunId, '/base', pathService, Option.none(), null)
@@ -116,7 +119,10 @@ describe('generateRunId', () => {
         S.Int.check(S.isBetween({ minimum: 8, maximum: 2 ** 16 })),
       ],
       subject: generateRunId,
-      cover: { positiveDelta: [(_base, delta) => delta > 0, 0.05] },
+      cover: {
+        earlyBase: [(base) => base < 2 ** 39, 0.05],
+        lateBase: [(base) => base >= 2 ** 39, 0.05],
+      },
     },
     (subject, [base, delta]) =>
       Effect.all([

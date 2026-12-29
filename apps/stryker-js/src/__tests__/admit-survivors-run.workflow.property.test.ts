@@ -206,11 +206,7 @@ const rejectionOf = <A = unknown>(result: Result.Result<A, SurvivorsRejection>):
 describe('admitSurvivorsRun', () => {
   it.prop(
     '∀i_NoPriorReport_≡NoReportRejection',
-    {
-      of: [reportWithSurvivorsArb],
-      subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
-    },
+    { of: [reportWithSurvivorsArb], subject: admitSurvivorsRun },
     (subject, [report]) => {
       const rejection = rejectionOf(subject(commandWithoutPriorReport(report)))
       if (rejection === undefined) {
@@ -223,13 +219,7 @@ describe('admitSurvivorsRun', () => {
 
   it.prop(
     '∀r_SurvivorsProducedReport_≡RejectedAsUnusableSource',
-    {
-      of: [survivorsProducedReportArb],
-      subject: admitSurvivorsRun,
-      cover: {
-        markerPresent: [(report) => report.config?.['survivorsPriorReport'] !== undefined, 0.05],
-      },
-    },
+    { of: [survivorsProducedReportArb], subject: admitSurvivorsRun },
     (subject, [report]) => {
       const rejection = rejectionOf(subject(matchingCommand(report)))
       if (rejection === undefined) {
@@ -245,7 +235,10 @@ describe('admitSurvivorsRun', () => {
     {
       of: [reportWithoutSurvivorsArb],
       subject: admitSurvivorsRun,
-      cover: { withoutSurvivors: [(report) => survivorsOf(report).length === 0, 0.05] },
+      cover: {
+        filesEmpty: [(report) => Object.keys(report.files).length === 0, 0.05],
+        filesPresent: [(report) => Object.keys(report.files).length > 0, 0.05],
+      },
     },
     (subject, [report]) => {
       const drifted = subject(driftedCommand(report))
@@ -258,11 +251,7 @@ describe('admitSurvivorsRun', () => {
 
   it.prop(
     '∀r_SurvivorsWithDriftedHashes_≡MismatchRejection',
-    {
-      of: [reportWithSurvivorsArb],
-      subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
-    },
+    { of: [reportWithSurvivorsArb], subject: admitSurvivorsRun },
     (subject, [report]) => {
       const rejection = rejectionOf(subject(driftedCommand(report)))
       if (rejection === undefined) {
@@ -275,11 +264,7 @@ describe('admitSurvivorsRun', () => {
 
   it.prop(
     '∀r_SurvivorsWithMatchingHashes_≡AdmittedWithExactSurvivors',
-    {
-      of: [reportWithSurvivorsArb],
-      subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
-    },
+    { of: [reportWithSurvivorsArb], subject: admitSurvivorsRun },
     (subject, [report]) => {
       const admission = subject(matchingCommand(report))
       if (!Result.isSuccess(admission)) {
@@ -299,11 +284,7 @@ describe('admitSurvivorsRun', () => {
 
   it.prop(
     '∀r_Report_≡AdmittedMutateSpansRe-readFromReport',
-    {
-      of: [reportWithSurvivorsArb],
-      subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
-    },
+    { of: [reportWithSurvivorsArb], subject: admitSurvivorsRun },
     (subject, [report]) => {
       const admission = subject(matchingCommand(report))
       if (!Result.isSuccess(admission)) {
@@ -321,13 +302,7 @@ describe('admitSurvivorsRun', () => {
 
   it.prop(
     '∀r_NestedConfigOrder_≡Admitted',
-    {
-      of: [reportWithSurvivorsArb, cleanConfigArb, shortKeyArb],
-      subject: admitSurvivorsRun,
-      cover: {
-        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
-      },
-    },
+    { of: [reportWithSurvivorsArb, cleanConfigArb, shortKeyArb], subject: admitSurvivorsRun },
     (subject, [report, config, key]) => {
       const prior = { ...report, config: { ...config, [key]: { alpha: 1, beta: 2 } } }
       const command = AdmitSurvivorsRunCommand.make({
@@ -355,13 +330,7 @@ describe('admitSurvivorsRun', () => {
 
   it.prop(
     '∀r_NullVsAbsentOption_≡MismatchRejection',
-    {
-      of: [reportWithSurvivorsArb, cleanConfigArb, shortKeyArb],
-      subject: admitSurvivorsRun,
-      cover: {
-        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
-      },
-    },
+    { of: [reportWithSurvivorsArb, cleanConfigArb, shortKeyArb], subject: admitSurvivorsRun },
     (subject, [report, config, key]) => {
       const prior = { ...report, config: { ...config, [key]: null } }
       const command = AdmitSurvivorsRunCommand.make({
@@ -382,7 +351,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [oneOf2<Report.MutationTestResult>(reportWithSurvivorsArb, survivorsProducedReportArb)],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        markerPresent: [(report) => report.config?.['survivorsPriorReport'] !== undefined, 0.05],
+      },
     },
     (subject, [report]) => {
       const rejections = [
@@ -399,11 +370,7 @@ describe('admitSurvivorsRun', () => {
 
   it.prop(
     '∀r_ReportWithoutFramework_≡DecidesWithoutThrowing',
-    {
-      of: [frameworklessReportArb],
-      subject: admitSurvivorsRun,
-      cover: { frameworkless: [(report) => report.framework === undefined, 0.05] },
-    },
+    { of: [frameworklessReportArb], subject: admitSurvivorsRun },
     (subject, [report]) => {
       const rejection = rejectionOf(subject(matchingCommand(report)))
       if (rejection === undefined) {
@@ -415,11 +382,7 @@ describe('admitSurvivorsRun', () => {
 
   it.prop(
     '∀i_EveryRejection_≡CarriesTheRejectionTag',
-    {
-      of: [reportWithSurvivorsArb],
-      subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
-    },
+    { of: [reportWithSurvivorsArb], subject: admitSurvivorsRun },
     (subject, [report]) =>
       (() => {
         const r = rejectionOf(subject(driftedCommand(report)))

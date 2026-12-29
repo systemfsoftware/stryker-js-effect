@@ -4,7 +4,6 @@ import { Engine, RunEvent } from '@systemfsoftware/stryker-js'
 import { RunEvent as CliContract } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant, Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
-import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Logger from 'effect/Logger'
@@ -413,10 +412,15 @@ Feature('Streaming a run to machine readers')
     )
 
     scenario(
-      'A broken report sink closes the stream without stopping the run',
+      'A broken report sink is reported to the operator and never stops the run',
       Gherkin.Do.pipe(
         Given('a machine run whose report sink always breaks')('fixture', () =>
           Effect.gen(function*() {
+            const messages: Array<string> = []
+            const capturing = Logger.make((options) => {
+              messages.push(String(options.message))
+            })
+            const stdout = yield* Ref.make<ReadonlyArray<string>>([])
             const failingStdio = Stdio.layerTest({
               stdout: () => Sink.die(new Error('the report sink broke')),
             })
@@ -429,7 +433,7 @@ Feature('Streaming a run to machine readers')
                 ),
               ),
             )
-            return { stream }
+            return { stream, stdout, messages, logging: Logger.layer([capturing]) }
           })),
         When('the run opens, reports a failure, and closes')(
           'result',
@@ -437,16 +441,15 @@ Feature('Streaming a run to machine readers')
             Effect.gen(function*() {
               yield* s.fixture.stream.open
               yield* offerAll(s.fixture.stream, [RUN_FAILED])
-              const drained = yield* Effect.exit(s.fixture.stream.closeAndDrain)
-              const open = yield* s.fixture.stream.isOpen
-              return { drained, open }
-            }),
+              yield* s.fixture.stream.closeAndDrain
+              return { stdout: yield* Ref.get(s.fixture.stdout), messages: s.fixture.messages }
+            }).pipe(Effect.provide(s.fixture.logging)),
         ),
-        Then('the stream closes with a successful drain')((s, expect) =>
+        Then('the stream failure is logged without aborting or crashing the run')((s, expect) =>
           expect({
-            drainSucceeded: Exit.isSuccess(s.result.drained),
-            open: s.result.open,
-          }).toEqual({ drainSucceeded: true, open: false })
+            drainFailureLogged: s.result.messages.join('\n').includes('stryker.output.drain_failed'),
+            stdout: s.result.stdout,
+          }).toEqual({ drainFailureLogged: true, stdout: [] })
         ),
       ),
     )

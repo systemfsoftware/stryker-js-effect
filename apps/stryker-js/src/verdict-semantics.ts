@@ -8,9 +8,7 @@ import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Order from 'effect/Order'
 import * as Path from 'effect/Path'
-import type { PlatformError } from 'effect/PlatformError'
 import * as S from 'effect/Schema'
-import * as Stream from 'effect/Stream'
 import * as Str from 'effect/String'
 import { type Document, parseAllDocuments, parseDocument, stringify } from 'yaml'
 import {
@@ -404,21 +402,6 @@ const filesOfEntry = Effect.fnUntraced(function*(
     : [pathService.normalize(entry)]
 })
 
-const copyFileInto = (
-  fs: FileSystem.FileSystem,
-  source: string,
-  target: Uint8Array,
-  cursor: { offset: number },
-): Effect.Effect<void, PlatformError> =>
-  Stream.runForEach(
-    fs.stream(source),
-    (chunk) =>
-      Effect.sync(() => {
-        target.set(chunk, cursor.offset)
-        cursor.offset += chunk.length
-      }),
-  )
-
 export const packageDigestOf = Effect.fnUntraced(function*(
   fs: FileSystem.FileSystem,
   pathService: Path.Path,
@@ -430,24 +413,17 @@ export const packageDigestOf = Effect.fnUntraced(function*(
     const manifest = yield* S.decodeEffect(S.fromJsonString(EngineManifestSchema))(manifestText)
     const declared = yield* Effect.forEach(manifest.files, (entry) => filesOfEntry(fs, pathService, root, entry))
     const files = Arr.sort(Arr.dedupe(declared.flat()), Order.String)
-    const manifestBytes = encoder.encode(manifestText)
-    const labels = files.map((file) => encoder.encode(`\u0000${file}\u0000`))
-    const sizes = yield* Effect.forEach(
-      files,
-      (file) => Effect.map(fs.stat(pathService.join(root, file)), (info) => Number(info.size)),
-    )
-    const total = Arr.zip(labels, sizes).reduce(
-      (sum, [label, size]) => sum + label.length + size,
-      manifestBytes.length,
-    )
-    const joined = new Uint8Array(total)
-    joined.set(manifestBytes, 0)
-    const cursor = { offset: manifestBytes.length }
-    yield* Effect.forEach(Arr.zip(files, labels), ([file, label]) => {
-      joined.set(label, cursor.offset)
-      cursor.offset += label.length
-      return copyFileInto(fs, pathService.join(root, file), joined, cursor)
-    })
+    const contents = yield* Effect.forEach(files, (file) => fs.readFile(pathService.join(root, file)))
+    const parts = [
+      encoder.encode(manifestText),
+      ...Arr.zip(files, contents).flatMap(([file, bytes]) => [encoder.encode(`\u0000${file}\u0000`), bytes]),
+    ]
+    const joined = new Uint8Array(parts.reduce((size, part) => size + part.length, 0))
+    let offset = 0
+    for (const part of parts) {
+      joined.set(part, offset)
+      offset += part.length
+    }
     const digest = yield* Digest.Digest
     return yield* digest.digestHex(Digest.sha256, joined)
   }).pipe(Effect.mapError((cause) => EngineIdentityUnreadable.make({ manifest: manifestPath, cause })))
