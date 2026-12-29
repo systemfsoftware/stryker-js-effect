@@ -4,7 +4,6 @@ import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as fc from 'fast-check'
-import { Project } from 'ts-morph'
 import { analyzeFileWithTsMorph } from './__fixtures__/ast-analyzer.js'
 import {
   dualizeBooleanArithmetic,
@@ -244,18 +243,44 @@ const analyzeCode = (code: string, excluded: ReadonlyArray<string> = []): Indepe
 const countOfFamily = (mutants: ReadonlyArray<{ readonly mutatorName: string }>, family: string): number =>
   mutants.filter((mutant) => mutant.mutatorName === family).length
 
+const RENAMED_PREFIXES = ['mutable_', 'obj_', 'logical_'] as const
+
+const isIdentifierStart = (char: string): boolean => /[A-Za-z_$]/.test(char)
+
+const isIdentifierPart = (char: string): boolean => /[A-Za-z0-9_$]/.test(char)
+
 function alphaRename(sourceText: string, suffix: string): string {
-  const project = new Project({ useInMemoryFileSystem: true })
-  const sourceFile = project.createSourceFile('alpha.ts', sourceText)
-
-  for (const varDecl of sourceFile.getVariableDeclarations()) {
-    const name = varDecl.getName()
-    if (!name.startsWith('mutable_') && !name.startsWith('obj_') && !name.startsWith('logical_')) {
-      varDecl.rename(`${name}_${suffix}`)
+  let renamed = ''
+  let index = 0
+  while (index < sourceText.length) {
+    const char = sourceText[index] ?? ''
+    if (char === '"' || char === "'" || char === '`') {
+      let end = index + 1
+      while (end < sourceText.length) {
+        const next = sourceText[end] ?? ''
+        if (next === '\\') {
+          end += 2
+          continue
+        }
+        end += 1
+        if (next === char) break
+      }
+      renamed += sourceText.slice(index, end)
+      index = end
+      continue
     }
+    if (isIdentifierStart(char)) {
+      let end = index + 1
+      while (end < sourceText.length && isIdentifierPart(sourceText[end] ?? '')) end += 1
+      const name = sourceText.slice(index, end)
+      renamed += RENAMED_PREFIXES.some((prefix) => name.startsWith(prefix)) ? `${name}_${suffix}` : name
+      index = end
+      continue
+    }
+    renamed += char
+    index += 1
   }
-
-  return sourceFile.getFullText()
+  return renamed
 }
 
 const instrumentOxcCode = (code: string) =>
