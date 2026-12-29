@@ -1385,6 +1385,17 @@ const preparedCandidatesResult = (
     },
   )
 
+const candidatesByNode = (
+  prepared: ReadonlyMap<Node, readonly PreparedCandidate[]>,
+  candidates: readonly MutableCandidate[],
+): ReadonlyMap<Node, readonly MutableCandidate[]> => {
+  const byNode = new Map<Node, MutableCandidate[]>(
+    [...prepared.keys()].map((node) => [node, []] as const),
+  )
+  for (const candidate of candidates) byNode.get(candidate.node)?.push(candidate)
+  return byNode
+}
+
 const digestCandidates = (
   prepared: ReadonlyMap<Node, readonly PreparedCandidate[]>,
 ): Effect.Effect<ReadonlyMap<Node, readonly MutableCandidate[]>, never, Digest.Digest> =>
@@ -1400,16 +1411,7 @@ const digestCandidates = (
           data: { id: mutantIdFromHex(hex), ...candidate.data },
         }),
       ))
-    const byNode = new Map<Node, MutableCandidate[]>()
-    for (const candidate of hashed) {
-      const existing = byNode.get(candidate.node)
-      if (existing === undefined) {
-        byNode.set(candidate.node, [candidate])
-      } else {
-        existing.push(candidate)
-      }
-    }
-    return byNode
+    return candidatesByNode(prepared, hashed)
   })
 
 const foldChildren = (
@@ -1593,7 +1595,10 @@ const transformScriptDataFirst: AstTransformer<ScriptAst> = Effect.fn(
       catch: traversalFailure,
     })
     const plan = yield* Match.value(planned).pipe(
-      Match.when(Result.isFailure, (refused) => Effect.fail(refusalError(refused.failure))),
+      Match.when(Result.isFailure, (refused) => {
+        const error = refusalError(refused.failure)
+        return Effect.fail(error)
+      }),
       Match.orElse((succeeded) => Effect.succeed(succeeded.success)),
     )
 
