@@ -341,8 +341,18 @@ describe('admitSurvivorsRun', () => {
       of: [reportWithSurvivorsArb, cleanConfigArb, shortKeyArb],
       subject: admitSurvivorsRun,
       cover: {
-        onlySurvivor: [(report) => Object.values(report.files).every((file) => file.mutants.length === 1), 0.05],
-        survivorAmongOthers: [(report) => Object.values(report.files).some((file) => file.mutants.length > 1), 0.05],
+        onlySurvivor: [
+          (report) =>
+            S.is(Report.MutationTestResult)(report) &&
+            Object.values(report.files).every((file) => file.mutants.length === 1),
+          0.05,
+        ],
+        survivorAmongOthers: [
+          (report) =>
+            S.is(Report.MutationTestResult)(report) &&
+            Object.values(report.files).some((file) => file.mutants.length > 1),
+          0.05,
+        ],
       },
     },
     (subject, [report, config, key]) => {
@@ -376,8 +386,18 @@ describe('admitSurvivorsRun', () => {
       of: [reportWithSurvivorsArb, cleanConfigArb, shortKeyArb],
       subject: admitSurvivorsRun,
       cover: {
-        onlySurvivor: [(report) => Object.values(report.files).every((file) => file.mutants.length === 1), 0.05],
-        survivorAmongOthers: [(report) => Object.values(report.files).some((file) => file.mutants.length > 1), 0.05],
+        onlySurvivor: [
+          (report) =>
+            S.is(Report.MutationTestResult)(report) &&
+            Object.values(report.files).every((file) => file.mutants.length === 1),
+          0.05,
+        ],
+        survivorAmongOthers: [
+          (report) =>
+            S.is(Report.MutationTestResult)(report) &&
+            Object.values(report.files).some((file) => file.mutants.length > 1),
+          0.05,
+        ],
       },
     },
     (subject, [report, config, key]) => {
