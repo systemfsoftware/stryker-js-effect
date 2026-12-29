@@ -2,25 +2,16 @@ import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/ef
 import { Engine } from '@systemfsoftware/stryker-js'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import type * as Scope from 'effect/Scope'
 import { type CliOutcome, runCli } from './__fixtures__/cli-project.fixture.js'
-import {
-  CONFIG,
-  configOf,
-  decodePlan,
-  encodePlan,
-  singleShardPlanOf,
-  SOURCE,
-} from './__fixtures__/shard-cli.fixture.js'
+import { restoreFirstRunProject } from './__fixtures__/fixture-store.js'
+import { configOf } from './__fixtures__/shard-cli.fixture.js'
+import { SHARD_RUN_VERDICT_KEY } from './__fixtures__/shard-shared.fixture.js'
 
 const Feature = makeFeature({ it })
-
-const PROJECTS = ['first', 'second'] as const
-
-const CONSUMER_PACKAGE = '{ "name": "shard-run-consumer", "type": "module", "private": true }\n'
 
 const STREAM_FILE = 'mutation-stream.jsonl'
 const INCREMENTAL_FILE = 'stryker-incremental.json'
@@ -31,41 +22,9 @@ interface Fixture {
 
 const prepareFixture = (): Effect.Effect<
   Fixture,
-  never,
+  PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
-> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-shard-run-' }))
-    yield* Effect.forEach(
-      PROJECTS,
-      (project) =>
-        Effect.gen(function*() {
-          yield* fs.makeDirectory(path.join(root, project, 'src'), { recursive: true })
-          yield* fs.writeFileString(path.join(root, project, 'package.json'), CONSUMER_PACKAGE)
-          yield* fs.writeFileString(path.join(root, project, 'stryker.config.mjs'), CONFIG)
-          yield* fs.writeFileString(path.join(root, project, 'src', 'math.js'), SOURCE)
-        }),
-      { discard: true },
-    )
-    const planned = yield* runCli({
-      root,
-      args: ['plan', '--target-seconds', '1', '--projects', PROJECTS.join(','), '--out', 'plan.json'],
-      mode: 'machine',
-    })
-    yield* Effect.when(
-      Effect.die(new Error(`planning exited ${planned.exitCode}: ${planned.stdout}${planned.stderr}`)),
-      Effect.succeed(planned.exitCode !== 0),
-    )
-    const planText = yield* fs.readFileString(path.join(root, 'plan.json'))
-    const plan = Option.getOrThrowWith(
-      decodePlan(planText),
-      () => new Error('the planner did not write a decodable ShardPlan'),
-    )
-    yield* fs.writeFileString(path.join(root, 'plan-single.json'), yield* encodePlan(singleShardPlanOf(plan)))
-    return { root }
-  }).pipe(Effect.orDie)
+> => Effect.map(restoreFirstRunProject(SHARD_RUN_VERDICT_KEY), (root) => ({ root }))
 
 const prepareEmptyRoot = (): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
   Effect.gen(function*() {

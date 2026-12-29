@@ -13,32 +13,16 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 import { ErrorEnvelope, ReportSurvivors, ReproducerList } from './__fixtures__/rerun-by-id.schema.js'
 
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
 const REPORT_FILE = 'reports/mutation/mutation.json'
 const REPRODUCERS_FILE = 'reports/mutation/reproducers.json'
 const UNKNOWN_ID = 'deadbeefdeadbeef'
-
-const CONSUMER_PACKAGE = '{ "name": "rerun-consumer", "type": "module", "private": true }\n'
-
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  checkers: [],
-  reporters: ['json'],
-  cleanTempDir: 'always',
-}
-`
-
-const SOURCE = 'export const sum = (a, b) => a + b\n'
 
 interface StrykerRun {
   readonly exitCode: number
@@ -51,24 +35,7 @@ interface Project {
 }
 
 const prepareProject = (): Effect.Effect<Project, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const binaryPresent = yield* fs.exists(STRYKER_BIN)
-    yield* Effect.when(
-      Effect.die(new Error('dist/main.mjs is missing — build the package first')),
-      Effect.succeed(!binaryPresent),
-    )
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-rerun-' }))
-    yield* fs.makeDirectory(path.join(root, 'node_modules', '@systemfsoftware'), { recursive: true })
-    yield* fs.symlink(PACKAGE_ROOT, path.join(root, 'node_modules', '@systemfsoftware', 'stryker-js'))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.writeFileString(path.join(root, 'package.json'), CONSUMER_PACKAGE)
-    yield* fs.writeFileString(path.join(root, '.gitignore'), 'reports/\n')
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), CONFIG)
-    yield* fs.writeFileString(path.join(root, 'src', 'sum.js'), SOURCE)
-    return { root }
-  }).pipe(Effect.orDie)
+  Effect.map(copyTemplate('rerun-by-id/project'), (root) => ({ root }))
 
 const runStryker = (
   root: string,

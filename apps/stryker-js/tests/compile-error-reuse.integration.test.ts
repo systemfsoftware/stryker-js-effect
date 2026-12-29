@@ -12,8 +12,30 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
+
+import {
+  BakedCompileFirstRunMeta as BakedFirstRunMeta,
+  COMPILE_BAKED_NAMES,
+  COMPILE_BASE_TSCONFIG_FILE as BASE_TSCONFIG_FILE,
+  COMPILE_BASE_TSCONFIG_SOURCE,
+  COMPILE_EXTENDS_TSCONFIG_SOURCE,
+  COMPILE_OTHER_FILE,
+  COMPILE_OTHER_SOURCE,
+  COMPILE_OTHER_TEST_SOURCE,
+  compileConfigSourceOf as configSourceOf,
+  type CompilePreparedName,
+  compileTwoModuleConfigSourceOf,
+} from './__fixtures__/compile-error-reuse.fixture.js'
+import {
+  copyTemplate,
+  firstRunMetaPath,
+  PreparedRunError,
+  restoreFirstRunProject,
+  writeFilesTo,
+} from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
@@ -72,20 +94,15 @@ const CHANGED_TSCONFIG_SOURCE = JSON.stringify(
   2,
 ) + '\n'
 
-const BASE_TSCONFIG_FILE = 'tsconfig.base.json'
-const BASE_TSCONFIG_SOURCE = JSON.stringify({ compilerOptions: { target: 'ES2022', strict: true } }, null, 2) + '\n'
 const CHANGED_BASE_TSCONFIG_SOURCE = JSON.stringify({ compilerOptions: { target: 'ES2022', strict: false } }, null, 2) +
   '\n'
-const EXTENDS_TSCONFIG_SOURCE = JSON.stringify(
-  { extends: `./${BASE_TSCONFIG_FILE}`, compilerOptions: { target: 'ES2022' }, include: ['src'] },
-  null,
-  2,
-) + '\n'
 
 const VITEST_CONFIG_SOURCE = 'export default { test: { testTimeout: 600_000, hookTimeout: 600_000 } }\n'
 
 interface Workspace {
   readonly directory: string
+  readonly firstRun?: boolean
+  readonly bakedName?: CompilePreparedName
 }
 
 const REPORT_FILE = 'reports/main.json'
@@ -104,21 +121,6 @@ const DEFAULT_FILES: Readonly<Record<string, string>> = {
 }
 
 const CONFIG_FILE = 'stryker.config.mjs'
-
-const configSourceOf = (directory: string): string =>
-  `export default {
-  testRunner: 'vm',
-  plugins: [],
-  reporters: [],
-  checkers: [{ plugin: ${JSON.stringify(CHECKER_PLUGIN)} }],
-  testFiles: ['test/**/*.mjs'],
-  mutate: ['${SUBJECT_FILE}'],
-  coverageAnalysis: 'perTest',
-  cleanTempDir: 'always',
-  incremental: true,
-  incrementalFile: ${JSON.stringify(incrementalFileOf(directory))},
-}
-`
 
 const configuredFilesOf = (directory: string): Readonly<Record<string, string>> => ({
   ...DEFAULT_FILES,
@@ -163,12 +165,17 @@ const materializeWorkspace = (
 
 const writeWorkspace = (
   files: Readonly<Record<string, string>> = DEFAULT_FILES,
-): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> =>
+  live = false,
+): Effect.Effect<Workspace, PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const directory = yield* fs.makeTempDirectory()
-    return yield* materializeWorkspace(directory, files)
-  }).pipe(Effect.orDie)
+    if (files === DEFAULT_FILES && !live) {
+      const directory = yield* restoreFirstRunProject(COMPILE_BAKED_NAMES.default)
+      return { directory, firstRun: true, bakedName: COMPILE_BAKED_NAMES.default }
+    }
+    const directory = yield* copyTemplate('compile-error-reuse/base')
+    yield* writeFilesTo(directory, Object.entries(files))
+    return { directory }
+  })
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.orDie(
@@ -208,7 +215,6 @@ interface MutantRow {
 }
 
 interface ReuseObservation {
-  readonly exit: Exit.Exit<Engine.MutationTestDone, Engine.StageError>
   readonly reuse: RunEvent.ReuseReported | undefined
   readonly mutants: readonly MutantRow[]
   readonly incrementalText: string
@@ -267,7 +273,7 @@ const runCliOptionsOf = (workspace: Workspace): Options.PartialStrykerOptions =>
 const executeRunWith = (
   workspace: Workspace,
   cliOptions: Options.PartialStrykerOptions,
-): Effect.Effect<ReuseObservation, never, never> =>
+): Effect.Effect<ReuseObservation, PreparedRunError | PlatformError, never> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
@@ -281,16 +287,22 @@ const executeRunWith = (
     const exit = yield* Engine.mutationTestCell
       .run({ cliOptions, targetMutatePatterns: undefined })
       .pipe(Effect.provide(runLayer), Effect.scoped, Effect.exit)
+    const failure = Exit.match(exit, {
+      onFailure: (cause) => Cause.pretty(cause),
+      onSuccess: () => undefined,
+    })
+    if (failure !== undefined) {
+      return yield* PreparedRunError.make({
+        message: `engine run exited unsuccessfully: ${failure}`,
+      })
+    }
     const events = [
       ...(yield* Queue.takeAll(queue).pipe(
         Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
       )),
     ]
-    const incrementalText = yield* fs.readFileString(incrementalFileOf(workspace.directory)).pipe(
-      Effect.orElseSucceed(() => ''),
-    )
+    const incrementalText = yield* fs.readFileString(incrementalFileOf(workspace.directory))
     return {
-      exit,
       reuse: events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event)),
       mutants: rowsOf(incrementalText),
       incrementalText,
@@ -299,22 +311,14 @@ const executeRunWith = (
     }
   }).pipe(Effect.provide(filePorts))
 
-const withChdir = <A, E, R>(directory: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const previous = globalThis.process.cwd()
-      globalThis.process.chdir(directory)
-      return previous
-    }),
-    () => effect,
-    (previous) => Effect.sync(() => globalThis.process.chdir(previous)),
-  )
+const executeRun = (
+  workspace: Workspace,
+): Effect.Effect<ReuseObservation, PreparedRunError | PlatformError, never> =>
+  executeRunWith(workspace, runCliOptionsOf(workspace))
 
-const executeRun = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
-  withChdir(workspace.directory, executeRunWith(workspace, runCliOptionsOf(workspace)))
-
-const executeConfiguredRun = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
-  withChdir(workspace.directory, executeRunWith(workspace, {}))
+const executeConfiguredRun = (
+  workspace: Workspace,
+): Effect.Effect<ReuseObservation, PreparedRunError | PlatformError, never> => executeRunWith(workspace, {})
 
 interface PlanObservation {
   readonly total: number
@@ -333,92 +337,128 @@ const PLAN_REQUEST = {
 } satisfies Engine.PlanRequestInput['request']
 
 const executePlan = (workspace: Workspace): Effect.Effect<PlanObservation, never, never> =>
-  withChdir(
-    workspace.directory,
-    Effect.gen(function*() {
-      const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
-      const consoleService = yield* Console.Console
-      yield* Engine.planRequest({
-        request: PLAN_REQUEST,
-        channel: {
-          environment: {
-            basePath: workspace.directory,
-            host: { env: environmentFor(workspace.directory), events: queue },
-            console: consoleService,
-          },
+  Effect.gen(function*() {
+    const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
+    const consoleService = yield* Console.Console
+    yield* Engine.planRequest({
+      request: PLAN_REQUEST,
+      channel: {
+        environment: {
+          basePath: workspace.directory,
+          host: { env: environmentFor(workspace.directory), events: queue },
+          console: consoleService,
         },
-      }).pipe(Effect.provide(Engine.nodePlatformLayer), Effect.orDie)
-      const events = [
-        ...(yield* Queue.takeAll(queue).pipe(
-          Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
-        )),
-      ]
-      const plan = Option.getOrThrowWith(
-        Option.fromUndefinedOr(events.find((event): event is RunEvent.PlanKnown => S.is(RunEvent.PlanKnown)(event))),
-        () => new Error('the plan emitted no PlanKnown event'),
-      )
-      const projects = Option.getOrElse(
-        Option.fromUndefinedOr(plan.projects),
-        (): ReadonlyArray<RunEvent.PlanProjectReuse> => [],
-      )
-      return {
-        total: plan.total,
-        reused: projects.reduce((sum, project) => sum + project.reused, 0),
-        ran: projects.reduce((sum, project) => sum + project.ran, 0),
-        programChanged: projects.reduce((sum, project) => sum + (project.refused.programChanged ?? 0), 0),
-        checkerStartups: events.flatMap((event) =>
-          Option.match(Option.liftPredicate(event, S.is(RunEvent.WorkerReported)), {
-            onNone: (): readonly number[] => [],
-            onSome: (reported) =>
-              Boolean.match(reported.role === 'checker', {
-                onTrue: (): readonly number[] => [reported.startupMs],
-                onFalse: (): readonly number[] => [],
-              }),
-          })
-        ),
-      }
-    }).pipe(Effect.provide(filePorts)),
-  )
+      },
+    }).pipe(Effect.provide(Engine.nodePlatformLayer), Effect.orDie)
+    const events = [
+      ...(yield* Queue.takeAll(queue).pipe(
+        Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
+      )),
+    ]
+    const plan = Option.getOrThrowWith(
+      Option.fromUndefinedOr(events.find((event): event is RunEvent.PlanKnown => S.is(RunEvent.PlanKnown)(event))),
+      () => new Error('the plan emitted no PlanKnown event'),
+    )
+    const projects = Option.getOrElse(
+      Option.fromUndefinedOr(plan.projects),
+      (): ReadonlyArray<RunEvent.PlanProjectReuse> => [],
+    )
+    return {
+      total: plan.total,
+      reused: projects.reduce((sum, project) => sum + project.reused, 0),
+      ran: projects.reduce((sum, project) => sum + project.ran, 0),
+      programChanged: projects.reduce((sum, project) => sum + (project.refused.programChanged ?? 0), 0),
+      checkerStartups: events.flatMap((event) =>
+        Option.match(Option.liftPredicate(event, S.is(RunEvent.WorkerReported)), {
+          onNone: (): readonly number[] => [],
+          onSome: (reported) =>
+            Boolean.match(reported.role === 'checker', {
+              onTrue: (): readonly number[] => [reported.startupMs],
+              onFalse: (): readonly number[] => [],
+            }),
+        })
+      ),
+    }
+  }).pipe(Effect.provide(filePorts))
 
 interface TwoRuns {
   readonly first: ReuseObservation
   readonly second: ReuseObservation
 }
 
+const bakedFirstObservation = (
+  workspace: Workspace,
+  name = workspace.bakedName ?? COMPILE_BAKED_NAMES.default,
+): Effect.Effect<ReuseObservation, never, never> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const metaText = yield* fs.readFileString(firstRunMetaPath(name))
+    const meta = yield* S.decodeEffect(S.fromJsonString(BakedFirstRunMeta))(metaText).pipe(Effect.orDie)
+    const reuse = meta.reuseJson === null
+      ? undefined
+      : Option.getOrUndefined(S.decodeOption(S.fromJsonString(RunEvent.ReuseReported))(meta.reuseJson))
+    const incrementalText = yield* fs.readFileString(incrementalFileOf(workspace.directory)).pipe(
+      Effect.orDie,
+    )
+    return {
+      reuse,
+      mutants: rowsOf(incrementalText),
+      incrementalText,
+      testRunnerStartups: meta.testRunnerStartups,
+      dryRunTestRunners: meta.dryRunTestRunners,
+    }
+  }).pipe(Effect.orDie, Effect.provide(filePorts))
+
 const runTwice = (
   workspace: Workspace,
   between: (workspace: Workspace) => Effect.Effect<void, never, never>,
-): Effect.Effect<TwoRuns, never, never> =>
+): Effect.Effect<TwoRuns, PreparedRunError | PlatformError, never> =>
   Effect.gen(function*() {
-    const first = yield* executeRun(workspace)
+    const first = workspace.firstRun === true ? yield* bakedFirstObservation(workspace) : yield* executeRun(workspace)
     yield* between(workspace)
     const second = yield* executeRun(workspace)
     return { first, second }
   })
 
 const withWorkspace = <A>(
-  use: (workspace: Workspace) => Effect.Effect<A, never, never>,
+  use: (workspace: Workspace) => Effect.Effect<A, PreparedRunError | PlatformError, never>,
   files?: Readonly<Record<string, string>>,
-): Effect.Effect<A, never, never> =>
+  live = false,
+): Effect.Effect<A, PreparedRunError | PlatformError, never> =>
   Effect.gen(function*() {
-    const workspace = yield* writeWorkspace(files)
+    const workspace = yield* writeWorkspace(files, live)
     return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(workspace.directory)))
-  }).pipe(Effect.orDie, Effect.provide(filePorts))
+  }).pipe(Effect.provide(filePorts))
 
 const withConfiguredWorkspaceOf = <A>(
   filesOf: (directory: string) => Readonly<Record<string, string>>,
-  use: (workspace: Workspace) => Effect.Effect<A, never, never>,
-): Effect.Effect<A, never, never> =>
+  use: (workspace: Workspace) => Effect.Effect<A, PreparedRunError | PlatformError, never>,
+): Effect.Effect<A, PreparedRunError | PlatformError, never> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const directory = yield* fs.makeTempDirectory()
     const workspace = yield* materializeWorkspace(directory, filesOf(directory))
     return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(workspace.directory)))
-  }).pipe(Effect.orDie, Effect.provide(filePorts))
+  }).pipe(Effect.provide(filePorts))
 
 const withConfiguredWorkspace = <A>(
-  use: (workspace: Workspace) => Effect.Effect<A, never, never>,
-): Effect.Effect<A, never, never> => withConfiguredWorkspaceOf(configuredFilesOf, use)
+  use: (workspace: Workspace) => Effect.Effect<A, PreparedRunError | PlatformError, never>,
+): Effect.Effect<A, PreparedRunError | PlatformError, never> => withConfiguredWorkspaceOf(configuredFilesOf, use)
+
+const withBakedConfiguredWorkspaceOf = <A>(
+  name: CompilePreparedName,
+  use: (workspace: Workspace) => Effect.Effect<A, PreparedRunError | PlatformError, never>,
+): Effect.Effect<A, PreparedRunError | PlatformError, never> =>
+  Effect.gen(function*() {
+    const directory = yield* restoreFirstRunProject(name)
+    const workspace: Workspace = { directory, firstRun: true, bakedName: name }
+    return yield* use(workspace).pipe(Effect.ensuring(removeWorkspace(directory)))
+  }).pipe(Effect.provide(filePorts))
+
+const withBakedConfiguredWorkspace = <A>(
+  use: (workspace: Workspace) => Effect.Effect<A, PreparedRunError | PlatformError, never>,
+): Effect.Effect<A, PreparedRunError | PlatformError, never> =>
+  withBakedConfiguredWorkspaceOf(COMPILE_BAKED_NAMES.configured, use)
 
 const compileErrorRows = (rows: readonly MutantRow[]): readonly MutantRow[] =>
   rows.filter((row) => row.status === 'CompileError')
@@ -432,26 +472,6 @@ const reusedOf = (observation: ReuseObservation): number => observation.reuse?.r
 
 const programChangedOf = (observation: ReuseObservation): number => observation.reuse?.refused.programChanged ?? -1
 
-const exitErrorOf = <A, E>(exit: Exit.Exit<A, E>): string | undefined =>
-  Exit.match(exit, {
-    onSuccess: () => undefined,
-    onFailure: (cause) => Cause.pretty(cause),
-  })
-
-const OTHER_FILE = 'src/lib/other.ts'
-
-const OTHER_SOURCE = 'export const tripled = (value: number): number => value * 3\n'
-
-const OTHER_TEST_SOURCE = [
-  "import { expect, test } from 'vitest'",
-  "import { tripled } from '../src/lib/other.ts'",
-  '',
-  "test('triples a number', () => {",
-  '  expect(tripled(2)).toBe(6)',
-  '})',
-  '',
-].join('\n')
-
 const ACCEPT_ALL_CHAIN_SOURCE = `${CHAIN_SOURCE}// checker-accepts-all\n`
 
 const DOUBLED_LINE = 3
@@ -461,21 +481,10 @@ const DISABLED_DOUBLED_SUBJECT_SOURCE = SUBJECT_SOURCE.replace(
   '// Stryker disable next-line all: settled before any check\nexport const doubled',
 )
 
-const twoModuleFilesOf = (directory: string): Readonly<Record<string, string>> => ({
-  ...configuredFilesOf(directory),
-  [OTHER_FILE]: OTHER_SOURCE,
-  'test/other.test.mjs': OTHER_TEST_SOURCE,
-  [CONFIG_FILE]: configSourceOf(directory).replace(
-    `mutate: ['${SUBJECT_FILE}'],`,
-    `mutate: ['${SUBJECT_FILE}', '${OTHER_FILE}'],`,
-  ),
-})
-
 const executeConfiguredRunWith = (
   workspace: Workspace,
   cliOptions: Options.PartialStrykerOptions & { readonly mutantIds?: ReadonlyArray<string> },
-): Effect.Effect<ReuseObservation, never, never> =>
-  withChdir(workspace.directory, executeRunWith(workspace, cliOptions))
+): Effect.Effect<ReuseObservation, PreparedRunError | PlatformError, never> => executeRunWith(workspace, cliOptions)
 
 const idsOf = (rows: readonly MutantRow[]): readonly string[] => rows.map((row) => row.id)
 
@@ -543,25 +552,21 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
       Gherkin.Do.pipe(
         Given('a project whose checker rejects every mutant of a module and digests its loaded program')(
           'runs',
-          () => withWorkspace((workspace) => runTwice(workspace, () => Effect.void)),
+          () => withWorkspace((workspace) => runTwice(workspace, () => Effect.void), undefined, true),
         ),
         Then(
           'the first run stamped every CompileError verdict with a program digest and the second run reused them all without a check',
         )((s, expect) =>
           expect({
-            firstExitError: exitErrorOf(s.runs.first.exit),
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
             firstDigestsStamped: digestCountOf(s.runs.first.mutants) ===
               compileErrorRows(s.runs.first.mutants).length,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
             secondReusedAll: reusedOf(s.runs.second) === s.runs.first.mutants.length,
             secondRanNothing: ranOf(s.runs.second),
             secondRefusals: programChangedOf(s.runs.second),
           }).toEqual({
-            firstExitError: undefined,
             firstCompileErrors: true,
             firstDigestsStamped: true,
-            secondSucceeded: true,
             secondReusedAll: true,
             secondRanNothing: 0,
             secondRefusals: 0,
@@ -583,13 +588,11 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the second run refuses the remembered verdicts naming the changed program')((s, expect) =>
           expect({
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
             secondRanChecks: ranOf(s.runs.second) > 0,
             secondRefusedForProgram: programChangedOf(s.runs.second) > 0,
             secondRecheckedStatuses: compileErrorRows(s.runs.second.mutants).length,
           }).toEqual({
             firstCompileErrors: true,
-            secondSucceeded: true,
             secondRanChecks: true,
             secondRefusedForProgram: true,
             secondRecheckedStatuses: compileErrorRows(s.runs.first.mutants).length,
@@ -611,12 +614,10 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the second run refuses the remembered verdicts naming the changed program')((s, expect) =>
           expect({
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
             secondRanChecks: ranOf(s.runs.second) > 0,
             secondRefusedForProgram: programChangedOf(s.runs.second) > 0,
           }).toEqual({
             firstCompileErrors: true,
-            secondSucceeded: true,
             secondRanChecks: true,
             secondRefusedForProgram: true,
           })
@@ -641,13 +642,11 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the second run still reuses every CompileError verdict')((s, expect) =>
           expect({
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
             secondRanNothing: ranOf(s.runs.second),
             secondReusedAll: reusedOf(s.runs.second) === s.runs.first.mutants.length,
             secondProgramRefusals: programChangedOf(s.runs.second),
           }).toEqual({
             firstCompileErrors: true,
-            secondSucceeded: true,
             secondRanNothing: 0,
             secondReusedAll: true,
             secondProgramRefusals: 0,
@@ -662,26 +661,24 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a project whose root tsconfig extends a base holding its compiler options')(
           'runs',
           () =>
-            withWorkspace(
+            withConfiguredWorkspaceOf(
+              () => ({
+                ...DEFAULT_FILES,
+                [BASE_TSCONFIG_FILE]: COMPILE_BASE_TSCONFIG_SOURCE,
+                [TSCONFIG_FILE]: COMPILE_EXTENDS_TSCONFIG_SOURCE,
+              }),
               (workspace) =>
                 runTwice(workspace, (inner) =>
                   rewriteFile(inner.directory, BASE_TSCONFIG_FILE, CHANGED_BASE_TSCONFIG_SOURCE)),
-              {
-                ...DEFAULT_FILES,
-                [TSCONFIG_FILE]: EXTENDS_TSCONFIG_SOURCE,
-                [BASE_TSCONFIG_FILE]: BASE_TSCONFIG_SOURCE,
-              },
             ),
         ),
         Then('the second run refuses the remembered verdicts naming the changed program')((s, expect) =>
           expect({
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
             secondRanChecks: ranOf(s.runs.second) > 0,
             secondRefusedForProgram: programChangedOf(s.runs.second) > 0,
           }).toEqual({
             firstCompileErrors: true,
-            secondSucceeded: true,
             secondRanChecks: true,
             secondRefusedForProgram: true,
           })
@@ -695,14 +692,16 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker digests its program and rejects one module')(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
-              Effect.gen(function*() {
-                const coldPlan = yield* executePlan(workspace)
-                const first = yield* executeConfiguredRun(workspace)
-                const warmPlan = yield* executePlan(workspace)
-                const second = yield* executeConfiguredRun(workspace)
-                return { coldPlan, first, warmPlan, second }
-              })
+            withBakedConfiguredWorkspace((workspace) =>
+              withConfiguredWorkspace((coldWorkspace) =>
+                Effect.gen(function*() {
+                  const coldPlan = yield* executePlan(coldWorkspace)
+                  const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
+                  const warmPlan = yield* executePlan(workspace)
+                  const second = yield* executeConfiguredRun(workspace)
+                  return { coldPlan, first, warmPlan, second }
+                })
+              )
             ),
         ),
         Then('the cold plan schedules everything without a checker and the warm plan schedules nothing')((s, expect) =>
@@ -740,9 +739,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker digests a module the mutated module reaches')(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
+            withBakedConfiguredWorkspace((workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
                 yield* appendComment(workspace.directory, CHAIN_FILE)
                 const plan = yield* executePlan(workspace)
                 const second = yield* executeConfiguredRun(workspace)
@@ -779,9 +778,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker digests its program and rejects one module')(
           'runs',
           () =>
-            withConfiguredWorkspace((producer) =>
+            withBakedConfiguredWorkspace((producer) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(producer)
+                const first = yield* bakedFirstObservation(producer, COMPILE_BAKED_NAMES.configured)
                 const report = yield* readIncrementalReport(producer.directory)
                 return yield* withConfiguredWorkspaceOf(
                   (directory) => inPlaceFilesOf(directory, report),
@@ -812,17 +811,25 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project with one module the checker rejects and one it accepts')(
           'runs',
           () =>
-            withConfiguredWorkspaceOf(twoModuleFilesOf, (workspace) =>
-              Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
-                const unchanged = yield* executeConfiguredRun(workspace)
-                const compileErrorIds = idsOf(compileErrorRows(first.mutants))
-                const testedIds = testedIdsOf(first.mutants)
-                yield* appendComment(workspace.directory, CHAIN_FILE)
-                const checkerOnly = yield* executeConfiguredRunWith(workspace, { mutantIds: compileErrorIds })
-                const tested = yield* executeConfiguredRunWith(workspace, { mutantIds: testedIds.slice(0, 1) })
-                return { first, unchanged, compileErrorIds, testedIds, checkerOnly, tested }
-              })),
+            withConfiguredWorkspaceOf(
+              (directory) => ({
+                ...DEFAULT_FILES,
+                [COMPILE_OTHER_FILE]: COMPILE_OTHER_SOURCE,
+                'test/other.test.mjs': COMPILE_OTHER_TEST_SOURCE,
+                [CONFIG_FILE]: compileTwoModuleConfigSourceOf(directory),
+              }),
+              (workspace) =>
+                Effect.gen(function*() {
+                  const first = yield* executeConfiguredRun(workspace)
+                  const unchanged = yield* executeConfiguredRun(workspace)
+                  const compileErrorIds = idsOf(compileErrorRows(first.mutants))
+                  const testedIds = testedIdsOf(first.mutants)
+                  yield* appendComment(workspace.directory, CHAIN_FILE)
+                  const checkerOnly = yield* executeConfiguredRunWith(workspace, { mutantIds: compileErrorIds })
+                  const tested = yield* executeConfiguredRunWith(workspace, { mutantIds: testedIds.slice(0, 1) })
+                  return { first, unchanged, compileErrorIds, testedIds, checkerOnly, tested }
+                }),
+            ),
         ),
         Then(
           'the checker-only leaf scores every CompileError as the tested first run did without a test runner, and the leaf holding a tested mutant runs the initial test run',
@@ -830,18 +837,14 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
           expect({
             firstHasBothKinds: s.runs.compileErrorIds.length > 0 && s.runs.testedIds.length > 0,
             unchangedVerdicts: statusesOf(s.runs.unchanged.mutants, idsOf(s.runs.first.mutants)),
-            checkerOnlySucceeded: Exit.isSuccess(s.runs.checkerOnly.exit),
             checkerOnlyTestRunners: s.runs.checkerOnly.testRunnerStartups,
             checkerOnlyVerdicts: verdictsOf(s.runs.checkerOnly.mutants, s.runs.compileErrorIds),
-            testedSucceeded: Exit.isSuccess(s.runs.tested.exit),
             testedRanTheDryRun: s.runs.tested.dryRunTestRunners > 0,
           }).toEqual({
             firstHasBothKinds: true,
             unchangedVerdicts: statusesOf(s.runs.first.mutants, idsOf(s.runs.first.mutants)),
-            checkerOnlySucceeded: true,
             checkerOnlyTestRunners: 0,
             checkerOnlyVerdicts: verdictsOf(s.runs.first.mutants, s.runs.compileErrorIds),
-            testedSucceeded: true,
             testedRanTheDryRun: true,
           })
         ),
@@ -854,9 +857,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker rejected a module and now accepts it')(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
+            withBakedConfiguredWorkspace((workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
                 const compileErrorIds = idsOf(compileErrorRows(first.mutants))
                 yield* rewriteFile(workspace.directory, CHAIN_FILE, ACCEPT_ALL_CHAIN_SOURCE)
                 const accepted = yield* executeConfiguredRunWith(workspace, { mutantIds: compileErrorIds })
@@ -868,13 +871,11 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the run runs the initial test run and scores every accepted mutant as the forced run does')((s, expect) =>
           expect({
             hadCompileErrors: s.runs.compileErrorIds.length > 0,
-            acceptedSucceeded: Exit.isSuccess(s.runs.accepted.exit),
             acceptedRanTheDryRun: s.runs.accepted.dryRunTestRunners > 0,
             acceptedCompileErrors: compileErrorRows(s.runs.accepted.mutants).length,
             acceptedVerdicts: verdictsOf(s.runs.accepted.mutants, s.runs.compileErrorIds),
           }).toEqual({
             hadCompileErrors: true,
-            acceptedSucceeded: true,
             acceptedRanTheDryRun: true,
             acceptedCompileErrors: 0,
             acceptedVerdicts: verdictsOf(s.runs.forced.mutants, s.runs.compileErrorIds),
@@ -889,9 +890,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Given('a configured project whose checker rejected a module, one line of which is now disabled')(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
+            withBakedConfiguredWorkspace((workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
                 const compileErrorIds = idsOf(compileErrorRows(first.mutants))
                 const disabledIds = onLineOf(first.mutants, DOUBLED_LINE)
                 yield* rewriteFile(workspace.directory, SUBJECT_FILE, DISABLED_DOUBLED_SUBJECT_SOURCE)
@@ -908,14 +909,12 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
             expect({
               everyPriorACompileError: s.runs.compileErrorIds.length === s.runs.first.mutants.length,
               hasDisabledMutants: s.runs.disabledIds.length > 0,
-              deferredSucceeded: Exit.isSuccess(s.runs.deferred.exit),
               deferredRanTheDryRun: s.runs.deferred.dryRunTestRunners > 0,
               disabledStatuses: statusesOf(s.runs.deferred.mutants, s.runs.disabledIds),
               deferredVerdicts: verdictsOf(s.runs.deferred.mutants, s.runs.compileErrorIds),
             }).toEqual({
               everyPriorACompileError: true,
               hasDisabledMutants: true,
-              deferredSucceeded: true,
               deferredRanTheDryRun: true,
               disabledStatuses: everyStatusOf(s.runs.disabledIds, 'Ignored'),
               deferredVerdicts: verdictsOf(s.runs.forced.mutants, s.runs.compileErrorIds),
@@ -932,9 +931,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         )(
           'runs',
           () =>
-            withConfiguredWorkspace((workspace) =>
+            withBakedConfiguredWorkspace((workspace) =>
               Effect.gen(function*() {
-                const first = yield* executeConfiguredRun(workspace)
+                const first = yield* bakedFirstObservation(workspace, COMPILE_BAKED_NAMES.configured)
                 const compileErrorIds = idsOf(compileErrorRows(first.mutants))
                 const flakyId = compileErrorIds[0] ?? ''
                 const root = yield* realPathOf(workspace.directory)
@@ -969,15 +968,11 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         )((s, expect) =>
           expect({
             hadCompileErrors: s.runs.compileErrorIds.length > 0,
-            elsewhereSucceeded: Exit.isSuccess(s.runs.elsewhere.exit),
             elsewhereTestRunners: s.runs.elsewhere.testRunnerStartups,
-            hereSucceeded: Exit.isSuccess(s.runs.here.exit),
             hereRanTheDryRun: s.runs.here.dryRunTestRunners > 0,
           }).toEqual({
             hadCompileErrors: true,
-            elsewhereSucceeded: true,
             elsewhereTestRunners: 0,
-            hereSucceeded: true,
             hereRanTheDryRun: true,
           })
         ),

@@ -1,7 +1,7 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent, ShardPlan } from '@systemfsoftware/stryker-js-cli-contract'
-import { Mutant, Report } from '@systemfsoftware/stryker-js-plugin-interface'
+import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
@@ -16,28 +16,14 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { fixtureRootPath, restoreFirstRunProject } from './__fixtures__/fixture-store.js'
+import { prepareBreakingShardMergeProject, SHARD_MERGE_DEFAULT_KEY } from './__fixtures__/shard-shared.fixture.js'
+
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const CONSUMER_PACKAGE = '{ "name": "shard-merge-consumer", "type": "module", "private": true }\n'
-
-const configOf = (thresholds: string): string =>
-  `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  reporters: [],${thresholds}
-}
-`
-
-const CONFIG = configOf('')
-
 const BREAK_THRESHOLD = 100
-
-const BREAKING_CONFIG = configOf(`\n  thresholds: { high: 100, low: 100, break: ${BREAK_THRESHOLD} },`)
 
 interface Verdict {
   readonly id: string
@@ -107,11 +93,6 @@ const verdictsOfReport = (text: string): readonly Verdict[] =>
       ),
   })
 
-const subsumedPairsOf = (text: string): readonly string[] =>
-  testedOfStream(text).flatMap((tested) =>
-    S.is(Mutant.Subsumed)(tested.subsumption) ? [tested.id, tested.subsumption.dominators[0]] : []
-  )
-
 const decodeMergedCosts = S.decodeUnknownOption(
   S.fromJsonString(S.Struct({ costs: S.optional(S.Record(S.String, S.Unknown)) })),
 )
@@ -146,8 +127,7 @@ interface Fixture {
 }
 
 const prepareFixture = (
-  config: string = CONFIG,
-  unshardedExitCode = 0,
+  template: 'default' | 'breaking' = 'default',
 ): Effect.Effect<
   Fixture,
   never,
@@ -156,30 +136,21 @@ const prepareFixture = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const binaryPresent = yield* fs.exists(STRYKER_BIN)
-    yield* Effect.when(
-      Effect.die(new Error('dist/main.mjs is missing — build the package first')),
-      Effect.succeed(!binaryPresent),
-    )
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-shard-merge-' }))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.writeFileString(path.join(root, 'package.json'), CONSUMER_PACKAGE)
-    yield* fs.writeFileString(path.join(root, 'src', 'add.js'), 'export const add = (a, b) => a + b\n')
-    yield* fs.writeFileString(path.join(root, 'src', 'log.js'), "export const log = (a) => console.log('adding', a)\n")
-    yield* fs.writeFileString(path.join(root, 'src', 'order.js'), 'export const less = (a, b) => (a < b ? 1 : 0)\n')
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), config)
-    const ran = yield* spawnCli(root, ['run'])
-    yield* Effect.when(
-      Effect.die(new Error(`unsharded run exited ${ran.exitCode}, expected ${unshardedExitCode}: ${ran.output}`)),
-      Effect.succeed(ran.exitCode !== unshardedExitCode),
-    )
+    let root: string
+    if (template === 'default') {
+      root = yield* restoreFirstRunProject(SHARD_MERGE_DEFAULT_KEY)
+    } else {
+      const workRoot = path.join(fixtureRootPath(), 'work')
+      yield* fs.makeDirectory(workRoot, { recursive: true })
+      root = yield* fs.realPath(
+        yield* fs.makeTempDirectory({ directory: workRoot, prefix: 'stryker-shard-merge-breaking-' }),
+      )
+      yield* Effect.addFinalizer(() => Effect.ignore(fs.remove(root, { recursive: true, force: true })))
+      yield* prepareBreakingShardMergeProject(root)
+    }
     const stream = yield* fs.readFileString(path.join(root, 'reports', 'mutation-stream.jsonl'))
     const unsharded = verdictsOfStream(stream)
     const ids = Arr.sort(Arr.dedupe(unsharded.map((verdict) => verdict.id)), Order.String)
-    const half = Math.ceil(ids.length / 2)
-    const first = Arr.dedupe([...subsumedPairsOf(stream), ...ids.slice(0, half)])
-    const plan = planOf(first, ids.filter((id) => !first.includes(id)))
-    yield* fs.writeFileString(path.join(root, 'plan.json'), yield* encodePlan(plan))
     return { root, unsharded, ids }
   }).pipe(Effect.orDie)
 
@@ -536,7 +507,7 @@ Feature('Sharded runs merge to the unsharded statuses', { timeout: 180_000 })
       Gherkin.Do.pipe(
         Given('a fixture whose every mutant survives, under a break threshold the unsharded run fails')(
           'fixture',
-          () => prepareFixture(BREAKING_CONFIG, 1),
+          () => prepareFixture('breaking'),
         ),
         When('the two shards run and merge, and stryker gates the merged report')(
           'outcome',

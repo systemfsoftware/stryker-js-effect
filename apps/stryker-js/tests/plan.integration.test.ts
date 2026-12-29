@@ -12,27 +12,11 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
-
-const CONFIG = `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'off',
-  checkers: [],
-  reporters: [],
-  cleanTempDir: 'always',
-}
-`
-
-const SOURCE = [
-  'export const add = (a, b) => a + b',
-  'export const sub = (a, b) => a - b',
-  'export const mul = (a, b) => a * b',
-  '',
-].join('\n')
 
 const PROJECT_NAMES = ['proj-a', 'proj-b'] as const
 
@@ -43,32 +27,7 @@ interface PlanRun {
 }
 
 const prepareFixture = (): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const binaryPresent = yield* fs.exists(STRYKER_BIN)
-    yield* Effect.when(
-      Effect.die(new Error('dist/main.mjs is missing — build the package first')),
-      Effect.succeed(!binaryPresent),
-    )
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-plan-' }))
-    yield* Effect.forEach(
-      PROJECT_NAMES,
-      (name) =>
-        Effect.gen(function*() {
-          const project = path.join(root, name)
-          yield* fs.makeDirectory(path.join(project, 'src'), { recursive: true })
-          yield* fs.writeFileString(
-            path.join(project, 'package.json'),
-            '{ "name": "plan-consumer", "type": "module", "private": true }\n',
-          )
-          yield* fs.writeFileString(path.join(project, 'stryker.config.mjs'), CONFIG)
-          yield* fs.writeFileString(path.join(project, 'src', 'math.js'), SOURCE)
-        }),
-      { discard: true },
-    )
-    return root
-  }).pipe(Effect.orDie)
+  copyTemplate('plan/project')
 
 const runPlan = (
   root: string,

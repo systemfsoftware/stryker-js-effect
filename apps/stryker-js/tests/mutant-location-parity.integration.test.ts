@@ -14,6 +14,8 @@ import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const FRAMEWORK_FIXTURES = `${globalThis.process.cwd()}/tests/__fixtures__/frameworks`
@@ -36,18 +38,6 @@ const SOURCES: Readonly<Record<string, string>> = {
   [FIXTURE_FILE]: FIXTURE_SOURCE,
 }
 
-const PACKAGE_SOURCE = '{ "type": "commonjs" }\n'
-const TEST_SOURCE = [
-  "import { expect, test } from 'vitest'",
-  "import { incrementBy, toggleValue } from '../src/lib/math.ts'",
-  '',
-  "test('the workspace test suite exercises the mutated module', () => {",
-  '  expect({ sum: incrementBy(1, 2), flipped: toggleValue(true) }).toEqual({ sum: 3, flipped: false })',
-  '})',
-].join('\n')
-
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
-
 interface Workspace {
   readonly directory: string
 }
@@ -56,29 +46,7 @@ const reportFileOf = (directory: string): string => `${directory}/reports/mutati
 const incrementalFileOf = (directory: string): string => `${directory}/reports/stryker-incremental.json`
 
 const writeWorkspace = (): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.makeTempDirectory()
-    const files: ReadonlyArray<readonly [string, string]> = [
-      ['package.json', PACKAGE_SOURCE],
-      [MATH_FILE, MATH_SOURCE],
-      [FIXTURE_FILE, FIXTURE_SOURCE],
-      ['test/sample.test.mjs', TEST_SOURCE],
-    ]
-    yield* Effect.forEach(
-      files,
-      ([name, content]) =>
-        Effect.gen(function*() {
-          const target = path.join(directory, name)
-          yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-          yield* fs.writeFileString(target, content)
-        }),
-      { discard: true },
-    )
-    yield* fs.symlink(path.join(PACKAGE_ROOT, 'node_modules'), path.join(directory, 'node_modules'))
-    return { directory }
-  }).pipe(Effect.orDie)
+  Effect.map(copyTemplate('mutant-location-parity/project'), (directory) => ({ directory }))
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.orDie(

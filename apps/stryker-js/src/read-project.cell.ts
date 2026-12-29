@@ -167,7 +167,10 @@ const entryRulesOf = (
   outputCaseSensitive: boolean,
 ): EntryRules => ({
   ignorePatterns: [...ALWAYS_IGNORE, ...options.ignorePatterns],
-  outputPatterns: strykerOutputFilesOf(options).map((file) => projectRelativeRuleOf(basePath, pathService, file)),
+  outputPatterns: [
+    ...strykerOutputFilesOf(options),
+    ...options.incrementalSources,
+  ].map((file) => projectRelativeRuleOf(basePath, pathService, file)),
   outputCaseSensitive,
 })
 

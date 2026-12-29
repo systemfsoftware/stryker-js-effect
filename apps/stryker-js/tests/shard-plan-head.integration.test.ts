@@ -1,16 +1,17 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Engine } from '@systemfsoftware/stryker-js'
-import { ShardPlanDiffScoped } from '@systemfsoftware/stryker-js-cli-contract'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
-import * as S from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
 import { type CliOutcome, runCli } from './__fixtures__/cli-project.fixture.js'
+import { copyDirectory, fixtureRootPath, restoreFirstRunProject } from './__fixtures__/fixture-store.js'
 import { committerArgs, CONTRACT_GIT_IDENTITY, execGit, gitOutput, writeFile } from './__fixtures__/git-repo.fixture.js'
-import { CONFIG, decodePlan, encodePlan, singleShardPlanOf, SOURCE } from './__fixtures__/shard-cli.fixture.js'
+import { decodePlan } from './__fixtures__/shard-cli.fixture.js'
+import { SHARD_PLAN_HEAD_KEY } from './__fixtures__/shard-shared.fixture.js'
 
 const Feature = makeFeature({ it })
 
@@ -19,8 +20,6 @@ const COMMITTER = committerArgs(CONTRACT_GIT_IDENTITY)
 const CONSUMER_PACKAGE = '{ "name": "shard-head-consumer", "type": "module", "private": true }\n'
 
 const OTHER_HEAD = '0'.repeat(40)
-
-const OTHER_BASE = 'a'.repeat(40)
 
 const STALE_DIFF_FILE = 'plan-stale.json'
 
@@ -73,30 +72,6 @@ const NO_SCOPE_FILE = 'plan-v2-no-scope.json'
 
 const NO_HEAD_FILE = 'plan-v2-no-head.json'
 
-const VERSION_ONE_PLAN = JSON.stringify(
-  { version: 1, targetSeconds: 1, shards: [], matrix: { include: [] } },
-  null,
-  2,
-)
-
-const NO_SCOPE_PLAN = JSON.stringify(
-  { version: 2, targetSeconds: 1, shards: [], matrix: { include: [] } },
-  null,
-  2,
-)
-
-const NO_HEAD_PLAN = JSON.stringify(
-  {
-    version: 2,
-    scope: { _tag: 'DiffScoped', base: OTHER_BASE },
-    targetSeconds: 1,
-    shards: [],
-    matrix: { include: [] },
-  },
-  null,
-  2,
-)
-
 interface Fixture {
   readonly root: string
   readonly head: string
@@ -105,65 +80,23 @@ interface Fixture {
 
 const prepareFixture = (): Effect.Effect<
   Fixture,
-  never,
+  PlatformError,
   FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
 > =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-shard-head-' }))
-    yield* execGit(root, ['init', '-q'])
-    yield* writeFile(root, 'package.json', CONSUMER_PACKAGE)
-    yield* writeFile(root, 'stryker.config.mjs', CONFIG)
-    yield* writeFile(root, 'src/math.js', SOURCE)
-    yield* execGit(root, [...COMMITTER, 'add', '-A'])
-    yield* execGit(root, [...COMMITTER, 'commit', '-q', '-m', 'init'])
+    const root = yield* restoreFirstRunProject(SHARD_PLAN_HEAD_KEY)
     const head = yield* gitOutput(root, ['rev-parse', 'HEAD'])
-    yield* writeFile(root, 'src/math.js', DIRTY_SOURCE)
-    const planned = yield* runCli({
-      root,
-      args: ['plan', '--target-seconds', '1', '--max-shards', '1', '--out', CURRENT_FILE, '--since', head],
-      mode: 'machine',
-    })
-    yield* Effect.when(
-      Effect.die(new Error(`planning exited ${planned.exitCode}: ${planned.stdout}${planned.stderr}`)),
-      Effect.succeed(planned.exitCode !== 0),
+    const workRoot = path.join(fixtureRootPath(), 'work')
+    yield* fs.makeDirectory(workRoot, { recursive: true })
+    const elsewhere = yield* fs.realPath(
+      yield* fs.makeTempDirectory({ directory: workRoot, prefix: 'stryker-shard-elsewhere-' }),
     )
-    const plan = Option.getOrThrowWith(
-      decodePlan(yield* fs.readFileString(path.join(root, CURRENT_FILE))),
-      () => new Error('the planner did not write a decodable ShardPlan'),
-    )
-    const single = singleShardPlanOf(plan)
-    const scheduled = single.shards.flatMap((shard) => shard.projects.flatMap((entry) => entry.mutants))
-    yield* Effect.when(
-      Effect.die(new Error(`the plan scoped from an uncommitted edit scheduled ${scheduled.length} mutants`)),
-      Effect.succeed(!S.is(ShardPlanDiffScoped)(single.scope) || scheduled.length === 0),
-    )
-    yield* fs.writeFileString(
-      path.join(root, STALE_DIFF_FILE),
-      yield* encodePlan({
-        ...single,
-        scope: { _tag: 'DiffScoped', base: head, head: OTHER_HEAD, sources: '', files: [] },
-      }),
-    )
-    yield* fs.writeFileString(
-      path.join(root, FULL_STALE_FILE),
-      yield* encodePlan({
-        ...single,
-        scope: { _tag: 'FullScope', base: head, head: OTHER_HEAD, sources: '', files: [], reason: '--since main' },
-      }),
-    )
-    yield* writeFile(root, VERSION_ONE_FILE, VERSION_ONE_PLAN)
-    yield* writeFile(root, NO_SCOPE_FILE, NO_SCOPE_PLAN)
-    yield* writeFile(root, NO_HEAD_FILE, NO_HEAD_PLAN)
-    const elsewhere = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-shard-head-elsewhere-' }))
-    yield* writeFile(elsewhere, 'package.json', CONSUMER_PACKAGE)
-    yield* writeFile(elsewhere, 'stryker.config.mjs', CONFIG)
-    yield* writeFile(elsewhere, 'src/math.js', SOURCE)
-    yield* fs.copyFile(path.join(root, CURRENT_FILE), path.join(elsewhere, CURRENT_FILE))
-    yield* fs.copyFile(path.join(root, STALE_DIFF_FILE), path.join(elsewhere, STALE_DIFF_FILE))
+    yield* copyDirectory(root, elsewhere)
+    yield* fs.remove(path.join(elsewhere, '.git'), { recursive: true, force: true })
     return { root, head, elsewhere }
-  }).pipe(Effect.orDie)
+  })
 
 const runShard = (
   root: string,

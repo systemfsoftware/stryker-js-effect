@@ -12,13 +12,9 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
-export const BUILT_CLI = decodeURIComponent(new URL('../../dist/main.mjs', import.meta.url).pathname)
+import { BUILT_CLI, copyDirectory, copyTemplate, RELEASED_CLI, writeFilesTo } from './fixture-store.js'
 
-export const RELEASED_CLI = decodeURIComponent(
-  new URL('../../node_modules/@systemfsoftware/stryker-js/dist/main.mjs', import.meta.url).pathname,
-)
-
-const PACKAGE_MODULES = decodeURIComponent(new URL('../../node_modules', import.meta.url).pathname)
+export { BUILT_CLI, RELEASED_CLI }
 
 export const REPORT_FILE = 'reports/mutation/mutation.json'
 
@@ -43,33 +39,12 @@ export interface ScoredMutant {
 const writeFilesIn = (
   root: string,
   files: ProjectFiles,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    yield* Effect.forEach(
-      files,
-      ([file, content]) =>
-        Effect.gen(function*() {
-          const target = path.join(root, file)
-          yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-          yield* fs.writeFileString(target, content)
-        }),
-      { discard: true },
-    )
-  }).pipe(Effect.orDie)
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> => writeFilesTo(root, files)
 
 export const writeFiles: {
   (files: ProjectFiles): (root: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>
   (root: string, files: ProjectFiles): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>
 } = dual(2, writeFilesIn)
-
-const linkModules = (root: string): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    yield* fs.symlink(PACKAGE_MODULES, path.join(root, 'node_modules'))
-  }).pipe(Effect.orDie)
 
 export const scratchDirectory: Effect.Effect<string, never, FileSystem.FileSystem | Scope.Scope> = Effect.gen(
   function*() {
@@ -82,42 +57,17 @@ export const writeProject = (
   files: ProjectFiles,
 ): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
   Effect.gen(function*() {
-    const root = yield* scratchDirectory
+    const root = yield* copyTemplate('base/modules-link')
     yield* writeFiles(root, files)
-    yield* linkModules(root)
     return root
   })
-
-const copyTree = (
-  from: string,
-  to: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    yield* fs.makeDirectory(to, { recursive: true })
-    const entries = yield* fs.readDirectory(from)
-    yield* Effect.forEach(
-      entries.filter((entry) => entry !== 'node_modules'),
-      (entry) =>
-        Effect.gen(function*() {
-          const source = path.join(from, entry)
-          const info = yield* fs.stat(source)
-          yield* info.type === 'Directory'
-            ? copyTree(source, path.join(to, entry))
-            : fs.copyFile(source, path.join(to, entry))
-        }),
-      { discard: true },
-    )
-  }).pipe(Effect.orDie)
 
 export const copyProject = (
   from: string,
 ): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
   Effect.gen(function*() {
     const to = yield* scratchDirectory
-    yield* copyTree(from, to)
-    yield* linkModules(to)
+    yield* copyDirectory(from, to)
     return to
   })
 

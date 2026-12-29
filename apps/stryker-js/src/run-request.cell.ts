@@ -169,7 +169,11 @@ const streamedRequestOf = (
     Match.tag(
       'run',
       () =>
-        readConfig(invocation.options, { command: 'run', mode: invocation.environment.mode.mode }).pipe(
+        readConfig(invocation.options, {
+          command: 'run',
+          mode: invocation.environment.mode.mode,
+          basePath: invocation.environment.basePath,
+        }).pipe(
           Effect.map((resolved) => pinnedRequestOf(invocation, progressStreamFileName(resolved))),
           Effect.orElseSucceed(() => flaggedRequestOf(invocation)),
         ),

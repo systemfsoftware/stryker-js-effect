@@ -14,6 +14,8 @@ import * as Queue from 'effect/Queue'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const PROVIDER_FIXTURES = `${globalThis.process.cwd()}/tests/__fixtures__/mutator-provider`
@@ -27,10 +29,6 @@ const RIVAL = pluginUrlOf('rival.mjs')
 const MUTATOR_NAME = 'acme/FlipSide'
 const PROVIDER_REPLACEMENT = '"right"'
 
-const SOURCE_FILE = 'src/labels.ts'
-const SOURCE_CONTENT = "export const side = (): string => 'left'\n"
-const PACKAGE_SOURCE = '{ "type": "commonjs" }\n'
-
 const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
 interface Workspace {
@@ -42,15 +40,7 @@ const reportFileOf = (directory: string): string => `${directory}/reports/mutati
 const incrementalFileOf = (directory: string): string => `${directory}/reports/stryker-incremental.json`
 
 const writeWorkspace = (): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.makeTempDirectory()
-    yield* fs.makeDirectory(path.join(directory, 'src'), { recursive: true })
-    yield* fs.writeFileString(path.join(directory, 'package.json'), PACKAGE_SOURCE)
-    yield* fs.writeFileString(path.join(directory, SOURCE_FILE), SOURCE_CONTENT)
-    return { directory }
-  }).pipe(Effect.orDie)
+  Effect.map(copyTemplate('plugin-mutator-provider/project'), (directory) => ({ directory }))
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.orDie(

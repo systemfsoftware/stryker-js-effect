@@ -13,36 +13,16 @@ import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 import * as Stdio from 'effect/Stdio'
 
-const PACKAGE_MODULES = decodeURIComponent(new URL('../node_modules', import.meta.url).pathname)
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
 const SOURCE_FILE = 'src/math.ts'
-const SOURCE_CONTENT = 'export const add = (left: number, right: number): number => left + right\n'
-
-const TEST_FILE = 'test/math.test.mjs'
-const TEST_CONTENT = [
-  "import { expect, test } from 'vitest'",
-  '',
-  "test('adds one and one', () => {",
-  '  expect(1 + 1).toBe(2)',
-  '})',
-].join('\n')
 
 const REPORT_FILE = 'reports/mutation/mutation.json'
 
-const writeProject = (): Effect.Effect<string, PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.makeTempDirectory()
-    yield* fs.symlink(PACKAGE_MODULES, path.join(root, 'node_modules'))
-    yield* fs.makeDirectory(path.join(root, 'src'), { recursive: true })
-    yield* fs.makeDirectory(path.join(root, 'test'), { recursive: true })
-    yield* fs.writeFileString(path.join(root, SOURCE_FILE), SOURCE_CONTENT)
-    yield* fs.writeFileString(path.join(root, TEST_FILE), TEST_CONTENT)
-    return root
-  })
+const writeProject = (): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  copyTemplate('empty-file-selection/project')
 
 const removeProject = (root: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.ignore(FileSystem.FileSystem.pipe(

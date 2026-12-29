@@ -1,553 +1,126 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then } from '@systemfsoftware/effect-gherkin-spec'
-import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { type Options } from '@systemfsoftware/stryker-js-plugin-interface'
-import type * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
-import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import * as Logger from 'effect/Logger'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
-import * as Queue from 'effect/Queue'
+import type { PlatformError } from 'effect/PlatformError'
 import * as S from 'effect/Schema'
 
+import type { PreparedRunError } from './__fixtures__/fixture-store.js'
+import {
+  asWrittenByAnotherEngine,
+  asWrittenUnderOlderLayout,
+  type BakedIncrementalKey,
+  capturingLogger,
+  costedMutantsOf,
+  coveringFilesOfMutant,
+  filePorts,
+  ignoredReasonsOf,
+  INCREMENTAL_BAKED_KEYS,
+  incrementalOptionsOf,
+  type IncrementalVariantKey,
+  incrementalVmOptionsOf,
+  killerNamesIn,
+  lineCountOf,
+  liveIncrementalFirstRun,
+  type LogEntry,
+  mutantIdsInReport,
+  NEW_TEST_MEASURED,
+  newTestOutcomeOf,
+  type PreparedRunObservation,
+  readBakedIncrementalFirstRun,
+  type RecordedMutant,
+  removeFixture,
+  type ReuseVariation,
+  runIncrementalProject,
+  type RunObservation,
+  SOURCE,
+  staticIdsOf,
+  statusesOf,
+  statusMapOf,
+  VM_ADDING_TEST,
+  VM_LEFT_HELPER_SOURCE,
+  VM_OTHER_TEST,
+  VM_REACH_LEFT_HELPER_SOURCE,
+  VM_UNREACHED_SOURCE,
+  VM_WIRE_PLUGIN_SOURCE,
+  VM_WIRE_UNRELATED_SOURCE,
+  writeFixture,
+  ZERO_REFUSALS,
+} from './__fixtures__/incremental-reuse.fixture.js'
 import { type ReusableReport, reusableReportOf } from './__fixtures__/reusable-report.schema.js'
 
 const Feature = makeFeature({ it })
 
-const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
-
-const SOURCE = [
-  'export const add = (left: number, right: number): number => left + right',
-  'export const label = (): string => "value"',
-  '',
-].join('\n')
-
-const LOGGING_SOURCE = "export const log = (value: number): void => console.log('value', value)\n"
-
-interface ReasonedMutant {
-  readonly status: string
-  readonly statusReason?: string | null | undefined
-}
-
-const ignoredReasonsOf = (mutants: ReadonlyArray<ReasonedMutant>): readonly string[] =>
-  mutants.filter((mutant) => mutant.status === 'Ignored').map((mutant) => mutant.statusReason ?? '').sort()
-
-const environmentFor = (directory: string): Engine.RunEnvironmentShape => ({
-  runId: '01ARZ3NDEKTSV4RRFFQ69G5FAV',
-  resolvedMode: { mode: 'machine', signal: 'flag', stdoutIsTTY: false },
-  runStartedAt: 0,
-  basePath: directory,
-  builtinReporters: {},
-  allowConsoleColors: false,
-})
-
-interface RecordedMutant {
-  readonly id: string
-  readonly status: string
-  readonly statusReason?: string | undefined
-  readonly remembered?: boolean | undefined
-}
-
-const mutantsOf = (text: string): readonly RecordedMutant[] =>
-  Option.match(S.decodeOption(S.fromJsonString(Engine.IncrementalReportSchema))(text), {
-    onNone: () => [],
-    onSome: (value) => Object.values(value.files).flatMap((file) => file.mutants),
-  })
-
-const mutantIdsInOf = (report: ReusableReport, file: string): readonly string[] =>
-  (report.files[file]?.mutants ?? []).map((mutant) => mutant.id)
-
-const staticIdsOf = (report: ReusableReport): ReadonlySet<string> =>
-  new Set(
-    Object.entries(report.dryRunCoverage?.mutantCoverage?.static ?? {})
-      .filter(([, count]) => count > 0)
-      .map(([id]) => id),
-  )
-
-const fileOfCoverageKey = (key: string): string => key.split('#', 1)[0] ?? key
-
-const coveringFilesOf = (report: ReusableReport, mutantId: string): ReadonlySet<string> =>
-  new Set(
-    Object.entries(report.dryRunCoverage?.mutantCoverage?.perTest ?? {})
-      .filter(([, coverage]) => (coverage[mutantId] ?? 0) > 0)
-      .map(([testId]) => fileOfCoverageKey(testId)),
-  )
-
-interface RunObservation {
-  readonly exit: Exit.Exit<Engine.MutationTestDone, Engine.StageError>
-  readonly events: ReadonlyArray<RunEvent.RunEvent>
-  readonly reuse: RunEvent.ReuseReported | undefined
-  readonly verdict: RunEvent.VerdictReached | undefined
-  readonly mutants: readonly RecordedMutant[]
-  readonly incrementalText: string
-}
-
-const lineCountOf = (file: string): Effect.Effect<number, never, FileSystem.FileSystem> =>
-  FileSystem.FileSystem.pipe(
-    Effect.flatMap((fs) => fs.readFileString(file)),
-    Effect.map((text) => text.split('\n').filter((line) => line.length > 0).length),
-    Effect.orElseSucceed(() => 0),
-  )
-
-const writeFixture = (
-  files: ReadonlyArray<readonly [string, string]>,
-): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.makeTempDirectory()
-    yield* Effect.forEach(
-      files,
-      ([file, content]) =>
-        Effect.gen(function*() {
-          const target = path.join(root, file)
-          yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-          yield* fs.writeFileString(target, content)
-        }),
-      { discard: true },
-    )
-    return root
-  }).pipe(Effect.orDie)
-
-const removeFixture = (root: string): Effect.Effect<void, never, never> =>
-  Effect.provide(
-    Effect.orDie(
-      Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(root, { recursive: true, force: true })),
-    ),
-    filePorts,
-  )
-
-const runOnce = (root: string, options: Options.PartialStrykerOptions): Effect.Effect<RunObservation, never, never> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
-    const ports = Engine.nodePlatformLayer
-    const runLayer = Layer.merge(
-      Layer.provide(Engine.RunEnvironment.layerStage(environmentFor(root), queue), ports),
-      ports,
-    )
-    const exit = yield* Engine.mutationTestCell
-      .run({ cliOptions: options, targetMutatePatterns: undefined })
-      .pipe(Effect.provide(runLayer), Effect.scoped, Effect.exit)
-    const events = [
-      ...(yield* Queue.end(queue).pipe(
-        Effect.andThen(Queue.takeAll(queue)),
-        Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
-      )),
-    ]
-    const incrementalText = yield* fs.readFileString(path.join(root, 'reports', 'main.json')).pipe(
-      Effect.orElseSucceed(() => ''),
-    )
-    const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
-    const verdict = events.find((event): event is RunEvent.VerdictReached => S.is(RunEvent.VerdictReached)(event))
-    return { exit, events, reuse, verdict, mutants: mutantsOf(incrementalText), incrementalText }
-  }).pipe(Effect.provide(filePorts))
-
-const optionsOf = (
-  root: string,
-  extras: Partial<Options.PartialStrykerOptions> = {},
-): Options.PartialStrykerOptions => ({
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  coverageAnalysis: 'off',
-  reporters: [],
-  mutate: ['src/**/*.ts'],
-  checkers: [],
-  cleanTempDir: 'always',
-  incremental: true,
-  incrementalFile: `${root}/reports/main.json`,
-  ...extras,
-})
-
-const ZERO_REFUSALS = {
-  semanticsChanged: 0,
-  policyChanged: 0,
-  runInputsChanged: 0,
-  closureChanged: 0,
-  closureAnalysisFailed: 0,
-  programChanged: 0,
-  flakyDependency: 0,
-  timeoutUnreproduced: 0,
-  noPriorRecord: 0,
-  decidedPerRun: 0,
-}
-
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
-
-const VM_PACKAGE_SOURCE = '{ "type": "commonjs" }\n'
-
-const VM_MATH_SOURCE = [
-  'function add(left, right) {',
-  '  return left + right;',
-  '}',
-  '',
-  'module.exports = { add };',
-  '',
-].join('\n')
-
-const VM_OTHER_SOURCE = [
-  'function label() {',
-  "  return 'left' + 'right';",
-  '}',
-  '',
-  'module.exports = { label };',
-  '',
-].join('\n')
-
-const VM_PASSING_TEST = [
-  "import { test } from 'vitest'",
-  "import math from '../src/math.js'",
-  '',
-  "test('executes add without asserting on its result', () => {",
-  '  math.add(1, 2)',
-  '})',
-  '',
-].join('\n')
-
-const VM_KILLING_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import math from '../src/math.js'",
-  '',
-  "test('adds two numbers', () => {",
-  '  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)',
-  '  expect(math.add(1, 2)).toBe(3)',
-  '})',
-  '',
-].join('\n')
-
-const VM_OTHER_TEST = [
-  "import { test } from 'vitest'",
-  "import other from '../src/other.js'",
-  '',
-  "test('touches label', () => {",
-  '  other.label()',
-  '})',
-  '',
-].join('\n')
-
-const VM_LEFT_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import { add } from '../src/left.mjs'",
-  "import { offset } from './left-helper.mjs'",
-  '',
-  "test('adds two numbers', () => {",
-  '  expect(add(1, 2) + offset()).toBe(3)',
-  '})',
-  '',
-].join('\n')
-
-const VM_LEFT_SOURCE = [
-  'export function add(left, right) {',
-  '  return left + right',
-  '}',
-  '',
-].join('\n')
-
-const VM_LEFT_HELPER_SOURCE = 'export const offset = () => 0\n'
-
-const VM_RIGHT_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import { label } from '../src/right.mjs'",
-  '',
-  "test('labels', () => {",
-  "  expect(label()).toBe('leftright')",
-  '})',
-  '',
-].join('\n')
-
-const VM_RIGHT_SOURCE = [
-  'export function label() {',
-  "  return 'left' + 'right'",
-  '}',
-  '',
-].join('\n')
-
-const VM_TOUCHING_TEST = [
-  "import { test } from 'vitest'",
-  "import { add } from '../src/target.mjs'",
-  '',
-  "test('touches add', () => {",
-  '  add(1, 2)',
-  '})',
-  '',
-].join('\n')
-
-const VM_ADDING_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import { add } from '../src/target.mjs'",
-  '',
-  "test('adds two numbers', () => {",
-  '  expect(add(1, 2)).toBe(3)',
-  '})',
-  '',
-].join('\n')
-
-const VM_REACH_LEFT_SOURCE = [
-  "import { offset } from './left-helper.mjs'",
-  '',
-  'export const base = 1 + 1',
-  'export const shifted = () => base + offset()',
-  '',
-].join('\n')
-
-const VM_REACH_LEFT_HELPER_SOURCE = 'export const offset = () => 0\n'
-
-const VM_REACH_LEFT_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import { base } from '../src/left.mjs'",
-  '',
-  "test('the module-level base is two', () => {",
-  '  expect(base).toBe(2)',
-  '})',
-  '',
-].join('\n')
-
-const VM_REACH_RIGHT_SOURCE = [
-  'export function label() {',
-  "  return 'left' + 'right'",
-  '}',
-  '',
-].join('\n')
-
-const VM_REACH_RIGHT_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import { label } from '../src/right.mjs'",
-  '',
-  "test('labels', () => {",
-  "  expect(label()).toBe('leftright')",
-  '})',
-  '',
-].join('\n')
-
-const VM_REACH_LOADER_TEST = [
-  "import { expect, test } from 'vitest'",
-  '',
-  'const load = (name) => import(name)',
-  '',
-  "test('loads a module whose address only exists at runtime', async () => {",
-  "  const loaded = await load('data:text/javascript,export default 1')",
-  '  expect(loaded.default).toBe(1)',
-  '})',
-  '',
-].join('\n')
-
-const VM_WIRE_LEFT_SOURCE = [
-  'export const base = 1 + 1',
-  'export const add = (left, right) => left + right',
-  '',
-].join('\n')
-
-const VM_WIRE_PLUGIN_SOURCE = 'export const plugin = 1\n'
-
-const VM_WIRE_UNRELATED_SOURCE = 'export const untouched = () => 0\n'
-
-const VM_WIRE_LOADER_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import { add, base } from '../src/left.mjs'",
-  '',
-  'const load = (name) => import(name)',
-  '',
-  "test('the module-level base is two and the runtime plugin loads', async () => {",
-  '  expect(base).toBe(2)',
-  '  expect(add(1, 2)).toBe(3)',
-  "  const plugin = await load(new URL('../src/plugin.mjs', import.meta.url).href)",
-  '  expect(plugin.plugin).toBe(1)',
-  '})',
-  '',
-].join('\n')
-
-const VM_WIRE_DATA_LOADER_TEST = [
-  "import { expect, test } from 'vitest'",
-  "import { add, base } from '../src/left.mjs'",
-  '',
-  'const load = (name) => import(name)',
-  '',
-  "test('the module-level base is two and the runtime module loads', async () => {",
-  '  expect(base).toBe(2)',
-  '  expect(add(1, 2)).toBe(3)',
-  "  const loaded = await load('data:text/javascript,export default 1')",
-  '  expect(loaded.default).toBe(1)',
-  '})',
-  '',
-].join('\n')
-
-const VM_UNREACHED_SOURCE = 'export const untouched = () => 0\n'
-
-const writeVmFixture = (
-  files: ReadonlyArray<readonly [string, string]>,
-): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* writeFixture(files)
-    yield* fs.makeDirectory(path.join(root, 'node_modules'), { recursive: true })
-    const installed = yield* fs.readDirectory(path.join(PACKAGE_ROOT, 'node_modules'))
-    yield* Effect.forEach(
-      installed,
-      (entry) =>
-        Effect.gen(function*() {
-          const target = path.join(root, 'node_modules', entry)
-          const present = yield* fs.exists(target)
-          yield* Effect.when(
-            fs.symlink(path.join(PACKAGE_ROOT, 'node_modules', entry), target),
-            Effect.succeed(!present),
-          )
-        }),
-      { discard: true },
-    )
-    return root
-  }).pipe(Effect.orDie)
-
-const vmOptionsOf = (
-  root: string,
-  extras: Partial<Options.PartialStrykerOptions> = {},
-): Options.PartialStrykerOptions => ({
-  testRunner: 'vm',
-  testFiles: ['test/**/*.mjs'],
-  mutate: ['src/**/*.js'],
-  reporters: [],
-  checkers: [],
-  concurrency: 1,
-  cleanTempDir: 'always',
-  incremental: true,
-  incrementalFile: `${root}/reports/main.json`,
-  ...extras,
-})
-
-interface CostedMutant {
-  readonly id: string
-  readonly status: string
-  readonly static: boolean
-  readonly testsExecuted: number
-}
-
-const costedMutantsOf = (events: ReadonlyArray<RunEvent.RunEvent>): readonly CostedMutant[] =>
-  events.flatMap((event) =>
-    S.is(RunEvent.RunMutantTested)(event)
-      ? [{
-        id: event.id,
-        status: event.status,
-        static: event.static,
-        testsExecuted: event.cost?.testsExecuted ?? 0,
-      }]
-      : []
-  )
-
-const ANOTHER_ENGINE = 'a-digest-no-installed-engine-has'
-
-const asWrittenByAnotherEngine = (text: string): string =>
-  Option.getOrElse(
-    Option.flatMap(
-      S.decodeOption(S.fromJsonString(S.Record(S.String, S.Unknown)))(text),
-      (report) =>
-        S.encodeOption(S.fromJsonString(S.Record(S.String, S.Unknown)))({
-          ...report,
-          engineDigest: ANOTHER_ENGINE,
-        }),
-    ),
-    () => text,
-  )
-
-const STALE_CACHE_VERSION = '4'
-
-const asWrittenUnderOlderLayout = (text: string): string =>
-  Option.getOrElse(
-    Option.flatMap(
-      S.decodeOption(S.fromJsonString(S.Record(S.String, S.Unknown)))(text),
-      (report) =>
-        S.encodeOption(S.fromJsonString(S.Record(S.String, S.Unknown)))({
-          ...report,
-          incrementalVersion: STALE_CACHE_VERSION,
-        }),
-    ),
-    () => text,
-  )
-
-interface LogEntry {
-  readonly level: string
-  readonly text: string
-}
-
-const capturingLogger = (logs: Array<LogEntry>): Layer.Layer<never> =>
-  Logger.layer([
-    Logger.make((entry) => {
-      logs.push({ level: entry.logLevel, text: [entry.message].flat().map(String).join(' ') })
-    }),
-  ])
-
-const killerNamesOf = (text: string, mutantIds: ReadonlySet<string>): readonly string[] =>
-  Option.getOrElse(
-    Option.map(S.decodeOption(S.fromJsonString(Engine.IncrementalReportSchema))(text), (report) => {
-      const testFiles = report.testFiles ?? {}
-      const runnerIdByPosition = Object.fromEntries(
-        Object.entries(testFiles).flatMap(([file, entry]) =>
-          entry.tests.map((test) => [test.id, `${file}#${test.name}`] as const)
-        ),
-      )
-      return Object.values(report.files)
-        .flatMap((file) => file.mutants)
-        .filter((mutant) => mutantIds.has(mutant.id))
-        .flatMap((mutant) => [...(mutant.killedBy ?? [])])
-        .map((id) => runnerIdByPosition[id] ?? id)
-    }),
-    (): readonly string[] => [],
-  )
-
-const statusesOf = (mutants: readonly RecordedMutant[]): readonly string[] =>
-  [...mutants].sort((left, right) => left.id.localeCompare(right.id)).map((mutant) => `${mutant.id}:${mutant.status}`)
-
-const reportKeysOf = <A>(record: Readonly<Record<string, A>> | undefined): readonly string[] =>
-  Option.match(Option.fromNullishOr(record), {
-    onNone: (): readonly string[] => [],
-    onSome: (present) => Object.keys(present),
-  })
-
-const statusMapOf = (mutants: readonly RecordedMutant[]): ReadonlyMap<string, string> =>
-  new Map(mutants.map((mutant) => [mutant.id, mutant.status]))
-
-const flippedToKilled = (
-  firstStatuses: ReadonlyMap<string, string>,
-  secondStatuses: ReadonlyMap<string, string>,
-): boolean => [...firstStatuses].some(([id, status]) => status === 'Survived' && secondStatuses.get(id) === 'Killed')
-
-const survivedAfterKilled = (
-  firstStatuses: ReadonlyMap<string, string>,
-  secondStatuses: ReadonlyMap<string, string>,
-): boolean => [...secondStatuses].some(([id, status]) => status === 'Survived' && firstStatuses.get(id) === 'Killed')
-
-interface ReuseVariation {
-  readonly first: RunObservation
+interface FirstSecond {
+  readonly first: PreparedRunObservation
   readonly second: RunObservation
 }
 
-const NEW_TEST_MEASURED = {
-  newTestDiscovered: true,
-  newTestCovered: true,
-  dryRunDigestMoved: true,
-  flippedToKilled: true,
-  noVerdictRegressed: true,
+interface FirstAfter {
+  readonly first: PreparedRunObservation
+  readonly after: RunObservation
 }
 
-const newTestOutcomeOf = (variation: ReuseVariation) => {
-  const report = reusableReportOf(variation.second.incrementalText)
-  const firstReport = reusableReportOf(variation.first.incrementalText)
-  const coverageFiles = reportKeysOf(report?.dryRunCoverage?.mutantCoverage?.perTest).map(fileOfCoverageKey)
-  const firstStatuses = statusMapOf(variation.first.mutants)
-  const secondStatuses = statusMapOf(variation.second.mutants)
-  return {
-    newTestDiscovered: reportKeysOf(report?.testFiles).includes('test/second.test.mjs'),
-    newTestCovered: coverageFiles.includes('test/second.test.mjs'),
-    dryRunDigestMoved: firstReport?.dryRunCoverage?.testClosureDigest !== undefined &&
-      firstReport.dryRunCoverage.testClosureDigest !== report?.dryRunCoverage?.testClosureDigest,
-    flippedToKilled: flippedToKilled(firstStatuses, secondStatuses),
-    noVerdictRegressed: !survivedAfterKilled(firstStatuses, secondStatuses),
-  }
+interface FirstAfterAddedTest {
+  readonly first: PreparedRunObservation
+  readonly afterAddedTest: RunObservation
 }
+
+interface FirstAfterUnrelated {
+  readonly first: PreparedRunObservation
+  readonly afterUnrelatedEdit: RunObservation
+}
+
+interface FirstAfterReaching extends FirstAfterUnrelated {
+  readonly afterReachingEdit: RunObservation
+}
+
+const coveringFilesOf = (report: ReusableReport, mutantId: string) => coveringFilesOfMutant({ report, mutantId })
+
+const killerNamesOf = (text: string, mutantIds: ReadonlySet<string>) => killerNamesIn({ text, mutantIds })
+
+const mutantIdsInOf = (report: ReusableReport, file: string) => mutantIdsInReport({ report, file })
+
+const optionsOf = (root: string, extras?: Partial<Options.PartialStrykerOptions>) =>
+  incrementalOptionsOf({ root, extras })
+
+const vmOptionsOf = (root: string, extras?: Partial<Options.PartialStrykerOptions>) =>
+  incrementalVmOptionsOf({ root, extras })
+
+const runOnce = (root: string, options: Options.PartialStrykerOptions) => runIncrementalProject({ root, options })
+
+const incrementalTextOf = (
+  observation: RunObservation | PreparedRunObservation,
+  what: string,
+): string =>
+  typeof observation.incrementalText === 'string'
+    ? observation.incrementalText
+    : Option.getOrThrowWith(
+      observation.incrementalText,
+      () => new Error(`the ${what} run produced no incremental report`),
+    )
+
+const isBakedIncrementalKey = (key: IncrementalVariantKey): key is BakedIncrementalKey =>
+  INCREMENTAL_BAKED_KEYS.some((baked) => baked === key)
+
+const withFirstRun = <A>(
+  key: IncrementalVariantKey,
+  use: (
+    root: string,
+    first: PreparedRunObservation,
+  ) => Effect.Effect<A, PlatformError, FileSystem.FileSystem | Path.Path>,
+): Effect.Effect<A, PreparedRunError | PlatformError, never> =>
+  Effect.gen(function*() {
+    const firstRun = isBakedIncrementalKey(key)
+      ? readBakedIncrementalFirstRun(key)
+      : liveIncrementalFirstRun(key)
+    const { root, first } = yield* firstRun
+    return yield* use(root, first).pipe(Effect.ensuring(removeFixture(root)))
+  }).pipe(Effect.provide(filePorts))
 
 Feature('Content-keyed reuse across incremental reports')
   .withLayer(Layer.empty)
@@ -575,7 +148,7 @@ Feature('Content-keyed reuse across incremental reports')
         Then('the first run runs everything and the second reuses everything with no refusal')((s, expect) => {
           const planned = s.fixture.first.mutants.length
           return expect({
-            runSucceeded: Exit.isSuccess(s.fixture.second.exit),
+            runSucceeded: s.fixture.second.exitSuccess,
             plannedNonZero: planned > 0,
             first: {
               reused: s.fixture.first.reuse?.reused,
@@ -589,8 +162,8 @@ Feature('Content-keyed reuse across incremental reports')
             },
             statusesStable: statusesOf(s.fixture.first.mutants).join(',') ===
               statusesOf(s.fixture.second.mutants).join(','),
-            everyMutantCarriesAClosureDigest: s.fixture.first.incrementalText.split('"closureDigest"').length - 1 ===
-              planned,
+            everyMutantCarriesAClosureDigest:
+              incrementalTextOf(s.fixture.first, 'first').split('"closureDigest"').length - 1 === planned,
           }).toEqual({
             runSucceeded: true,
             plannedNonZero: true,
@@ -609,18 +182,11 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose logging call yields an arid-logging mutant, run twice without change')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const root = yield* writeFixture([['src/math.ts', `${SOURCE}${LOGGING_SOURCE}`]])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = optionsOf(root)
-                  const first = yield* runOnce(root, options)
-                  const second = yield* runOnce(root, options)
-                  return { first, second }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.provide(filePorts)),
+            withFirstRun<FirstSecond>('logging', (root, first) =>
+              Effect.gen(function*() {
+                const second = yield* runOnce(root, optionsOf(root))
+                return { first, second }
+              })),
         ),
         Then(
           'the second run names the same rule on the stream and in the record, and marks exactly its reused verdicts',
@@ -657,24 +223,17 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace configured with no ignore patterns of its own')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const root = yield* writeFixture([['src/math.ts', SOURCE]])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = optionsOf(root, { ignorePatterns: [] })
-                  const first = yield* runOnce(root, options)
-                  const second = yield* runOnce(root, options)
-                  return { first, second }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.provide(filePorts)),
+            withFirstRun<FirstSecond>('no-ignore', (root, first) =>
+              Effect.gen(function*() {
+                const second = yield* runOnce(root, optionsOf(root, { ignorePatterns: [] }))
+                return { first, second }
+              })),
         ),
         Then('the second run reuses every verdict although the first run wrote reports into the project')(
           (s, expect) => {
             const planned = s.fixture.first.mutants.length
             return expect({
-              runSucceeded: Exit.isSuccess(s.fixture.second.exit),
+              runSucceeded: s.fixture.second.exitSuccess,
               plannedNonZero: planned > 0,
               second: {
                 reused: s.fixture.second.reuse?.reused,
@@ -815,18 +374,12 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose incremental file already holds every verdict')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const root = yield* writeFixture([['src/math.ts', SOURCE]])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const first = yield* runOnce(root, optionsOf(root))
-                  yield* runOnce(root, optionsOf(root, { dryRunOnly: true }))
-                  const after = yield* runOnce(root, optionsOf(root))
-                  return { first, after }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.orDie, Effect.provide(filePorts)),
+            withFirstRun<FirstAfter>('default-source', (root, first) =>
+              Effect.gen(function*() {
+                yield* runOnce(root, optionsOf(root, { dryRunOnly: true }))
+                const after = yield* runOnce(root, optionsOf(root))
+                return { first, after }
+              })),
         ),
         Then('the run after the dry-run-only run reuses every verdict the first run wrote')((s, expect) =>
           expect({
@@ -850,24 +403,18 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose incremental report has been relocated to a shard path')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeFixture([['src/math.ts', SOURCE]])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = optionsOf(root, { incrementalSources: ['reports/shard-*.json'] })
-                  const first = yield* runOnce(root, options)
-                  yield* fs.rename(
-                    path.join(root, 'reports', 'main.json'),
-                    path.join(root, 'reports', 'shard-1.json'),
-                  )
-                  const second = yield* runOnce(root, options)
-                  return { first, second }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.orDie, Effect.provide(filePorts)),
+            withFirstRun<FirstSecond>('incremental-sources', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = optionsOf(root, { incrementalSources: ['reports/shard-*.json'] })
+                yield* fs.rename(
+                  path.join(root, 'reports', 'main.json'),
+                  path.join(root, 'reports', 'shard-1.json'),
+                )
+                const second = yield* runOnce(root, options)
+                return { first, second }
+              })),
         ),
         Then('the second run reuses the relocated shard report instead of running the mutants again')((s, expect) =>
           expect({
@@ -893,14 +440,13 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose relocated shard report predates the current cache layout')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeFixture([['src/math.ts', SOURCE]])
-              return yield* Effect.ensuring(
+            withFirstRun<FirstSecond & { readonly logs: ReadonlyArray<LogEntry> }>(
+              'incremental-sources',
+              (root, first) =>
                 Effect.gen(function*() {
+                  const fs = yield* FileSystem.FileSystem
+                  const path = yield* Path.Path
                   const options = optionsOf(root, { incrementalSources: ['reports/shard-*.json'] })
-                  const first = yield* runOnce(root, options)
                   const mainPath = path.join(root, 'reports', 'main.json')
                   const shardPath = path.join(root, 'reports', 'shard-old.json')
                   yield* fs.writeFileString(shardPath, asWrittenUnderOlderLayout(yield* fs.readFileString(mainPath)))
@@ -909,9 +455,7 @@ Feature('Content-keyed reuse across incremental reports')
                   const second = yield* runOnce(root, options).pipe(Effect.provide(capturingLogger(logs)))
                   return { first, second, logs }
                 }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.orDie, Effect.provide(filePorts)),
+            ),
         ),
         Then('the second run reports the stale shard as discarded with its cache layout reason and runs its mutants')(
           (s, expect) => {
@@ -919,7 +463,7 @@ Feature('Content-keyed reuse across incremental reports')
               .map((entry) => entry.text)
               .filter((text) => text.includes('shard-old.json'))
             return expect({
-              runSucceeded: Exit.isSuccess(s.fixture.second.exit),
+              runSucceeded: s.fixture.second.exitSuccess,
               firstRanEverything: s.fixture.first.reuse?.reused === 0,
               second: {
                 reused: s.fixture.second.reuse?.reused,
@@ -945,27 +489,18 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose mutants run the whole suite and a type-only project file changes in place')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeFixture([
-                ['src/math.ts', SOURCE],
-                ['src/types.ts', 'export type Thing = { readonly name: string }\n'],
-              ])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = optionsOf(root)
-                  const first = yield* runOnce(root, options)
-                  yield* fs.writeFileString(
-                    path.join(root, 'src', 'types.ts'),
-                    'export type Thing = { readonly label: string }\n',
-                  )
-                  const second = yield* runOnce(root, options)
-                  return { first, second }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.orDie, Effect.provide(filePorts)),
+            withFirstRun<FirstSecond>('types-edit', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = optionsOf(root)
+                yield* fs.writeFileString(
+                  path.join(root, 'src', 'types.ts'),
+                  'export type Thing = { readonly label: string }\n',
+                )
+                const second = yield* runOnce(root, options)
+                return { first, second }
+              })),
         ),
         Then('the second run refuses every prior verdict with closureChanged instead of reusing it')((s, expect) => {
           const planned = s.fixture.first.mutants.length
@@ -993,31 +528,19 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose mutant is covered by a passing test and killed by a slower one')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeVmFixture([
-                ['package.json', VM_PACKAGE_SOURCE],
-                ['src/math.js', VM_MATH_SOURCE],
-                ['src/other.js', VM_OTHER_SOURCE],
-                ['test/passing.test.mjs', VM_PASSING_TEST],
-                ['test/killing.test.mjs', VM_KILLING_TEST],
-              ])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = vmOptionsOf(root)
-                  const incrementalFile = path.join(root, 'reports', 'main.json')
-                  const first = yield* runOnce(root, options)
-                  yield* fs.writeFileString(
-                    incrementalFile,
-                    asWrittenByAnotherEngine(yield* fs.readFileString(incrementalFile)),
-                  )
-                  const second = yield* runOnce(root, options)
-                  return { first, second }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.orDie, Effect.provide(filePorts)),
+            withFirstRun<FirstSecond>('vm-killer', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = vmOptionsOf(root)
+                const incrementalFile = path.join(root, 'reports', 'main.json')
+                yield* fs.writeFileString(
+                  incrementalFile,
+                  asWrittenByAnotherEngine(yield* fs.readFileString(incrementalFile)),
+                )
+                const second = yield* runOnce(root, options)
+                return { first, second }
+              })),
         ),
         Then('the second run runs the previous killer first')((s, expect) => {
           const planned = s.fixture.first.mutants.length
@@ -1033,7 +556,7 @@ Feature('Content-keyed reuse across incremental reports')
             (id) => (firstPerformed[id] ?? 0) > 1,
           )
           return expect({
-            runSucceeded: Exit.isSuccess(s.fixture.second.exit),
+            runSucceeded: s.fixture.second.exitSuccess,
             plannedNonZero: planned > 0,
             someKilledMutantCoveredByMoreThanOneTest: coveredByMoreThanOneTest.length > 0,
             second: {
@@ -1061,27 +584,15 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose killed mutants have a recorded killer and a test is added')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeVmFixture([
-                ['package.json', VM_PACKAGE_SOURCE],
-                ['src/math.js', VM_MATH_SOURCE],
-                ['src/other.js', VM_OTHER_SOURCE],
-                ['test/passing.test.mjs', VM_PASSING_TEST],
-                ['test/killing.test.mjs', VM_KILLING_TEST],
-              ])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = vmOptionsOf(root)
-                  const first = yield* runOnce(root, options)
-                  yield* fs.writeFileString(path.join(root, 'test', 'aaa-other.test.mjs'), VM_OTHER_TEST)
-                  const afterAddedTest = yield* runOnce(root, options)
-                  return { first, afterAddedTest }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.orDie, Effect.provide(filePorts)),
+            withFirstRun<FirstAfterAddedTest>('vm-killer', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = vmOptionsOf(root)
+                yield* fs.writeFileString(path.join(root, 'test', 'aaa-other.test.mjs'), VM_OTHER_TEST)
+                const afterAddedTest = yield* runOnce(root, options)
+                return { first, afterAddedTest }
+              })),
         ),
         Then('the killed verdicts stay stable and every reported killer is the killing test')((s, expect) => {
           const planned = s.fixture.first.mutants.length
@@ -1090,9 +601,12 @@ Feature('Content-keyed reuse across incremental reports')
           )
           const statusesOfKilled = (mutants: readonly RecordedMutant[]) =>
             statusesOf(mutants.filter((mutant) => killedIds.has(mutant.id)))
-          const killerNames = killerNamesOf(s.fixture.afterAddedTest.incrementalText, killedIds)
+          const killerNames = killerNamesOf(
+            incrementalTextOf(s.fixture.afterAddedTest, 'after-added-test'),
+            killedIds,
+          )
           return expect({
-            thirdRunSucceeded: Exit.isSuccess(s.fixture.afterAddedTest.exit),
+            thirdRunSucceeded: s.fixture.afterAddedTest.exitSuccess,
             plannedNonZero: planned > 0,
             killedVerdictsStableAcrossAddedTests: killedIds.size > 0 &&
               statusesOfKilled(s.fixture.first.mutants).join(',') ===
@@ -1117,35 +631,22 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose two mutated files are covered by different test files')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeVmFixture([
-                ['package.json', '{ "type": "module" }\n'],
-                ['src/left.mjs', VM_LEFT_SOURCE],
-                ['src/right.mjs', VM_RIGHT_SOURCE],
-                ['test/left-helper.mjs', VM_LEFT_HELPER_SOURCE],
-                ['test/left.test.mjs', VM_LEFT_TEST],
-                ['test/right.test.mjs', VM_RIGHT_TEST],
-              ])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = vmOptionsOf(root, { testFiles: [], mutate: ['src/**/*.mjs'] })
-                  const first = yield* runOnce(root, options)
-                  yield* fs.writeFileString(
-                    path.join(root, 'test', 'left-helper.mjs'),
-                    `${VM_LEFT_HELPER_SOURCE}// a comment\n`,
-                  )
-                  const second = yield* runOnce(root, options)
-                  return { first, second }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.provide(filePorts)),
+            withFirstRun<FirstSecond>('vm-helper', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = vmOptionsOf(root, { testFiles: [], mutate: ['src/**/*.mjs'] })
+                yield* fs.writeFileString(
+                  path.join(root, 'test', 'left-helper.mjs'),
+                  `${VM_LEFT_HELPER_SOURCE}// a comment\n`,
+                )
+                const second = yield* runOnce(root, options)
+                return { first, second }
+              })),
         ),
         Then('only mutants whose covering tests reach the changed helper are refused')((s, expect) => {
-          const firstReport = reusableReportOf(s.fixture.first.incrementalText)
-          const secondReport = reusableReportOf(s.fixture.second.incrementalText)
+          const firstReport = reusableReportOf(incrementalTextOf(s.fixture.first, 'first'))
+          const secondReport = reusableReportOf(incrementalTextOf(s.fixture.second, 'second'))
           const secondMutants = secondReport === undefined
             ? []
             : Object.values(secondReport.files).flatMap((file) => file.mutants)
@@ -1171,8 +672,7 @@ Feature('Content-keyed reuse across incremental reports')
             reuse?.refused.timeoutUnreproduced,
           ].reduce<number>((total, count) => total + (count ?? 0), 0)
           return expect({
-            runSucceeded: Exit.isSuccess(s.fixture.first.exit),
-            secondRunSucceeded: Exit.isSuccess(s.fixture.second.exit),
+            secondRunSucceeded: s.fixture.second.exitSuccess,
             plannedNonZero: mutantIds.length > 0,
             bothOutcomesPresent: expectedReused.length > 0 && expectedRefused.length > 0,
             closureRefused,
@@ -1181,7 +681,6 @@ Feature('Content-keyed reuse across incremental reports')
             statusesStable: mutantIds.length === secondById.size &&
               mutantIds.every((mutantId) => firstById.get(mutantId) === secondById.get(mutantId)),
           }).toEqual({
-            runSucceeded: true,
             secondRunSucceeded: true,
             plannedNonZero: true,
             bothOutcomesPresent: true,
@@ -1200,31 +699,21 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose test glob will match a test file added between two runs')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeVmFixture([
-                ['package.json', '{ "type": "module" }\n'],
-                ['src/target.mjs', VM_LEFT_SOURCE],
-                ['test/first.test.mjs', VM_TOUCHING_TEST],
-              ])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = vmOptionsOf(root, { mutate: ['src/**/*.mjs'] })
-                  const first = yield* runOnce(root, options)
-                  yield* fs.writeFileString(path.join(root, 'test', 'second.test.mjs'), VM_ADDING_TEST)
-                  const second = yield* runOnce(root, options)
-                  return { first, second }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.provide(filePorts)),
+            withFirstRun<FirstSecond>('vm-glob', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = vmOptionsOf(root, { mutate: ['src/**/*.mjs'] })
+                yield* fs.writeFileString(path.join(root, 'test', 'second.test.mjs'), VM_ADDING_TEST)
+                const second = yield* runOnce(root, options)
+                return { first, second }
+              })),
         ),
         Then('the second run measures the discovered test and reaches its verdicts')((s, expect) =>
           expect({
-            runSucceeded: Exit.isSuccess(s.fixture.first.exit) && Exit.isSuccess(s.fixture.second.exit),
+            secondRunSucceeded: s.fixture.second.exitSuccess,
             measured: newTestOutcomeOf(s.fixture),
-          }).toEqual({ runSucceeded: true, measured: NEW_TEST_MEASURED })
+          }).toEqual({ secondRunSucceeded: true, measured: NEW_TEST_MEASURED })
         ),
       ),
     )
@@ -1235,31 +724,21 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace that lets the runner discover every test file')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeVmFixture([
-                ['package.json', '{ "type": "module" }\n'],
-                ['src/target.mjs', VM_LEFT_SOURCE],
-                ['test/first.test.mjs', VM_TOUCHING_TEST],
-              ])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = vmOptionsOf(root, { testFiles: [], mutate: ['src/**/*.mjs'] })
-                  const first = yield* runOnce(root, options)
-                  yield* fs.writeFileString(path.join(root, 'test', 'second.test.mjs'), VM_ADDING_TEST)
-                  const second = yield* runOnce(root, options)
-                  return { first, second }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.provide(filePorts)),
+            withFirstRun<FirstSecond>('vm-discover', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = vmOptionsOf(root, { testFiles: [], mutate: ['src/**/*.mjs'] })
+                yield* fs.writeFileString(path.join(root, 'test', 'second.test.mjs'), VM_ADDING_TEST)
+                const second = yield* runOnce(root, options)
+                return { first, second }
+              })),
         ),
         Then('the second run measures the discovered test and reaches its verdicts')((s, expect) =>
           expect({
-            runSucceeded: Exit.isSuccess(s.fixture.first.exit) && Exit.isSuccess(s.fixture.second.exit),
+            secondRunSucceeded: s.fixture.second.exitSuccess,
             measured: newTestOutcomeOf(s.fixture),
-          }).toEqual({ runSucceeded: true, measured: NEW_TEST_MEASURED })
+          }).toEqual({ secondRunSucceeded: true, measured: NEW_TEST_MEASURED })
         ),
       ),
     )
@@ -1270,41 +749,27 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose module-level mutant sits beside a source file no test imports')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeVmFixture([
-                ['package.json', '{ "type": "module" }\n'],
-                ['src/left.mjs', VM_REACH_LEFT_SOURCE],
-                ['src/left-helper.mjs', VM_REACH_LEFT_HELPER_SOURCE],
-                ['src/right.mjs', VM_REACH_RIGHT_SOURCE],
-                ['src/unreached.mjs', VM_UNREACHED_SOURCE],
-                ['test/left.test.mjs', VM_REACH_LEFT_TEST],
-                ['test/right.test.mjs', VM_REACH_RIGHT_TEST],
-              ])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = vmOptionsOf(root, { mutate: ['src/**/*.mjs'] })
-                  const first = yield* runOnce(root, options)
-                  yield* fs.writeFileString(
-                    path.join(root, 'src', 'unreached.mjs'),
-                    `${VM_UNREACHED_SOURCE}// an edit no test closure reaches\n`,
-                  )
-                  const afterUnrelatedEdit = yield* runOnce(root, options)
-                  yield* fs.writeFileString(
-                    path.join(root, 'src', 'left-helper.mjs'),
-                    `${VM_REACH_LEFT_HELPER_SOURCE}// an edit inside the reaching closure\n`,
-                  )
-                  const afterReachingEdit = yield* runOnce(root, options)
-                  return { first, afterUnrelatedEdit, afterReachingEdit }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.provide(filePorts)),
+            withFirstRun<FirstAfterReaching>('vm-reach', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = vmOptionsOf(root, { mutate: ['src/**/*.mjs'] })
+                yield* fs.writeFileString(
+                  path.join(root, 'src', 'unreached.mjs'),
+                  `${VM_UNREACHED_SOURCE}// an edit no test closure reaches\n`,
+                )
+                const afterUnrelatedEdit = yield* runOnce(root, options)
+                yield* fs.writeFileString(
+                  path.join(root, 'src', 'left-helper.mjs'),
+                  `${VM_REACH_LEFT_HELPER_SOURCE}// an edit inside the reaching closure\n`,
+                )
+                const afterReachingEdit = yield* runOnce(root, options)
+                return { first, afterUnrelatedEdit, afterReachingEdit }
+              })),
         ),
         Then('the module-level mutants survive the unreached edit and re-run when their reaching closure changes')(
           (s, expect) => {
-            const firstReport = reusableReportOf(s.fixture.first.incrementalText)
+            const firstReport = reusableReportOf(incrementalTextOf(s.fixture.first, 'first'))
             const staticIds = firstReport === undefined ? new Set<string>() : staticIdsOf(firstReport)
             const leftStaticIds = firstReport === undefined
               ? []
@@ -1321,8 +786,8 @@ Feature('Content-keyed reuse across incremental reports')
             const reachingReused = reusedIdsOf(s.fixture.afterReachingEdit)
             const reachingStatuses = statusMapOf(s.fixture.afterReachingEdit.mutants)
             return expect({
-              runSucceeded: [s.fixture.first, s.fixture.afterUnrelatedEdit, s.fixture.afterReachingEdit]
-                .every((observation) => Exit.isSuccess(observation.exit)),
+              laterRunsSucceeded: [s.fixture.afterUnrelatedEdit, s.fixture.afterReachingEdit]
+                .every((observation) => observation.exitSuccess),
               leftStaticMutantsPositive: leftStaticIds.length > 0,
               keptOnUnreachedEdit: leftStaticIds.length > 0 &&
                 leftStaticIds.every((id) =>
@@ -1333,7 +798,7 @@ Feature('Content-keyed reuse across incremental reports')
                   !reachingReused.has(id) && reachingStatuses.get(id) === firstStatuses.get(id)
                 ),
             }).toEqual({
-              runSucceeded: true,
+              laterRunsSucceeded: true,
               leftStaticMutantsPositive: true,
               keptOnUnreachedEdit: true,
               reranOnReachingEdit: true,
@@ -1349,37 +814,22 @@ Feature('Content-keyed reuse across incremental reports')
         Given('a workspace whose untraceable loader test sits beside two independent source and test pairs')(
           'fixture',
           () =>
-            Effect.gen(function*() {
-              const fs = yield* FileSystem.FileSystem
-              const path = yield* Path.Path
-              const root = yield* writeVmFixture([
-                ['package.json', '{ "type": "module" }\n'],
-                ['src/left.mjs', VM_REACH_LEFT_SOURCE],
-                ['src/left-helper.mjs', VM_REACH_LEFT_HELPER_SOURCE],
-                ['src/right.mjs', VM_REACH_RIGHT_SOURCE],
-                ['src/unreached.mjs', VM_UNREACHED_SOURCE],
-                ['test/left.test.mjs', VM_REACH_LEFT_TEST],
-                ['test/right.test.mjs', VM_REACH_RIGHT_TEST],
-                ['test/loader.test.mjs', VM_REACH_LOADER_TEST],
-              ])
-              return yield* Effect.ensuring(
-                Effect.gen(function*() {
-                  const options = vmOptionsOf(root, { mutate: ['src/**/*.mjs'] })
-                  const first = yield* runOnce(root, options)
-                  yield* fs.writeFileString(
-                    path.join(root, 'src', 'unreached.mjs'),
-                    `${VM_UNREACHED_SOURCE}// an edit no closed closure reaches\n`,
-                  )
-                  const afterUnrelatedEdit = yield* runOnce(root, options)
-                  return { first, afterUnrelatedEdit }
-                }),
-                removeFixture(root),
-              )
-            }).pipe(Effect.provide(filePorts)),
+            withFirstRun<FirstAfterUnrelated>('vm-reach-loader', (root, first) =>
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const options = vmOptionsOf(root, { mutate: ['src/**/*.mjs'] })
+                yield* fs.writeFileString(
+                  path.join(root, 'src', 'unreached.mjs'),
+                  `${VM_UNREACHED_SOURCE}// an edit no closed closure reaches\n`,
+                )
+                const afterUnrelatedEdit = yield* runOnce(root, options)
+                return { first, afterUnrelatedEdit }
+              })),
         ),
         Then('the module-level mutants re-run because the untraceable test could load their file')(
           (s, expect) => {
-            const firstReport = reusableReportOf(s.fixture.first.incrementalText)
+            const firstReport = reusableReportOf(incrementalTextOf(s.fixture.first, 'first'))
             const staticIds = firstReport === undefined ? new Set<string>() : staticIdsOf(firstReport)
             const leftStaticIds = firstReport === undefined
               ? []
@@ -1394,8 +844,7 @@ Feature('Content-keyed reuse across incremental reports')
             const reusedAfterUnrelatedEdit = reusedIdsOf(s.fixture.afterUnrelatedEdit)
             const statusesAfterUnrelatedEdit = statusMapOf(s.fixture.afterUnrelatedEdit.mutants)
             return expect({
-              runSucceeded: Exit.isSuccess(s.fixture.first.exit) &&
-                Exit.isSuccess(s.fixture.afterUnrelatedEdit.exit),
+              secondRunSucceeded: s.fixture.afterUnrelatedEdit.exitSuccess,
               leftStaticMutantsPositive: leftStaticIds.length > 0,
               reranOnUnrelatedEdit: leftStaticIds.length > 0 &&
                 leftStaticIds.every((id) =>
@@ -1403,7 +852,7 @@ Feature('Content-keyed reuse across incremental reports')
                   statusesAfterUnrelatedEdit.get(id) === firstStatuses.get(id)
                 ),
             }).toEqual({
-              runSucceeded: true,
+              secondRunSucceeded: true,
               leftStaticMutantsPositive: true,
               reranOnUnrelatedEdit: true,
             })
@@ -1413,43 +862,31 @@ Feature('Content-keyed reuse across incremental reports')
     )
 
     const wireObservationOf = (
-      loaderTest: string,
+      variant: 'wire-loader' | 'wire-data',
       edit: 'plugin' | 'unrelated',
-    ): Effect.Effect<ReuseVariation, never, never> =>
-      Effect.gen(function*() {
-        const fs = yield* FileSystem.FileSystem
-        const path = yield* Path.Path
-        const root = yield* writeVmFixture([
-          ['package.json', '{ "type": "module" }\n'],
-          ['src/left.mjs', VM_WIRE_LEFT_SOURCE],
-          ['src/plugin.mjs', VM_WIRE_PLUGIN_SOURCE],
-          ['src/unrelated.mjs', VM_WIRE_UNRELATED_SOURCE],
-          ['test/loader.test.mjs', loaderTest],
-        ]).pipe(Effect.orDie)
-        return yield* Effect.ensuring(
-          Effect.gen(function*() {
-            const options = vmOptionsOf(root, { mutate: ['src/**/*.mjs'] })
-            const first = yield* runOnce(root, options)
-            if (edit === 'plugin') {
-              yield* fs.writeFileString(
-                path.join(root, 'src', 'plugin.mjs'),
-                `${VM_WIRE_PLUGIN_SOURCE}// a changed plugin\n`,
-              )
-            } else {
-              yield* fs.writeFileString(
-                path.join(root, 'src', 'unrelated.mjs'),
-                `${VM_WIRE_UNRELATED_SOURCE}// an edit no closure reaches\n`,
-              )
-            }
-            const second = yield* runOnce(root, options)
-            return { first, second }
-          }),
-          removeFixture(root),
-        )
-      }).pipe(Effect.orDie, Effect.provide(filePorts))
+    ): Effect.Effect<ReuseVariation, PreparedRunError | PlatformError, never> =>
+      withFirstRun<ReuseVariation>(variant, (root, first) =>
+        Effect.gen(function*() {
+          const fs = yield* FileSystem.FileSystem
+          const path = yield* Path.Path
+          const options = vmOptionsOf(root, { mutate: ['src/**/*.mjs'] })
+          if (edit === 'plugin') {
+            yield* fs.writeFileString(
+              path.join(root, 'src', 'plugin.mjs'),
+              `${VM_WIRE_PLUGIN_SOURCE}// a changed plugin\n`,
+            )
+          } else {
+            yield* fs.writeFileString(
+              path.join(root, 'src', 'unrelated.mjs'),
+              `${VM_WIRE_UNRELATED_SOURCE}// an edit no closure reaches\n`,
+            )
+          }
+          const second = yield* runOnce(root, options)
+          return { first, second }
+        }))
 
     const leftMutantVerdictOf = (variation: ReuseVariation) => {
-      const firstReport = reusableReportOf(variation.first.incrementalText)
+      const firstReport = reusableReportOf(incrementalTextOf(variation.first, 'first'))
       const leftIds = firstReport === undefined ? [] : mutantIdsInOf(firstReport, 'src/left.mjs')
       const reusedIds = new Set(
         variation.second.mutants
@@ -1459,7 +896,7 @@ Feature('Content-keyed reuse across incremental reports')
       const firstStatuses = statusMapOf(variation.first.mutants)
       const secondStatuses = statusMapOf(variation.second.mutants)
       return {
-        runSucceeded: Exit.isSuccess(variation.first.exit) && Exit.isSuccess(variation.second.exit),
+        secondRunSucceeded: variation.second.exitSuccess,
         leftMutantsPositive: leftIds.length > 0,
         kept: leftIds.length > 0 &&
           leftIds.every((id) => reusedIds.has(id) && secondStatuses.get(id) === firstStatuses.get(id)),
@@ -1473,11 +910,11 @@ Feature('Content-keyed reuse across incremental reports')
       Gherkin.Do.pipe(
         Given('a workspace whose loader test imports its source statically and a plugin at runtime')(
           'variation',
-          () => wireObservationOf(VM_WIRE_LOADER_TEST, 'unrelated'),
+          () => wireObservationOf('wire-loader', 'unrelated'),
         ),
         Then('the mutants covered by that test file are remembered across the unreached edit')((s, expect) =>
           expect(leftMutantVerdictOf(s.variation)).toEqual({
-            runSucceeded: true,
+            secondRunSucceeded: true,
             leftMutantsPositive: true,
             kept: true,
             reran: false,
@@ -1491,11 +928,11 @@ Feature('Content-keyed reuse across incremental reports')
       Gherkin.Do.pipe(
         Given('a workspace whose loader test imports its source statically and a plugin at runtime')(
           'variation',
-          () => wireObservationOf(VM_WIRE_LOADER_TEST, 'plugin'),
+          () => wireObservationOf('wire-loader', 'plugin'),
         ),
         Then('the mutants covered by that test file re-run when its runtime target changes')((s, expect) =>
           expect(leftMutantVerdictOf(s.variation)).toEqual({
-            runSucceeded: true,
+            secondRunSucceeded: true,
             leftMutantsPositive: true,
             kept: false,
             reran: true,
@@ -1509,11 +946,11 @@ Feature('Content-keyed reuse across incremental reports')
       Gherkin.Do.pipe(
         Given('a workspace whose loader test loads a module addressed by a data url')(
           'variation',
-          () => wireObservationOf(VM_WIRE_DATA_LOADER_TEST, 'unrelated'),
+          () => wireObservationOf('wire-data', 'unrelated'),
         ),
         Then('the mutants covered by that test file re-run because the closure stayed open')((s, expect) =>
           expect(leftMutantVerdictOf(s.variation)).toEqual({
-            runSucceeded: true,
+            secondRunSucceeded: true,
             leftMutantsPositive: true,
             kept: false,
             reran: true,

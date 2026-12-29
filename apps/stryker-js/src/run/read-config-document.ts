@@ -102,28 +102,39 @@ const extendsChildKind = (configFile: string, pathService: Path.Path): ConfigFil
     onFalse: (): ConfigFileKindValue => 'supported',
   })
 
-const exists = Effect.fn(SpanTaxonomy.Spans.configExists.name)(function*(fileName: string) {
+const configPathOf = (pathService: Path.Path, basePath: string, fileName: string): string =>
+  fileName.startsWith('file:') ? fileName : pathService.resolve(basePath, fileName)
+
+const exists = Effect.fn(SpanTaxonomy.Spans.configExists.name)(function*(fileName: string, displayFile: string) {
   const fs = yield* FileSystem.FileSystem
   return yield* fs.access(fileName).pipe(
     Effect.as(true),
     Effect.catchTag('PlatformError', (error) =>
       Match.value(error.reason).pipe(
         Match.tag('NotFound', () => Effect.succeed(false)),
-        Match.orElse(() => Effect.fail(ConfigFileUnreadableError.make({ file: fileName, cause: error }))),
+        Match.orElse(() => Effect.fail(ConfigFileUnreadableError.make({ file: displayFile, cause: error }))),
       )),
-    Effect.mapError((error) => ConfigFileUnreadableError.make({ file: fileName, cause: error })),
+    Effect.mapError((error) => ConfigFileUnreadableError.make({ file: displayFile, cause: error })),
   )
 })
 
 const firstExistingConfigFile = (
   fileNames: readonly string[],
-): Effect.Effect<Option.Option<string>, ConfigFileUnreadableError, FileSystem.FileSystem> =>
-  Stream.fromIterable(fileNames).pipe(
-    Stream.mapEffect((fileName) => exists(fileName).pipe(Effect.map((present) => ({ fileName, present })))),
-    Stream.filter((probed) => probed.present),
-    Stream.map((probed) => probed.fileName),
-    Stream.runHead,
-  )
+  basePath: string,
+): Effect.Effect<Option.Option<string>, ConfigFileUnreadableError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const pathService = yield* Path.Path
+    return yield* Stream.fromIterable(fileNames).pipe(
+      Stream.mapEffect((fileName) =>
+        exists(configPathOf(pathService, basePath, fileName), fileName).pipe(
+          Effect.map((present) => ({ fileName, present })),
+        )
+      ),
+      Stream.filter((probed) => probed.present),
+      Stream.map((probed) => probed.fileName),
+      Stream.runHead,
+    )
+  })
 
 const discoveryDecisionOf = (command: ConfigDiscoveryCommand): ConfigDiscoveryDecision =>
   Result.getOrElse(discoverConfigFile(command), (neverError) => neverError)
@@ -149,12 +160,17 @@ const actionableConfigFileOf = (
 const configFilePresence = (
   configFileName: string,
   kind: ConfigFileKindValue,
+  pathService: Path.Path,
+  basePath: string,
 ): Effect.Effect<boolean, ConfigFileUnreadableError, FileSystem.FileSystem> =>
-  kind === 'supported' ? exists(configFileName) : Effect.succeed(false)
+  kind === 'supported'
+    ? exists(configPathOf(pathService, basePath, configFileName), configFileName)
+    : Effect.succeed(false)
 
 const expectedConfigFileOf = Effect.fn(SpanTaxonomy.Spans.configExpectedFile.name)(function*(
   configFileName: string,
   context: 'cli' | 'extends',
+  basePath: string,
 ) {
   const pathService = yield* Path.Path
   const kind = Boolean.match(context === 'extends', {
@@ -163,7 +179,7 @@ const expectedConfigFileOf = Effect.fn(SpanTaxonomy.Spans.configExpectedFile.nam
   })
   const presentEffect: Effect.Effect<boolean, ConfigFileUnreadableError, FileSystem.FileSystem> = context === 'extends'
     ? Effect.succeed(true)
-    : configFilePresence(configFileName, kind)
+    : configFilePresence(configFileName, kind, pathService, basePath)
   const present = yield* presentEffect
   const request = ConfigFileRequest.make({ file: configFileName, kind, exists: present })
   const decision = discoveryDecisionOf(ConfigDiscoveryCommand.make({ context, requested: request }))
@@ -171,9 +187,9 @@ const expectedConfigFileOf = Effect.fn(SpanTaxonomy.Spans.configExpectedFile.nam
   return yield* Effect.fromOption(found, () => ConfigFileNotFoundError.make({ file: configFileName }))
 })
 
-const discoverConfigFileEffect = Effect.fn(SpanTaxonomy.Spans.configDiscover.name)(function*() {
-  const discovered = yield* firstExistingConfigFile(DISCOVERABLE_CONFIG_FILE_NAMES)
-  const legacyPresent = yield* firstExistingConfigFile(LEGACY_CONFIG_FILE_NAMES)
+const discoverConfigFileEffect = Effect.fn(SpanTaxonomy.Spans.configDiscover.name)(function*(basePath: string) {
+  const discovered = yield* firstExistingConfigFile(DISCOVERABLE_CONFIG_FILE_NAMES, basePath)
+  const legacyPresent = yield* firstExistingConfigFile(LEGACY_CONFIG_FILE_NAMES, basePath)
   return yield* actionableConfigFileOf(
     discoveryDecisionOf(ConfigDiscoveryCommand.make({
       context: 'cli',
@@ -185,6 +201,7 @@ const discoverConfigFileEffect = Effect.fn(SpanTaxonomy.Spans.configDiscover.nam
 
 const findConfigFile = <A>(
   configFileName: A,
+  basePath: string,
 ): Effect.Effect<
   Option.Option<string>,
   ConfigFileNotFoundError | ConfigFileUnreadableError | ConfigFileUnsupportedError,
@@ -193,14 +210,15 @@ const findConfigFile = <A>(
   Option.match(
     Option.liftPredicate((value: unknown): value is string => typeof value === 'string')(configFileName),
     {
-      onSome: (found) => expectedConfigFileOf(found, 'cli').pipe(Effect.asSome),
-      onNone: () => discoverConfigFileEffect(),
+      onSome: (found) => expectedConfigFileOf(found, 'cli', basePath).pipe(Effect.asSome),
+      onNone: () => discoverConfigFileEffect(basePath),
     },
   )
 
 const canonicalConfigFile = (
   file: string,
   pathService: Path.Path,
+  basePath: string,
 ): Effect.Effect<string, ConfigFileUnreadableError> =>
   Boolean.match(file.startsWith('file:'), {
     onTrue: () =>
@@ -214,12 +232,13 @@ const canonicalConfigFile = (
           )
         ),
       ),
-    onFalse: () => Effect.succeed(pathService.resolve(file)),
+    onFalse: () => Effect.succeed(pathService.resolve(basePath, file)),
   })
 
 const configModuleUrl = (
   configFile: string,
   pathService: Path.Path,
+  basePath: string,
 ): Effect.Effect<URL, ConfigFileUnreadableError> =>
   Boolean.match(configFile.startsWith('file:'), {
     onTrue: () =>
@@ -228,7 +247,7 @@ const configModuleUrl = (
         catch: (cause) => ConfigFileUnreadableError.make({ file: configFile, cause }),
       }),
     onFalse: () =>
-      pathService.toFileUrl(pathService.resolve(configFile)).pipe(
+      pathService.toFileUrl(pathService.resolve(basePath, configFile)).pipe(
         Effect.mapError((cause) => ConfigFileUnreadableError.make({ file: configFile, cause })),
       ),
   })
@@ -309,9 +328,10 @@ const decodeConfigDocument = <A>(
 const readConfigModule = Effect.fn(SpanTaxonomy.Spans.configReadModule.name)(function*(
   configFile: string,
   configEnv: ConfigEnv,
+  basePath: string,
 ) {
   const pathService = yield* Path.Path
-  const url = yield* configModuleUrl(configFile, pathService)
+  const url = yield* configModuleUrl(configFile, pathService, basePath)
   const importedModule = yield* importModule<S.Schema.Type<typeof ImportedModuleSchema>>(url.href).pipe(
     Effect.mapError((failure) =>
       ConfigFileUnreadableError.make({ file: configFile, cause: configImportCauseOf(configFile, failure) })
@@ -328,16 +348,21 @@ const readConfigModule = Effect.fn(SpanTaxonomy.Spans.configReadModule.name)(fun
 const readExtendsChild = (
   configFile: string,
   configEnv: ConfigEnv,
+  basePath: string,
 ): Effect.Effect<
   ConfigDocument,
   ConfigDocumentReadError,
   FileSystem.FileSystem | Path.Path
-> => expectedConfigFileOf(configFile, 'extends').pipe(Effect.flatMap((file) => readConfigModule(file, configEnv)))
+> =>
+  expectedConfigFileOf(configFile, 'extends', basePath).pipe(
+    Effect.flatMap((file) => readConfigModule(file, configEnv, basePath)),
+  )
 
 const resolveExtends = Effect.fn(SpanTaxonomy.Spans.configExtends.name)(function*(
   configFile: string,
   document: ConfigDocument,
   configEnv: ConfigEnv,
+  basePath: string,
 ) {
   const pathService = yield* Path.Path
   const loop: (
@@ -353,7 +378,7 @@ const resolveExtends = Effect.fn(SpanTaxonomy.Spans.configExtends.name)(function
     file: string,
     currentDocument: ConfigDocument,
   ) {
-    const canonicalFile = yield* canonicalConfigFile(file, pathService)
+    const canonicalFile = yield* canonicalConfigFile(file, pathService, basePath)
     const readChild: (
       specifier: string,
       nextState: ExtendsStepState,
@@ -361,7 +386,7 @@ const resolveExtends = Effect.fn(SpanTaxonomy.Spans.configExtends.name)(function
       SpanTaxonomy.Spans.configExtendsChild.name,
     )(function*(specifier: string, nextState: ExtendsStepState) {
       const childFile = pathService.resolve(pathService.dirname(canonicalFile), specifier)
-      const childDocument = yield* readExtendsChild(childFile, configEnv)
+      const childDocument = yield* readExtendsChild(childFile, configEnv, basePath)
       return yield* loop(nextState, childFile, childDocument)
     })
     const resolvedChild = (
@@ -370,7 +395,7 @@ const resolveExtends = Effect.fn(SpanTaxonomy.Spans.configExtends.name)(function
     ): Effect.Effect<ConfigDocument, ConfigDocumentReadError, FileSystem.FileSystem | Path.Path> =>
       resolveExtendsSpecifier(specifier).pipe(
         Effect.flatMap((resolvedUrl) =>
-          readExtendsChild(resolvedUrl, configEnv).pipe(
+          readExtendsChild(resolvedUrl, configEnv, basePath).pipe(
             Effect.flatMap((childDocument) => loop(nextState, resolvedUrl, childDocument)),
           )
         ),
@@ -405,26 +430,28 @@ const resolveChildExtends = (
   configFile: string,
   child: ConfigDocument,
   configEnv: ConfigEnv,
+  basePath: string,
 ): Effect.Effect<
   ConfigDocument,
   ConfigDocumentReadError,
   FileSystem.FileSystem | Path.Path
 > =>
   Boolean.match('extends' in child, {
-    onTrue: () => resolveExtends(configFile, child, configEnv),
+    onTrue: () => resolveExtends(configFile, child, configEnv, basePath),
     onFalse: () => Effect.succeed(child),
   })
 
 const loadOptionsFromConfigFile = Effect.fn(SpanTaxonomy.Spans.configLoadOptions.name)(function*(
   cliOptions: ConfigDocument,
   configEnv: ConfigEnv,
+  basePath: string,
 ) {
-  const configFile = yield* findConfigFile(cliOptions['configFile'])
+  const configFile = yield* findConfigFile(cliOptions['configFile'], basePath)
   return yield* Option.match(configFile, {
     onNone: () => Effect.succeedNone,
     onSome: (found) =>
-      readConfigModule(found, configEnv).pipe(
-        Effect.flatMap((child) => resolveChildExtends(found, child, configEnv)),
+      readConfigModule(found, configEnv, basePath).pipe(
+        Effect.flatMap((child) => resolveChildExtends(found, child, configEnv, basePath)),
         Effect.asSome,
       ),
   })
@@ -439,9 +466,10 @@ export type ConfigDocumentReadError =
 export const readConfigDocument = Effect.fn(SpanTaxonomy.Spans.configReadDocument.name)(function*(input: {
   readonly cliOptions: Options.PartialStrykerOptions
   readonly configEnv: ConfigEnv
+  readonly basePath: string
 }) {
   const cliRecord = yield* S.decodeEffect(ConfigDocumentSchema)(input.cliOptions).pipe(Effect.orDie)
-  const fileOptions = yield* loadOptionsFromConfigFile(cliRecord, input.configEnv)
+  const fileOptions = yield* loadOptionsFromConfigFile(cliRecord, input.configEnv, input.basePath)
   return {
     document: mergeConfig(Option.getOrElse(fileOptions, () => ({})), cliRecord),
     fileFound: Option.isSome(fileOptions),

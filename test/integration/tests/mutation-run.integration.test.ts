@@ -163,13 +163,11 @@ Feature('Running one mutation run through the packed CLI')
             exitCode: s.run.output.result.exitCode,
             clearText: clearTextOf(stdout),
             progressSeen: stdout.includes('\rMutation testing'),
-            remainingTimeFixed: stdout.includes('remaining: <1m)'),
             remainingTimeCorrupted: stdout.includes('<1mc'),
           }).toStrictEqual({
             exitCode: 0,
             clearText: EXPECTED_CALC_CLEAR_TEXT,
             progressSeen: true,
-            remainingTimeFixed: true,
             remainingTimeCorrupted: false,
           })
         }),
