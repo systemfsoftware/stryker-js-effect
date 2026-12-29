@@ -141,7 +141,7 @@ describe('interpretVitestMutantRun', (it) => {
     {
       of: [VitestMutantRunCommand],
       subject: interpretVitestMutantRun,
-      cover: { noFailedTest: [(command) => !failedTestsOf(command).some((test) => test.status === 'failed'), 0.05] },
+      cover: { noFailedTest: [(command) => failedTestsOf(command).length === 0, 0.05] },
     },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
@@ -169,7 +169,7 @@ describe('interpretVitestMutantRun', (it) => {
     {
       of: [VitestMutantRunCommand],
       subject: interpretVitestMutantRun,
-      cover: { noFailedTest: [(command) => !failedTestsOf(command).some((test) => test.status === 'failed'), 0.05] },
+      cover: { noFailedTest: [(command) => failedTestsOf(command).length === 0, 0.05] },
     },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
@@ -190,7 +190,7 @@ describe('interpretVitestMutantRun', (it) => {
     {
       of: [VitestMutantRunCommand],
       subject: interpretVitestMutantRun,
-      cover: { noFailedTest: [(command) => !failedTestsOf(command).some((test) => test.status === 'failed'), 0.05] },
+      cover: { noFailedTest: [(command) => failedTestsOf(command).length === 0, 0.05] },
     },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
