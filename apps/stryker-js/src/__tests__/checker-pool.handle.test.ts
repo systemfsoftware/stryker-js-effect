@@ -293,7 +293,7 @@ describe('checker pool handle', () => {
       Effect.fail(StageError.make({ stage: 'mutationTest', reason: 'the checks failed' })),
     )
     const outcome = yield* Effect.scoped(failed).pipe(Effect.exit)
-    yield* expect(Exit.isFailure(outcome)).toSatisfy((failed: boolean) => failed, 'a failed exit')
+    yield* expect(outcome).toSatisfy((exit) => Exit.isFailure(exit), 'a failed exit')
     const releasedAfter = yield* Ref.get(released)
     yield* expect(releasedAfter).toEqual(1)
   })
