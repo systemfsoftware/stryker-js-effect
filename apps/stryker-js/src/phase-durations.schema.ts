@@ -74,13 +74,13 @@ if (import.meta.vitest !== void 0) {
 
   const scaledMsOf = (magnitude: number): number => (magnitude / (1 + magnitude)) * SPAN_WINDOW_MS
 
+  const coveredMsOf = (intervals: readonly CheckerBusyInterval[], start: number, end: number): number =>
+    intervals.some((interval) => holds([interval.startMs <= start, interval.endMs >= end])) ? end - start : 0
+
   const unionMsOf = (intervals: readonly CheckerBusyInterval[]): number => {
     const endpoints = [...new Set(intervals.flatMap(({ startMs, endMs }) => [startMs, endMs]))].sort((a, b) => a - b)
-    return endpoints.slice(1).reduce((total, end, index) => {
-      const start = endpoints[index] ?? end
-      const covered = intervals.some((interval) => interval.startMs <= start && interval.endMs >= end)
-      return covered ? total + (end - start) : total
-    }, 0)
+    const pairs = endpoints.slice(1).map((end, index) => [endpoints[index] ?? end, end] as const)
+    return pairs.reduce((total, [start, end]) => total + coveredMsOf(intervals, start, end), 0)
   }
 
   const laidOutOf = (segments: ReadonlyArray<readonly [number, number]>): ReadonlyArray<CheckerBusyInterval> => {
