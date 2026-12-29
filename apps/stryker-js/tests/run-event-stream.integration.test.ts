@@ -1,4 +1,4 @@
-import * as NodeCrypto from '@effect/platform-node-shared/NodeCrypto'
+import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Engine, RunEvent } from '@systemfsoftware/stryker-js'
 import { RunEvent as CliContract } from '@systemfsoftware/stryker-js-cli-contract'

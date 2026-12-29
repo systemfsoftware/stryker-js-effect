@@ -546,8 +546,7 @@ if (import.meta.vitest !== void 0) {
       ),
   )
 
-  const { NodeFileSystem, NodePath } = await import('@effect/platform-node')
-  const { NodeCrypto } = await import('@effect/platform-node-shared/NodeCrypto')
+  const { NodeCrypto, NodeFileSystem, NodePath } = await import('@effect/platform-node')
 
   const nodeHostLayer = Layer.succeed(
     NodeHost,

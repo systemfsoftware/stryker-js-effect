@@ -1,10 +1,10 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
-import * as NodeCrypto from '@effect/platform-node-shared/NodeCrypto'
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Checker, Options, TypeQuery } from '@systemfsoftware/stryker-js-plugin-interface'
 import { CheckerRuntime, TypeScriptCheckerRuntime } from '@systemfsoftware/stryker-js-typescript-checker/runtime'
 import * as TypeQueryTsgo from '@systemfsoftware/stryker-js-typescript-checker/type-query'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as HashMap from 'effect/HashMap'
@@ -208,7 +208,7 @@ const checkPlain = (fixture: Fixture, content: string) =>
 const panicBesideACheck: Effect.Effect<
   { readonly answers: ReadonlyArray<Readonly<Record<string, string>>>; readonly statuses: Record<string, string> },
   never,
-  HostPorts
+  Digest.Digest | HostPorts
 > = Effect.gen(function*() {
   const fixture = yield* fixtureOf('type-query-panic')
   const panic = yield* readQueryFile(fixture, 'panic.ts', [

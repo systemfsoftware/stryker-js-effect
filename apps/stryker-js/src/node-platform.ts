@@ -1,6 +1,5 @@
-import { NodeFileSystem, NodePath, NodeSocket, NodeStdio } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath, NodeSocket, NodeStdio } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
-import * as NodeCrypto from '@effect/platform-node-shared/NodeCrypto'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as Duration from 'effect/Duration'

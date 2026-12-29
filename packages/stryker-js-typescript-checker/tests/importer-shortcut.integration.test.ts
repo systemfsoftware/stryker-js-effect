@@ -1,12 +1,12 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
-import * as NodeCrypto from '@effect/platform-node-shared/NodeCrypto'
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Checker, Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import { CheckerRuntime, TypeScriptCheckerRuntime } from '@systemfsoftware/stryker-js-typescript-checker/runtime'
 import { Contract, ObservationWindow, Stimulus } from '@systemfsoftware/trace-spec'
 import { Span } from '@systemfsoftware/trace-taxonomy'
 import * as Arr from 'effect/Array'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as HashMap from 'effect/HashMap'
@@ -230,7 +230,7 @@ const checkedWith = (
 ): Effect.Effect<
   Checked,
   Checker.CheckerFailed,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
@@ -269,7 +269,11 @@ const runOf = (
   fixture: Fixture,
   calls: ReadonlyArray<ReadonlyArray<Edit>>,
   importerCheck: ImporterCheck,
-): Effect.Effect<Run, never, FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner> =>
+): Effect.Effect<
+  Run,
+  never,
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> =>
   Effect.map(checkedWith(fixture, calls, { typescriptChecker: { importerCheck } }), ({ results }) => {
     const edits = calls.flat()
     const resultOf = (id: string) => HashMap.get(results, id)
@@ -303,7 +307,7 @@ const duplicateOutcomeOf = (
 ): Effect.Effect<
   { readonly mutantIds: ReadonlyArray<string>; readonly duplicateIds: boolean } | 'checked',
   never,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > =>
   checkedWith(SINGLE_PROJECT, [edits], {}).pipe(
     Effect.match({
@@ -322,7 +326,11 @@ const duplicateOutcomeOf = (
 
 const optionOutcomeOf = (
   checkerOptions: CheckerOptionsInput,
-): Effect.Effect<OptionOutcome, never, FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner> =>
+): Effect.Effect<
+  OptionOutcome,
+  never,
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> =>
   checkedWith(SINGLE_PROJECT, [[AE1_EDIT]], checkerOptions).pipe(
     Effect.match({
       onFailure: (failed): OptionOutcome => ({
@@ -342,7 +350,7 @@ const optionOutcomeOf = (
     }),
   )
 
-type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+type Services = Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 
 interface RunRequest {
   readonly label: string
