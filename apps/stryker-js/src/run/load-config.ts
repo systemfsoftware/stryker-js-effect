@@ -32,6 +32,9 @@ export interface LoadedConfig {
 
 const isCiValue = (value: string): boolean => ['', '0', 'false'].includes(value.trim().toLowerCase()) === false
 
+const resolveConfiguredPath = (value: string, resolvePath: (path: string) => string): string =>
+  value === '' ? '' : resolvePath(value)
+
 const isCiEnvironment: Effect.Effect<boolean> = Config.String('CI').pipe(
   Effect.map(isCiValue),
   Effect.orElseSucceed(() => false),
@@ -108,7 +111,10 @@ export const resolveOptionPaths: {
       ...options,
       incrementalFile: pathService.resolve(basePath, options.incrementalFile),
       incrementalSources: options.incrementalSources.map((pattern) => pathService.resolve(basePath, pattern)),
-      progressStreamFile: pathService.resolve(basePath, options.progressStreamFile),
+      progressStreamFile: resolveConfiguredPath(
+        options.progressStreamFile,
+        (streamPath) => pathService.resolve(basePath, streamPath),
+      ),
       tempDirName: pathService.resolve(basePath, options.tempDirName),
       htmlReporter: { ...htmlReporter, fileName: pathService.resolve(basePath, htmlReporter.fileName) },
       jsonReporter: { ...jsonReporter, fileName: pathService.resolve(basePath, jsonReporter.fileName) },

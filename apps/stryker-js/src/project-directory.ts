@@ -25,8 +25,9 @@ const inProjectDirectory = <A, E, R>(
   )
 
 /**
- * Runs `body` once per `--projects` entry, one at a time. No entries means the
- * project root alone.
+ * Runs `body` once per `--projects` entry, one at a time, with the process
+ * working directory switched to that entry, because config discovery reads
+ * the working directory. No entries means the working directory alone.
  */
 export const forEachProjectDirectory: {
   <A, E, R>(

@@ -292,7 +292,7 @@ const executeRunWith = (
       onSuccess: () => undefined,
     })
     if (failure !== undefined) {
-      return yield* new PreparedRunError({
+      return yield* PreparedRunError.make({
         message: `engine run exited unsuccessfully: ${failure}`,
       })
     }

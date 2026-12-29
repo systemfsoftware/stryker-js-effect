@@ -112,10 +112,13 @@ const presentationOptionKeys: readonly string[] = [
 
 const storageOptionKeys: readonly string[] = ['incrementalFile', 'incrementalSources', 'tempDirName', 'cleanTempDir']
 
+const configSourceOptionKeys: readonly string[] = ['configFile']
+
 const unfingerprintedOptionKeys: readonly string[] = [
   ...scopeOptionKeys,
   ...presentationOptionKeys,
   ...storageOptionKeys,
+  ...configSourceOptionKeys,
 ]
 
 const optionsJsonOf = (options: Options.StrykerOptions): Effect.Effect<Json, S.SchemaError> =>

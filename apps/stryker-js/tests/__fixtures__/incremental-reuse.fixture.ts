@@ -206,7 +206,8 @@ const preparedRunOf = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const result = yield* withTemporaryConfig(root, options, runBuiltCli({ root, args: ['run'] }))
+    const result = yield* withTemporaryConfig(root, options, (configFile) =>
+      runBuiltCli({ root, args: ['run', configFile] }))
     if (result.exitCode !== 0) {
       return yield* Effect.die(
         new Error(
@@ -852,11 +853,11 @@ export const liveIncrementalFirstRun = (
     yield* writeFilesTo(root, variant.files)
     const first = yield* runOnce(root, variant.options(root))
     if (!first.exitSuccess) {
-      return yield* new PreparedRunError({ message: `live incremental variant ${key} failed its first run` })
+      return yield* PreparedRunError.make({ message: `live incremental variant ${key} failed its first run` })
     }
     const incrementalText = yield* Effect.fromOption(
       first.incrementalText,
-      () => new PreparedRunError({ message: `live incremental variant ${key} wrote no incremental report` }),
+      () => PreparedRunError.make({ message: `live incremental variant ${key} wrote no incremental report` }),
     )
     return {
       root,

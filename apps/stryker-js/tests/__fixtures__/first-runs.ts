@@ -47,21 +47,25 @@ const runCompileProject = (
   temporaryConfig: Options.PartialStrykerOptions | undefined,
 ): Effect.Effect<typeof BakedCompileFirstRunMeta.Type, never, FixtureServices> =>
   Effect.gen(function*() {
-    const run = Effect.gen(function*() {
-      const result = yield* runBuiltCli({ root: project, args: ['run'] })
-      if (result.exitCode !== 0) {
-        return yield* Effect.die(
-          new Error(
-            `prepared compile-error variant ${name} failed with exit code ${result.exitCode}: ${
-              childFailureDetailOf(result)
-            }`,
-          ),
-        )
-      }
-      return result
-    })
+    const run = (configFile?: string) =>
+      Effect.gen(function*() {
+        const result = yield* runBuiltCli({
+          root: project,
+          args: configFile === undefined ? ['run'] : ['run', configFile],
+        })
+        if (result.exitCode !== 0) {
+          return yield* Effect.die(
+            new Error(
+              `prepared compile-error variant ${name} failed with exit code ${result.exitCode}: ${
+                childFailureDetailOf(result)
+              }`,
+            ),
+          )
+        }
+        return result
+      })
     const result = yield* temporaryConfig === undefined
-      ? run
+      ? run()
       : withTemporaryConfig(project, temporaryConfig, run)
     const events = yield* childEventsOf(result, `prepared compile-error variant ${name}`)
     const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))

@@ -26,7 +26,7 @@ const SHARD_PLAN_HEAD_OTHER_HEAD = '0'.repeat(40)
 
 const prettyJsonOf = (value: S.Json): Effect.Effect<string, PreparedRunError> =>
   S.encodeEffect(S.fromJsonString(S.Json, { space: 2 }))(value).pipe(
-    Effect.mapError((error) => new PreparedRunError({ message: `failed to encode plan JSON: ${error.message}` })),
+    Effect.mapError((error) => PreparedRunError.make({ message: `failed to encode plan JSON: ${error.message}` })),
   )
 
 const runChecked = (
@@ -38,7 +38,7 @@ const runChecked = (
   Effect.gen(function*() {
     const result = yield* runBuiltCli({ root, args })
     if (result.exitCode !== expectedExitCode) {
-      return yield* new PreparedRunError({
+      return yield* PreparedRunError.make({
         message: `${label} exited ${result.exitCode}, expected ${expectedExitCode}: ${childFailureDetailOf(result)}`,
       })
     }
@@ -48,7 +48,7 @@ const decodablePlanOf = (
   planText: string,
   message: string,
 ): Effect.Effect<ShardPlan, PreparedRunError> =>
-  Effect.fromOption(decodePlan(planText), () => new PreparedRunError({ message }))
+  Effect.fromOption(decodePlan(planText), () => PreparedRunError.make({ message }))
 
 export const SHARD_PLAN_HEAD_TEST_FILE = 'shard-plan-head.integration.test.ts' as const
 export const SHARD_PLAN_HEAD_KEY = preparedRunKeyOf(SHARD_PLAN_HEAD_TEST_FILE, 'prepared')
@@ -75,7 +75,7 @@ const prepareShardPlanHeadAt = (
     const scheduled = single.shards.flatMap((shard) => shard.projects.flatMap((entry) => entry.mutants))
     const diffScoped = S.is(ShardPlanDiffScoped)(single.scope)
     if (!(diffScoped && scheduled.length > 0)) {
-      return yield* new PreparedRunError({
+      return yield* PreparedRunError.make({
         message: `the plan from an uncommitted edit must be diff-scoped and schedule mutants (diff-scoped=${
           String(diffScoped)
         }, scheduled=${scheduled.length})`,

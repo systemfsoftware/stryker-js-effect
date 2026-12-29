@@ -415,7 +415,7 @@ const liveSecondRunStep = (
         run.completed
           ? Effect.void
           : Effect.fail(
-            new PreparedRunError({
+            PreparedRunError.make({
               message: `lockfile variant ${group} project ${project} failed its first run: ${run.failure}`,
             }),
           ),
@@ -506,7 +506,7 @@ export const bakeLockfileFirstRuns = Effect.gen(function*() {
             const result = yield* withTemporaryConfig(
               projectRoot,
               optionsOf(projectRoot),
-              runBuiltCli({ root: projectRoot, args: ['run'] }),
+              (configFile) => runBuiltCli({ root: projectRoot, args: ['run', configFile] }),
             )
             if (result.exitCode !== 0) {
               return yield* Effect.die(

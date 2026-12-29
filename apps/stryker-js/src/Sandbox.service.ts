@@ -67,16 +67,18 @@ const makeTemporaryDirectory = Effect.fn(SpanTaxonomy.Spans.sandboxMakeTempDir.n
 
   const parent = path.resolve(options.tempDirName)
   const prefix = Boolean.match(options.inPlace, { onTrue: () => 'backup-', onFalse: () => 'sandbox-' })
-  const tmp = yield* fs.makeDirectory(parent, { recursive: true }).pipe(
-    Effect.andThen(fs.makeTempDirectory({ directory: parent, prefix })),
-    Effect.retry({ times: RIVAL_PARENT_REMOVALS_SURVIVED, while: parentVanished }),
-  )
+  const { tmp, parent: canonicalParent } = yield* Effect.gen(function*() {
+    yield* fs.makeDirectory(parent, { recursive: true })
+    const created = yield* fs.makeTempDirectory({ directory: parent, prefix })
+    const canonical = yield* fs.realPath(created)
+    return { tmp: canonical, parent: path.dirname(canonical) }
+  }).pipe(Effect.retry({ times: RIVAL_PARENT_REMOVALS_SURVIVED, while: parentVanished }))
 
   yield* Effect.logDebug(`Using temp directory "${tmp}"`)
 
   yield* Effect.addFinalizer((exit) =>
     Boolean.match(removesTempDir(exit, options.cleanTempDir), {
-      onTrue: () => removeTempDirectory(tmp, parent, fs, emptyDirectory),
+      onTrue: () => removeTempDirectory(tmp, canonicalParent, fs, emptyDirectory),
       onFalse: () => Effect.logDebug(`Keeping stryker temp directory ${tmp}`),
     }).pipe(Effect.orDie)
   )

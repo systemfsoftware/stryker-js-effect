@@ -5,7 +5,7 @@ import * as Fiber from 'effect/Fiber'
 import * as FileSystem from 'effect/FileSystem'
 import { dual } from 'effect/Function'
 import * as Option from 'effect/Option'
-import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as ChildProcess from 'effect/process/ChildProcess'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as S from 'effect/Schema'
@@ -92,24 +92,23 @@ export const withTemporaryConfig: {
   <A, E, R>(
     root: string,
     options: Options.PartialStrykerOptions,
-    use: Effect.Effect<A, E, R>,
-  ): Effect.Effect<A, E, R | FileSystem.FileSystem | Path.Path>
+    use: (configFile: string) => Effect.Effect<A, E, R>,
+  ): Effect.Effect<A, E | PlatformError, R | FileSystem.FileSystem>
   <A, E, R>(
     options: Options.PartialStrykerOptions,
-    use: Effect.Effect<A, E, R>,
-  ): (root: string) => Effect.Effect<A, E, R | FileSystem.FileSystem | Path.Path>
+    use: (configFile: string) => Effect.Effect<A, E, R>,
+  ): (root: string) => Effect.Effect<A, E | PlatformError, R | FileSystem.FileSystem>
 } = dual(
   3,
   <A, E, R>(
     root: string,
     options: Options.PartialStrykerOptions,
-    use: Effect.Effect<A, E, R>,
-  ): Effect.Effect<A, E, R | FileSystem.FileSystem | Path.Path> =>
+    use: (configFile: string) => Effect.Effect<A, E, R>,
+  ): Effect.Effect<A, E | PlatformError, R | FileSystem.FileSystem> =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const configPath = path.join(root, 'stryker.config.mjs')
+      const configPath = yield* fs.makeTempFile({ prefix: 'stryker-config-', suffix: '.mjs' })
       yield* fs.writeFileString(configPath, configModuleOf(options)).pipe(Effect.orDie)
-      return yield* use.pipe(Effect.ensuring(fs.remove(configPath, { force: true }).pipe(Effect.ignore)))
+      return yield* use(configPath).pipe(Effect.ensuring(fs.remove(configPath, { force: true }).pipe(Effect.ignore)))
     }),
 )
