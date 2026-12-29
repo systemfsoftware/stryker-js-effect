@@ -28,12 +28,8 @@ describe('budgetGate', () => {
         updateBaseline: true,
         baselineFile: command.baselineFile,
       })
-      const decided = Result.match(subject(updating), {
-        onFailure: () => undefined,
-        onSuccess: (value) => value,
-      })
-      return decided !== undefined && decided.baseline !== null &&
-        decided.baseline.actualSeconds === command.actualSeconds
+      const decided = Result.getOrThrow(subject(updating))
+      return decided.baseline !== null && decided.baseline.actualSeconds === command.actualSeconds
     },
   )
 

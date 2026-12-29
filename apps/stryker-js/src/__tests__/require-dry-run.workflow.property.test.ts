@@ -34,12 +34,13 @@ const checkerSettled = ({ mutants, priorStatuses, priorFlakyMutantIds }: Checker
   })
 
 const dependentIdsOf = (subject: RequireSubject, command: RequireDryRunCommand): string =>
-  JSON.stringify(
-    Match.value(Result.getOrElse(subject(command), (neverError) => neverError)).pipe(
-      Match.tag('DryRunNeeded', (needed): readonly string[] => needed.dependentMutantIds),
-      Match.tag('DryRunSkippable', (): readonly string[] => []),
-      Match.exhaustive,
-    ),
+  subject(command).pipe(
+    Result.getOrThrow,
+    Match.value,
+    Match.tag('DryRunNeeded', (needed): readonly string[] => needed.dependentMutantIds),
+    Match.tag('DryRunSkippable', (): readonly string[] => []),
+    Match.exhaustive,
+    JSON.stringify,
   )
 
 describe('requireDryRun', () => {

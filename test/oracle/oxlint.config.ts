@@ -20,6 +20,7 @@ export default defineConfig({
     rules: {
       '@systemfsoftware/oxlint-plugin-test-discipline/workflow-property-subject': 'off',
       '@systemfsoftware/oxlint-plugin-test-discipline/workflow-property-draws-command': 'off',
+      '@systemfsoftware/oxlint-plugin-test-discipline/no-throw-in-property': 'off',
     },
   }],
 

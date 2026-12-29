@@ -403,12 +403,12 @@ describe('checker pool', () => {
     (subject, [seed]) =>
       Effect.gen(function*() {
         const plans = groupPlansOf('chain', seed)
-        const failingId = Option.map(Array.get(plans, Math.abs(seed) % plans.length), (plan) => plan.mutant.id)
+        const failingId = Option.getOrThrow(Array.get(plans, Math.abs(seed) % plans.length)).mutant.id
         const failingAnswers = (mutants: readonly Checker.CheckerMutantWire[]): Record<string, Checker.CheckResult> =>
           Object.fromEntries(
             mutants.map((mutant): readonly [string, Checker.CheckResult] => [
               mutant.id,
-              Option.exists(failingId, (id) => mutant.id === id)
+              mutant.id === failingId
                 ? { status: 'compileError', reason: 'the second checker refused it' }
                 : { status: 'passed' },
             ]),
@@ -429,14 +429,11 @@ describe('checker pool', () => {
         const groups = yield* withPhaseClock(subject(makeCheckerPoolHandle(pool), plans))
         const passedIds = groups.flatMap((group) => group.passedPlans.map((plan) => plan.mutant.id))
         const failedIds = groups.flatMap((group) => group.failedChecks.map(([plan]) => plan.mutant.id))
-        const failingIdText = Option.getOrElse(failingId, () => '')
         return holds([
           passedIds.length === plans.length - 1,
-          !Option.exists(failingId, (id) => passedIds.includes(id)),
-          failedIds.join(',') === failingIdText,
-          passedIds.join(',') === plans.map((plan) => plan.mutant.id)
-            .filter((id) => !Option.exists(failingId, (failing) => id === failing))
-            .join(','),
+          !passedIds.includes(failingId),
+          failedIds.join(',') === failingId,
+          passedIds.join(',') === plans.map((plan) => plan.mutant.id).filter((id) => id !== failingId).join(','),
         ])
       }),
   )

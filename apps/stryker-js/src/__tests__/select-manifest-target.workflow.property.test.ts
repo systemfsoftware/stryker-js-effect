@@ -33,7 +33,7 @@ const exportKeyOf = (subpath: string): string => (subpath.length === 0 ? '.' : `
 type ManifestWire = typeof PackageManifestSchema.Encoded
 
 const wireOf = (command: ManifestTargetCommand): ManifestWire =>
-  Result.getOrElse(S.encodeResult(PackageManifestSchema)(command.manifest), () => ({}))
+  Result.getOrThrow(S.encodeResult(PackageManifestSchema)(command.manifest))
 
 const selected = (
   subject: SelectSubject,

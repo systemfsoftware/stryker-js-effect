@@ -48,8 +48,7 @@ const applyDiff = (source: string, diff: string): string => {
   return [...sourceLines.slice(0, start), ...newBlock, ...sourceLines.slice(start + oldBlock.length)].join('\n')
 }
 
-const decisionOf = (subject: Subject, command: BuildReproducersCommand) =>
-  Result.getOrElse(subject(command), (neverError) => neverError)
+const decisionOf = (subject: Subject, command: BuildReproducersCommand) => subject(command).pipe(Result.getOrThrow)
 
 const reproducersOf = (subject: Subject, command: BuildReproducersCommand): ReadonlyArray<Reproducer> =>
   Match.value(decisionOf(subject, command)).pipe(

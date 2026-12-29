@@ -96,22 +96,20 @@ const commandArb: Arbitrary.Arbitrary<SarifReportCommand> = Arbitrary.all({
 )
 
 const survivorsIn = (command: SarifReportCommand): ReadonlyArray<SurvivorRef> =>
-  Option.match(Option.liftPredicate(command.reported, S.is(SarifReported)), {
-    onNone: () => [],
-    onSome: (reported) => reported.survivors,
-  })
+  Option.getOrThrow(Option.liftPredicate(command.reported, S.is(SarifReported))).survivors
 
 const withBudget = (command: SarifReportCommand, maxResults: number): SarifReportCommand =>
   SarifReportCommand.make({ reported: command.reported, tool: command.tool, maxResults })
 
-const decisionOf = (subject: Subject, command: SarifReportCommand) =>
-  Result.getOrElse(subject(command), (neverError) => neverError)
+const decisionOf = (subject: Subject, command: SarifReportCommand) => subject(command).pipe(Result.getOrThrow)
 
 const loggedOf = (subject: Subject, command: SarifReportCommand) =>
-  Option.liftPredicate(decisionOf(subject, command), S.is(S.Union([SarifReportRendered, SarifReportTruncated])))
+  Option.getOrThrow(
+    Option.liftPredicate(decisionOf(subject, command), S.is(S.Union([SarifReportRendered, SarifReportTruncated]))),
+  )
 
 const runOf = (subject: Subject, command: SarifReportCommand) =>
-  Option.flatMap(loggedOf(subject, command), (logged) => Arr.head(logged.log.runs))
+  Option.getOrThrow(Arr.head(loggedOf(subject, command).log.runs))
 
 describe('sarifReport', () => {
   it.prop(
@@ -119,28 +117,21 @@ describe('sarifReport', () => {
     { of: [commandArb], subject: sarifReport },
     (subject, [command]) => {
       const survivors = survivorsIn(command)
-      const run = runOf(subject, withBudget(command, GENEROUS_BUDGET))
-      return Option.match(run, {
-        onNone: () => false,
-        onSome: (present) => {
-          const results = present.results
-          const fingerprints = Arr.map(results, (result) => result.partialFingerprints.primaryLocationLineHash)
-          return results.length === survivors.length &&
-            new Set(fingerprints).size === results.length &&
-            fingerprints.every((id) => survivors.some((ref) => ref.id === id))
-        },
-      })
+      const results = runOf(subject, withBudget(command, GENEROUS_BUDGET)).results
+      const fingerprints = Arr.map(results, (result) => result.partialFingerprints.primaryLocationLineHash)
+      return results.length === survivors.length &&
+        new Set(fingerprints).size === results.length &&
+        fingerprints.every((id) => survivors.some((ref) => ref.id === id))
     },
   )
 
   it.prop(
     '∀c_SarifReportCommand_≡EveryRuleIndexNamesTheResultsMutator',
     { of: [commandArb], subject: sarifReport },
-    (subject, [command]) =>
-      Option.match(runOf(subject, command), {
-        onNone: () => false,
-        onSome: (run) => run.results.every((result) => run.tool.driver.rules[result.ruleIndex]?.id === result.ruleId),
-      }),
+    (subject, [command]) => {
+      const run = runOf(subject, command)
+      return run.results.every((result) => run.tool.driver.rules[result.ruleIndex]?.id === result.ruleId)
+    },
   )
 
   it.prop(
@@ -152,21 +143,15 @@ describe('sarifReport', () => {
   it.prop(
     '∀c_SarifReportCommand_≡AZeroResultBudgetEmitsNoResultAndDeclaresTheOmission',
     { of: [commandArb], subject: sarifReport },
-    (subject, [command]) =>
-      Option.match(loggedOf(subject, withBudget(command, 0)), {
-        onNone: () => false,
-        onSome: (decision) => {
-          const results = Option.match(Arr.head(decision.log.runs), {
-            onNone: () => [],
-            onSome: (run) => run.results,
-          })
-          return Match.value(decision).pipe(
-            Match.tag('SarifReportRendered', () => results.length === 0 && survivorsIn(command).length === 0),
-            Match.tag('SarifReportTruncated', (truncated) => results.length === 0 && truncated.omitted > 0),
-            Match.exhaustive,
-          )
-        },
-      }),
+    (subject, [command]) => {
+      const decision = loggedOf(subject, withBudget(command, 0))
+      const results = Option.getOrThrow(Arr.head(decision.log.runs)).results
+      return Match.value(decision).pipe(
+        Match.tag('SarifReportRendered', () => results.length === 0 && survivorsIn(command).length === 0),
+        Match.tag('SarifReportTruncated', (truncated) => results.length === 0 && truncated.omitted > 0),
+        Match.exhaustive,
+      )
+    },
   )
 
   it.prop(

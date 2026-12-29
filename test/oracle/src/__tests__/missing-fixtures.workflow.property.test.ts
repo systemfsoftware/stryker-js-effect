@@ -23,12 +23,10 @@ describe('missingFixtures', () => {
       const expected = fixtures
         .filter((_, index) => presentFlags[index] !== true)
         .map((fixture) => ({ fixtureId: fixture.fixtureId, key: fixture.key }))
-      return Result.match(subject(MissingFixturesCommand.make({ fixtures, present })), {
-        onFailure: () => false,
-        onSuccess: (decided) =>
-          JSON.stringify(decided.map((fixture) => ({ fixtureId: fixture.fixtureId, key: fixture.key }))) ===
-            JSON.stringify(expected),
-      })
+      const decided = Result.getOrThrow(
+        subject(MissingFixturesCommand.make({ fixtures, present })),
+      ).map((fixture) => ({ fixtureId: fixture.fixtureId, key: fixture.key }))
+      return JSON.stringify(decided) === JSON.stringify(expected)
     },
   )
 })

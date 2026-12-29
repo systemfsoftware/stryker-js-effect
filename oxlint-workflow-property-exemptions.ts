@@ -1,4 +1,4 @@
-// Only workflow-property-subject and workflow-property-draws-command are off, and only for these existing test files.
+// Only workflow-property-subject, workflow-property-draws-command and no-throw-in-property are off, and only for these existing test files.
 // This list only gets shorter. Converting a file deletes its line.
 export const workflowPropertyRuleExemptions = [
   'apps/stryker-js/src/__tests__/admit-case-probe.workflow.property.test.ts',

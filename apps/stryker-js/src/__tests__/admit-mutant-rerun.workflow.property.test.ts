@@ -33,15 +33,10 @@ const unknownOf = (command: AdmitMutantRerunCommand): ReadonlyArray<Mutant.Mutan
   requestedOf(command).filter((id) => !knownIdsOf(command).has(id))
 
 const selectedOf = (command: AdmitMutantRerunCommand) =>
-  requestedOf(command).flatMap((id) =>
-    Option.match(Arr.findFirst(command.priorMutants, (mutant) => mutant.id === id), {
-      onNone: () => [],
-      onSome: (mutant) => [mutant],
-    })
-  )
+  requestedOf(command).map((id) => Option.getOrThrow(Arr.findFirst(command.priorMutants, (mutant) => mutant.id === id)))
 
 const decisionOf = (subject: typeof admitMutantRerun, command: AdmitMutantRerunCommand) =>
-  Result.getOrElse(subject(command), (neverError) => neverError)
+  Result.getOrThrow(subject(command))
 
 const allPriorMutantsRequested = (command: AdmitMutantRerunCommand): AdmitMutantRerunCommand =>
   AdmitMutantRerunCommand.make({
