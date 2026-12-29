@@ -6,7 +6,6 @@
 "@systemfsoftware/stryker-ignorer-in-source-vitest-block": patch
 "@systemfsoftware/stryker-ignorer-interface": patch
 "@systemfsoftware/stryker-ignorer-kit": patch
-"@systemfsoftware/stryker-js": patch
 "@systemfsoftware/stryker-js-angular": patch
 "@systemfsoftware/stryker-js-cli-contract": patch
 "@systemfsoftware/stryker-js-html-reporter": patch
@@ -18,4 +17,4 @@
 "@systemfsoftware/stryker-js-vitest-runner": patch
 ---
 
-Published package manifests drop test-only scripts; no public API or consumer-visible runtime behavior changes.
+Published package manifests drop test-only scripts.
