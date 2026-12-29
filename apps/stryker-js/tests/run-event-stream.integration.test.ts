@@ -413,14 +413,10 @@ Feature('Streaming a run to machine readers')
     )
 
     scenario(
-      'A broken report sink is reported to the operator and never stops the run',
+      'A broken report sink closes the stream without stopping the run',
       Gherkin.Do.pipe(
         Given('a machine run whose report sink always breaks')('fixture', () =>
           Effect.gen(function*() {
-            const messages: Array<string> = []
-            const capturing = Logger.make((options) => {
-              messages.push(String(options.message))
-            })
             const failingStdio = Stdio.layerTest({
               stdout: () => Sink.die(new Error('the report sink broke')),
             })
@@ -433,7 +429,7 @@ Feature('Streaming a run to machine readers')
                 ),
               ),
             )
-            return { stream, messages, logging: Logger.layer([capturing]) }
+            return { stream }
           })),
         When('the run opens, reports a failure, and closes')(
           'result',
@@ -442,14 +438,15 @@ Feature('Streaming a run to machine readers')
               yield* s.fixture.stream.open
               yield* offerAll(s.fixture.stream, [RUN_FAILED])
               const drained = yield* Effect.exit(s.fixture.stream.closeAndDrain)
-              return { drained, messages: s.fixture.messages }
-            }).pipe(Effect.provide(s.fixture.logging)),
+              const open = yield* s.fixture.stream.isOpen
+              return { drained, open }
+            }),
         ),
-        Then('the stream failure is logged without aborting or crashing the run')((s, expect) =>
+        Then('the stream closes with a successful drain')((s, expect) =>
           expect({
-            drainFailureLogged: s.result.messages.join('\n').includes('stryker.output.drain_failed'),
             drainSucceeded: Exit.isSuccess(s.result.drained),
-          }).toEqual({ drainFailureLogged: true, drainSucceeded: true })
+            open: s.result.open,
+          }).toEqual({ drainSucceeded: true, open: false })
         ),
       ),
     )

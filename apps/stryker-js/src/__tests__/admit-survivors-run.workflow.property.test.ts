@@ -419,7 +419,7 @@ describe('admitSurvivorsRun', () => {
     },
     (subject, [report]) =>
       (() => {
-        const r = rejectionOf(subject(commandWithoutPriorReport(report)))
+        const r = rejectionOf(subject(driftedCommand(report)))
         if (r === undefined) {
           return false
         }

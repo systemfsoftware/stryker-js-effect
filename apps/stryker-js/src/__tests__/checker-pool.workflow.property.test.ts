@@ -187,9 +187,13 @@ const backgroundReleaseVerdictOf = (observed: {
 const failedReleaseVerdictOf = (observed: { readonly failed: boolean; readonly released: number }) =>
   holds([observed.failed, observed.released === 1])
 
-const groupPlansOf = (prefix: string, seed: number) => {
+function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPlan[] {
   const count = 2 + Math.abs(seed) % 4
-  return Array.makeBy(count, (index) => runPlanOf(`${prefix}${index}`, index + 1))
+  const plans: Mutant.MutantRunPlan[] = []
+  for (let index = 0; index < count; index += 1) {
+    plans.push(runPlanOf(`${prefix}${index}`, index + 1))
+  }
+  return plans
 }
 
 const crashOf = (tag: string) =>
@@ -270,7 +274,10 @@ describe('checker pool', () => {
     {
       of: [S.Literals(['OutOfMemoryError', 'ChildProcessCrashedError'])],
       subject: checkPlans,
-      cover: { outOfMemory: [(tag) => tag === 'OutOfMemoryError', 0.05] },
+      cover: {
+        outOfMemory: [(tag) => tag === 'OutOfMemoryError', 0.05],
+        childProcessCrashed: [(tag) => tag === 'ChildProcessCrashedError', 0.05],
+      },
     },
     (subject, [crashTag]) =>
       Effect.gen(function*() {
@@ -315,7 +322,11 @@ describe('checker pool', () => {
     {
       of: [S.Literals(['CheckerFailed', 'CheckerAnsweredUnrequested', 'CheckerSkippedRequested'])],
       subject: checkPlans,
-      cover: { checkerFailed: [(tag) => tag === 'CheckerFailed', 0.05] },
+      cover: {
+        checkerFailed: [(tag) => tag === 'CheckerFailed', 0.05],
+        checkerAnsweredUnrequested: [(tag) => tag === 'CheckerAnsweredUnrequested', 0.05],
+        checkerSkippedRequested: [(tag) => tag === 'CheckerSkippedRequested', 0.05],
+      },
     },
     (subject, [breachTag]) =>
       Effect.gen(function*() {
@@ -351,7 +362,11 @@ describe('checker pool', () => {
     {
       of: [S.Literals(['finished', 'failed', 'interrupted'])],
       subject: inOwnScope,
-      cover: { finished: [(mode) => mode === 'finished', 0.05] },
+      cover: {
+        finished: [(mode) => mode === 'finished', 0.05],
+        failed: [(mode) => mode === 'failed', 0.05],
+        interrupted: [(mode) => mode === 'interrupted', 0.05],
+      },
     },
     (subject, [mode]) =>
       Effect.gen(function*() {
