@@ -439,7 +439,14 @@ describe('checker pool', () => {
 
   it.effect.prop(
     '∀entries_SplitCheckedPlans_≡ReferencePartition',
-    { of: [S.Array(CheckedHistoryEntrySchema)], subject: splitCheckedPlans },
+    {
+      of: [S.Array(CheckedHistoryEntrySchema)],
+      subject: splitCheckedPlans,
+      cover: {
+        emptyList: [(entries) => entries.length === 0, 0.05],
+        failedEntry: [(entries) => entries.some((entry) => entry.outcome !== 'passed'), 0.05],
+      },
+    },
     (subject, [entries]) => {
       const checked = checkedOf(entries)
       return Effect.map(
@@ -451,7 +458,14 @@ describe('checker pool', () => {
 
   it.prop(
     '∀e_CheckedPlan_≡CarriesItsOwnEntryIndex',
-    { of: [S.Array(CheckedHistoryEntrySchema)], subject: partitionCheckedPlans },
+    {
+      of: [S.Array(CheckedHistoryEntrySchema)],
+      subject: partitionCheckedPlans,
+      cover: {
+        emptyList: [(entries) => entries.length === 0, 0.05],
+        failedEntry: [(entries) => entries.some((entry) => entry.outcome !== 'passed'), 0.05],
+      },
+    },
     (subject, [entries]) =>
       Result.match(subject(commandOf(checkedOf(entries))), {
         onFailure: () => false,
