@@ -45,7 +45,7 @@ describe('inSourceSchemaLaws', () => {
     const byModule = yield* outcomesByModule
     yield* expect({ pair: byModule['src/pair.schema.ts'], consumer: byModule['src/consumer.test.ts'] }).toEqual({
       pair: ['∀x_AlphaEnc_=x: passed', '∀x_Alpha_=x: passed', '∀x_BetaEnc_=x: passed', '∀x_Beta_=x: passed'],
-      consumer: ['declares a count field: passed'],
+      consumer: ['Should_DeclareCountField_When_Defined: passed'],
     })
   })
 

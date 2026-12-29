@@ -138,8 +138,7 @@ describe('typesPathFor', () => {
 describe('withSourceFirst', () => {
   it.each(withSourceRows)('$name', function*(row, { expect }) {
     const actual = withSourceFirst(row.entry, row.dtsExt)
-    yield* expect(Object.keys(actual)).toEqual(row.keys)
-    yield* expect(actual).toEqual(row.expected)
+    yield* expect({ keys: Object.keys(actual), entry: actual }).toEqual({ keys: row.keys, entry: row.expected })
   })
 })
 
@@ -160,7 +159,6 @@ describe('sourceExports', () => {
   it('Should_MapTwiceLikeOnce_When_Mapping', function*({ expect }) {
     const once = config.customExports({ ...idempotenceManifest })
     const twice = config.customExports({ ...once })
-    yield* expect(once).toEqual(idempotenceExpected)
-    yield* expect(twice).toEqual(idempotenceExpected)
+    yield* expect({ once, twice }).toEqual({ once: idempotenceExpected, twice: idempotenceExpected })
   })
 })

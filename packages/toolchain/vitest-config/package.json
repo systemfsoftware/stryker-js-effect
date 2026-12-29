@@ -41,7 +41,6 @@
     "@opentelemetry/sdk-node": "catalog:",
     "@opentelemetry/sdk-trace-base": "catalog:",
     "@systemfsoftware/effect-schema-discovery": "catalog:",
-    "@systemfsoftware/effect-schema-law": "catalog:",
     "@systemfsoftware/effect-schema-recursion-budget": "catalog:",
     "@systemfsoftware/tsconfig": "catalog:",
     "@systemfsoftware/vitest": "catalog:",

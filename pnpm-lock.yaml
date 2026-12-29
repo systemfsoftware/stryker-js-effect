@@ -1750,9 +1750,6 @@ importers:
       '@systemfsoftware/effect-schema-discovery':
         specifier: 'catalog:'
         version: 2.1.8
-      '@systemfsoftware/effect-schema-law':
-        specifier: 'catalog:'
-        version: 6.3.1(effect@4.2.2)(vitest@5.1.2)
       '@systemfsoftware/effect-schema-recursion-budget':
         specifier: 'catalog:'
         version: 2.0.14(effect@4.2.2)
@@ -2253,6 +2250,12 @@ importers:
       '@effect/tsgo':
         specifier: ^0.70.0
         version: 0.70.0
+      '@systemfsoftware/effect-schema-law':
+        specifier: 'catalog:'
+        version: 6.3.1(effect@4.2.2)(vitest@5.1.2)
+      '@systemfsoftware/effect-schema-recursion-budget':
+        specifier: 'catalog:'
+        version: 2.0.14(effect@4.2.2)
       '@systemfsoftware/tsconfig':
         specifier: 'catalog:'
         version: 2.0.1

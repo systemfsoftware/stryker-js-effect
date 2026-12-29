@@ -5,13 +5,16 @@ import * as S from 'effect/Schema'
 import { DryRunExternalError, interpretVitestDryRun } from '../interpret-vitest-dry-run.workflow.js'
 import { VitestDryRunCommand } from '../vitest-run-command.schema.js'
 
+const externalErrorWithoutFailedTest = (command: VitestDryRunCommand): boolean =>
+  command.hasExternalError && !command.tests.some((test) => test.status === 'failed')
+
 describe('interpretVitestDryRun', (it) => {
   it.prop(
     '∀c_DryRunCommand_≡ErrorIffExternalErrorWithoutFailure',
     {
       of: [VitestDryRunCommand],
       subject: interpretVitestDryRun,
-      cover: { externalError: [(command) => command.hasExternalError, 0.05] },
+      cover: { externalErrorWithoutFailedTest: [(command) => externalErrorWithoutFailedTest(command), 0.05] },
     },
     (subject, [command]) => {
       const failed = command.tests.some((test) => test.status === 'failed')
@@ -27,7 +30,7 @@ describe('interpretVitestDryRun', (it) => {
     {
       of: [VitestDryRunCommand],
       subject: interpretVitestDryRun,
-      cover: { externalError: [(command) => command.hasExternalError, 0.05] },
+      cover: { externalErrorWithoutFailedTest: [(command) => externalErrorWithoutFailedTest(command), 0.05] },
     },
     (subject, [command]) => {
       const failed = command.tests.some((test) => test.status === 'failed')

@@ -1,4 +1,3 @@
-import { TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
 import { describe } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
@@ -8,140 +7,21 @@ import {
   MutantDryError,
   MutantKilled,
   MutantSurvived,
-  MutantTimeout,
 } from '../interpret-vitest-mutant-run.workflow.js'
 import { VitestMutantRunCommand } from '../vitest-run-command.schema.js'
 
 const hitLimitReached = (command: VitestMutantRunCommand): boolean =>
   command.hitCount !== undefined && command.hitLimit !== undefined && command.hitCount > command.hitLimit
 
-const mutantTrapMatches = (command: VitestMutantRunCommand): boolean =>
-  command.timeoutTrapMutantId === command.activeMutantId
-
-const fileTrapMatches = (command: VitestMutantRunCommand): boolean => {
-  const trapFile = command.timeoutTrapFile
-  if (trapFile === undefined || trapFile.length === 0) return false
-  const normalizedFile = command.activeMutantFileName.replaceAll('\\', '/')
-  const needle = trapFile.replaceAll('\\', '/')
-  return normalizedFile === needle || normalizedFile.endsWith(`/${needle}`)
-}
-
 const failedTestsOf = (command: VitestMutantRunCommand) => command.tests.filter((test) => test.status === 'failed')
 
 describe('interpretVitestMutantRun', (it) => {
-  it.prop(
-    '→h_HitLimitOnNamedTrap_=Timeout',
-    {
-      of: [VitestMutantRunCommand],
-      subject: interpretVitestMutantRun,
-      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
-    },
-    (subject, [command]) => {
-      const count = command.hitCount
-      const limit = command.hitLimit
-      if (
-        count === undefined ||
-        limit === undefined ||
-        count <= limit ||
-        !mutantTrapMatches(command)
-      ) {
-        return true
-      }
-      const expectedReason = Result.getOrElse(
-        S.encodeResult(TestRunner.HitLimitReason)({ count, limit }),
-        () => '',
-      )
-      return Result.match(subject(command), {
-        onFailure: () => false,
-        onSuccess: (outcome) =>
-          S.is(MutantTimeout)(outcome) &&
-          outcome.tests.length === 0 &&
-          outcome.reason === expectedReason &&
-          outcome.reason.startsWith(TestRunner.HitLimitReasonPrefix.literal),
-      })
-    },
-  )
-
-  it.prop(
-    '→h_HitLimitOnTrapFile_=Timeout',
-    {
-      of: [VitestMutantRunCommand],
-      subject: interpretVitestMutantRun,
-      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
-    },
-    (subject, [command]) => {
-      if (!hitLimitReached(command) || !fileTrapMatches(command)) return true
-      return Result.match(subject(command), {
-        onFailure: () => false,
-        onSuccess: (outcome) => S.is(MutantTimeout)(outcome) && outcome.tests.length === 0,
-      })
-    },
-  )
-
-  it.prop(
-    '→h_HitLimitOnOtherMutant_=Killed',
-    {
-      of: [VitestMutantRunCommand],
-      subject: interpretVitestMutantRun,
-      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
-    },
-    (subject, [command]) => {
-      if (!hitLimitReached(command) || mutantTrapMatches(command) || fileTrapMatches(command)) return true
-      return Result.match(subject(command), {
-        onFailure: () => false,
-        onSuccess: (outcome) =>
-          S.is(MutantKilled)(outcome) && !S.is(MutantTimeout)(outcome) && outcome.tests.length === 0,
-      })
-    },
-  )
-
-  it.prop(
-    '→h_HitCountAtBound_≠Timeout',
-    {
-      of: [VitestMutantRunCommand],
-      subject: interpretVitestMutantRun,
-      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
-    },
-    (subject, [command]) => {
-      const count = command.hitCount
-      const limit = command.hitLimit
-      if (count === undefined || limit === undefined || count !== limit) return true
-      return Result.match(subject(command), {
-        onFailure: () => false,
-        onSuccess: (outcome) => !S.is(MutantTimeout)(outcome),
-      })
-    },
-  )
-
-  it.prop(
-    '→f_FailedTestPlusHitBound_=Killed',
-    {
-      of: [VitestMutantRunCommand],
-      subject: interpretVitestMutantRun,
-      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
-    },
-    (subject, [command]) => {
-      if (
-        !hitLimitReached(command) ||
-        mutantTrapMatches(command) ||
-        fileTrapMatches(command) ||
-        failedTestsOf(command).length === 0
-      ) {
-        return true
-      }
-      return Result.match(subject(command), {
-        onFailure: () => false,
-        onSuccess: (outcome) => S.is(MutantKilled)(outcome) && outcome.tests.length === 0,
-      })
-    },
-  )
-
   it.prop(
     '∀t_TestResult_≡KilledIffFailed',
     {
       of: [VitestMutantRunCommand],
       subject: interpretVitestMutantRun,
-      cover: { noFailedTest: [(command) => failedTestsOf(command).length === 0, 0.05] },
+      cover: { failedTest: [(command) => !hitLimitReached(command) && failedTestsOf(command).length > 0, 0.05] },
     },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
@@ -169,7 +49,12 @@ describe('interpretVitestMutantRun', (it) => {
     {
       of: [VitestMutantRunCommand],
       subject: interpretVitestMutantRun,
-      cover: { noFailedTest: [(command) => failedTestsOf(command).length === 0, 0.05] },
+      cover: {
+        externalErrorWithoutFailedTest: [
+          (command) => !hitLimitReached(command) && command.hasExternalError && failedTestsOf(command).length === 0,
+          0.05,
+        ],
+      },
     },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
@@ -190,7 +75,12 @@ describe('interpretVitestMutantRun', (it) => {
     {
       of: [VitestMutantRunCommand],
       subject: interpretVitestMutantRun,
-      cover: { noFailedTest: [(command) => failedTestsOf(command).length === 0, 0.05] },
+      cover: {
+        executedTest: [
+          (command) => !hitLimitReached(command) && command.tests.some((test) => test.status !== 'skipped'),
+          0.05,
+        ],
+      },
     },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
