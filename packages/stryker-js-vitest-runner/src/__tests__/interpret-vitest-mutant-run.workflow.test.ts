@@ -74,15 +74,14 @@ describe('interpretVitestMutantRun', (it) => {
       timeoutTrapMutantId: ACTIVE_MUTANT_ID,
     })
     const outcome = outcomeOf(command)
-    yield* expect(outcome).toSatisfy(S.is(MutantTimeout), 'a timeout')
-    if (S.is(MutantTimeout)(outcome)) {
-      yield* expect(outcome.tests).toEqual([])
-      yield* expect(outcome.reason).toEqual('Hit limit reached (1/0)')
-      yield* expect(outcome.reason).toSatisfy(
-        (reason) => reason?.startsWith(TestRunner.HitLimitReasonPrefix.literal) === true,
-        'a reason starting with the hit limit prefix',
-      )
-    }
+    yield* expect(outcome).toSatisfy(
+      (value) =>
+        S.is(MutantTimeout)(value) &&
+        value.tests.length === 0 &&
+        value.reason === 'Hit limit reached (1/0)' &&
+        value.reason.startsWith(TestRunner.HitLimitReasonPrefix.literal),
+      'a timeout carrying the hit limit reason',
+    )
   })
 
   it('Should_TimeoutWithEmptyTests_When_HitLimitReachedOnTrapFile', function*({ expect }) {
@@ -93,8 +92,10 @@ describe('interpretVitestMutantRun', (it) => {
       timeoutTrapFile: 'a.ts',
     })
     const outcome = outcomeOf(command)
-    yield* expect(outcome).toSatisfy(S.is(MutantTimeout), 'a timeout')
-    if (S.is(MutantTimeout)(outcome)) yield* expect(outcome.tests).toEqual([])
+    yield* expect(outcome).toSatisfy(
+      (value) => S.is(MutantTimeout)(value) && value.tests.length === 0,
+      'a timeout with no recorded tests',
+    )
   })
 
   it('Should_KillWithoutTimeout_When_HitLimitReachedOnOtherMutant', function*({ expect }) {
@@ -107,9 +108,10 @@ describe('interpretVitestMutantRun', (it) => {
       timeoutTrapMutantId: OTHER_MUTANT_ID,
     })
     const outcome = outcomeOf(command)
-    yield* expect(outcome).toSatisfy(S.is(MutantKilled), 'a kill')
-    yield* expect(outcome).toSatisfy((value) => !S.is(MutantTimeout)(value), 'not a timeout')
-    if (S.is(MutantKilled)(outcome)) yield* expect(outcome.tests).toEqual([])
+    yield* expect(outcome).toSatisfy(
+      (value) => S.is(MutantKilled)(value) && !S.is(MutantTimeout)(value) && value.tests.length === 0,
+      'a kill with no timeout and no recorded tests',
+    )
   })
 
   it('Should_NotTimeout_When_HitCountIsAtBound', function*({ expect }) {
@@ -118,7 +120,10 @@ describe('interpretVitestMutantRun', (it) => {
       hitLimit: 0,
       timeoutTrapMutantId: ACTIVE_MUTANT_ID,
     })
-    yield* expect(outcomeOf(command)).toSatisfy((value) => !S.is(MutantTimeout)(value), 'not a timeout')
+    yield* expect(outcomeOf(command)).toSatisfy(
+      (value) => !S.is(MutantTimeout)(value),
+      'an outcome that is not a timeout',
+    )
   })
 
   it('Should_KillWithEmptyTests_When_FailedTestAndHitBoundOnOtherMutant', function*({ expect }) {
@@ -132,22 +137,23 @@ describe('interpretVitestMutantRun', (it) => {
       timeoutTrapMutantId: OTHER_MUTANT_ID,
     })
     const outcome = outcomeOf(command)
-    yield* expect(outcome).toSatisfy(S.is(MutantKilled), 'a kill')
-    if (S.is(MutantKilled)(outcome)) yield* expect(outcome.tests).toEqual([])
+    yield* expect(outcome).toSatisfy(
+      (value) => S.is(MutantKilled)(value) && value.tests.length === 0,
+      'a kill with no recorded tests',
+    )
   })
 
   it('Should_KillNamingTheFailedTest_When_OneTestFailed', function*({ expect }) {
     const failed = testResult('t1', 'failed', 'boom')
     const command = commandOf({ tests: [failed], hasExternalError: false })
     const outcome = outcomeOf(command)
-    yield* expect(outcome).toSatisfy(S.is(MutantKilled), 'a kill')
-    if (S.is(MutantKilled)(outcome)) {
-      yield* expect(outcome.killerIds).toSatisfy(
-        (ids) => ids?.includes(failed.id) === true,
-        'the failed test id among the killer ids',
-      )
-      yield* expect(outcome.failureMessage).toEqual('boom')
-    }
+    yield* expect(outcome).toSatisfy(
+      (value) =>
+        S.is(MutantKilled)(value) &&
+        value.killerIds?.includes(failed.id) === true &&
+        value.failureMessage === 'boom',
+      'a kill naming the failed test and its failure message',
+    )
   })
 
   it('Should_Survive_When_NoTestFailed', function*({ expect }) {
@@ -165,10 +171,12 @@ describe('interpretVitestMutantRun', (it) => {
       externalErrorText: 'worker exited',
     })
     const outcome = outcomeOf(command)
-    yield* expect(outcome).toSatisfy(S.is(MutantDryError), 'a dry-run error')
-    if (S.is(MutantDryError)(outcome)) {
-      yield* expect(outcome.errorMessage).toEqual('An error occurred outside of a test run: worker exited')
-    }
+    yield* expect(outcome).toSatisfy(
+      (value) =>
+        S.is(MutantDryError)(value) &&
+        value.errorMessage === 'An error occurred outside of a test run: worker exited',
+      'a dry-run error naming the worker exit',
+    )
   })
 
   it('Should_ReportOnlyExecutedTests_When_ScoredOutcomeRuns', function*({ expect }) {
@@ -179,11 +187,12 @@ describe('interpretVitestMutantRun', (it) => {
       hasExternalError: false,
     })
     const outcome = outcomeOf(command)
-    yield* expect(outcome).toSatisfy(S.is(MutantSurvived), 'a survivor')
-    if (S.is(MutantSurvived)(outcome)) {
-      yield* expect(outcome.executedTests).toEqual([
-        { id: executed.id, timeSpentMs: executed.timeSpentMs },
-      ])
-    }
+    yield* expect(outcome).toSatisfy(
+      (value) =>
+        S.is(MutantSurvived)(value) &&
+        value.executedTests.length === 1 &&
+        value.executedTests.every((test) => test.id === executed.id && test.timeSpentMs === executed.timeSpentMs),
+      'a survivor reporting only the executed test',
+    )
   })
 })

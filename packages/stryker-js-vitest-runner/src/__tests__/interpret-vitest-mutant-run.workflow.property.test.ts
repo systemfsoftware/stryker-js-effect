@@ -125,8 +125,8 @@ describe('interpretVitestMutantRun', (it) => {
         onFailure: () => false,
         onSuccess: (outcome) => {
           const failed = failedTestsOf(command)
-          const first = failed[0]
-          if (first !== undefined) {
+          if (failed.length > 0) {
+            const first = failed[0]
             return S.is(MutantKilled)(outcome) &&
               outcome.failureMessage === first.failureMessage &&
               (command.reportAllKillers

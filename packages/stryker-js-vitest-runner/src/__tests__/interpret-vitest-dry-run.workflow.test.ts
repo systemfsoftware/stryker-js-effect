@@ -21,8 +21,11 @@ const outcomeOf = (command: VitestDryRunCommand) =>
 describe('interpretVitestDryRun', (it) => {
   it('Should_NameExternalError_When_NoTestFailed', function*({ expect }) {
     const outcome = outcomeOf(commandWithExternalError)
-    yield* expect(S.is(DryRunExternalError)(outcome) ? outcome.errorMessage : undefined).toEqual(
-      'An error occurred outside of a test run: worker exited',
+    yield* expect(outcome).toSatisfy(
+      (value) =>
+        S.is(DryRunExternalError)(value) &&
+        value.errorMessage === 'An error occurred outside of a test run: worker exited',
+      'an external error naming the worker exit',
     )
   })
 })
