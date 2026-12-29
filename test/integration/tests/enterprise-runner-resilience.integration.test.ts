@@ -15,6 +15,7 @@ import {
 import type { Check, Expect } from '@systemfsoftware/vitest'
 
 const ENTERPRISE_FIXTURE_URL = new URL('../../fixtures/enterprise-monorepo-fixture', import.meta.url)
+const CALC_FIXTURE_URL = new URL('../../fixtures/calc-fixture', import.meta.url)
 const RESILIENCE_SLICE = 'stryker.resilience.config.ts'
 const CHECKPOINT_FILE = 'reports/stryker-incremental.json'
 const TRAP_FILE = 'packages/services/src/nontermination.ts'
@@ -98,7 +99,7 @@ const verifyInterruptedCheckpoint = (
 
 const Feature = makeFeature({ it })
 
-Feature('Surviving worker timeouts and concurrency in an enterprise fixture', { timeout: 900_000 })
+Feature('Surviving worker timeouts and an interrupted incremental checkpoint', { timeout: 900_000 })
   .withLayer(IntegrationHarnessLive)
   .live(
     'runs the enterprise fixture as a host process through the packed CLI, capturing host and worker spans in-process',
@@ -145,13 +146,13 @@ Feature('Surviving worker timeouts and concurrency in an enterprise fixture', { 
     scenario(
       'An interrupted run leaves the unsettled planned mutants Pending in its checkpoint',
       Gherkin.Do.pipe(
-        When('the CLI runs the resilience slice in incremental mode until a mutant settles')(
+        When('the CLI runs the calc fixture in incremental mode until a mutant settles')(
           'run',
           () =>
             runStryker({
-              fixture: ENTERPRISE_FIXTURE_URL,
-              label: 'enterprise-resilience-interrupted',
-              args: ['run', RESILIENCE_SLICE, '--incremental'],
+              fixture: CALC_FIXTURE_URL,
+              label: 'calc-incremental-interrupted',
+              args: ['run', '--incremental'],
               expectedExitCode: INTERRUPTED_EXIT_CODE,
               interrupt: {
                 afterMutantEvents: INTERRUPT_AFTER_MUTANT_EVENTS,

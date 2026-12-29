@@ -9,8 +9,6 @@ export default defineConfig({
     index: './src/mod.ts',
     preload: './src/preload.ts',
     'instrument-worker': './src/instrument-worker.ts',
-    'global-setup': './src/global-setup.ts',
-    setup: './src/setup.ts',
   },
   format: 'esm',
   dts: true,

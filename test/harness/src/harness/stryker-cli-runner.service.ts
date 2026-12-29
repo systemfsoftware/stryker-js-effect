@@ -6,7 +6,7 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import * as Queue from 'effect/Queue'
 import * as Stream from 'effect/Stream'
 
-import { COVERAGE_DIR_ENV } from '@systemfsoftware/stryker-process-coverage'
+import { COVERAGE_DIR_ENV, mergeCoverageDirectory } from '@systemfsoftware/stryker-process-coverage'
 
 import { BakedFixtureCache } from '../fixtures/fixture-cache.service.js'
 import { type HarnessError, SignaledFailure } from '../fixtures/harness-failure.schema.js'
@@ -49,7 +49,7 @@ const environmentOf = (
     [BakedFixtureCache.BAKED_ROOT_ENV]: hostEnv(BakedFixtureCache.BAKED_ROOT_ENV),
     [BakedFixtureCache.BAKED_KEYS_ENV]: hostEnv(BakedFixtureCache.BAKED_KEYS_ENV),
     [BakedFixtureCache.COMPOSITION_DIR_ENV]: hostEnv(BakedFixtureCache.COMPOSITION_DIR_ENV),
-    [COVERAGE_DIR_ENV]: hostEnv(COVERAGE_DIR_ENV),
+    [COVERAGE_DIR_ENV]: workspace.coverageDirectory,
     STRYKER_MODE: 'machine',
     ALLOW_LOCAL_MUTATION: '1',
     NO_COLOR: '1',
@@ -125,6 +125,7 @@ const execInWorkspace = (
         { concurrency: 'unbounded' },
       )
       const exitCode = yield* exitCodeOf(handle, `${label}: ${step}`, stderr)
+      yield* Effect.sync(() => mergeCoverageDirectory(workspace.coverageDirectory))
       return { exitCode, stdout, stderr }
     }),
   )
@@ -192,6 +193,7 @@ const streamInWorkspace = (
           }),
         )
       }
+      yield* Effect.sync(() => mergeCoverageDirectory(workspace.coverageDirectory))
       const interrupted = (yield* Ref.get(state)).interrupted
       return {
         exitCode: Number(exited.value),

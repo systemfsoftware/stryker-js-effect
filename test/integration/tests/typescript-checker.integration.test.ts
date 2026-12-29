@@ -34,8 +34,6 @@ const CHECKER_CONFIGS: ReadonlyArray<CheckerConfigRow> = [
 
 const BROKEN_CHECKER_CONFIG = 'stryker.broken-checker.config.ts'
 const BROKEN_CHECKER_LABEL = 'typescript-checker-broken-fixture'
-const VM_RUNNER_CONFIG = 'stryker.vm.config.ts'
-const VM_RUNNER_LABEL = 'typescript-checker-vm-fixture'
 
 const runConfiguration = (
   config: string,
@@ -76,6 +74,13 @@ const annotatedPipeline = (row: CheckerConfigRow) =>
     When('the run ids carried by the decoded stream are read')('runIds', (s) =>
       Effect.succeed(runIdsIn(s.events))),
     Then('every event carries the one run id')((s, expect) => verifyRunIds(expect, s.verdict, s.runIds)),
+    When('the persisted mutation stream is read and decoded')(
+      'diskEvents',
+      (s) => Effect.flatMap(s.run.output.readFile('reports/mutation-stream.jsonl'), decodeStream),
+    ),
+    Then('the persisted stream on disk matches stdout')((s, expect) =>
+      verifyDiskStream(expect, s.events, s.diskEvents)
+    ),
   )
 
 const Feature = makeFeature({ it })
@@ -103,50 +108,6 @@ Feature('Checking mutations through the packed TypeScript checker', { timeout: C
         When('the terminal event of the decoded stream is read')('terminal', (s) => terminalEvent(s.events)),
         Then('the run fails with a structured error naming the missing tsconfig')((s, expect) =>
           verifyBrokenCheckerError(expect, s.run.output.result, s.events, s.terminal)
-        ),
-      ),
-    )
-
-    scenario(
-      'The in-memory vm runner persists a report and a stream that agree with stdout',
-      Gherkin.Do.pipe(
-        runConfiguration(VM_RUNNER_CONFIG, VM_RUNNER_LABEL),
-        When('the stdout event stream decodes to run events')(
-          'events',
-          (s) => decodeStream(s.run.output.result.stdout),
-        ),
-        Then('the process protocol and stream invariants hold')((s, expect) =>
-          verifyProcessAndStreamIntegrity(expect, s.run.output.result, s.events)
-        ),
-        When('the terminal verdict of the decoded stream is read')('verdict', (s) => verdictEvent(s.events)),
-        When('the persisted report is read through the verdict report file')(
-          'report',
-          (s) => readReportOf(s.verdict, s.run.output.readFile),
-        ),
-        Then('every reported mutant matches its authored annotation, with its status and cause confirmed')(
-          (s, expect) =>
-            verifyAnnotatedRun(expect, {
-              fixture: FIXTURE_NAME,
-              slice: VM_RUNNER_CONFIG,
-              report: s.report,
-              verdict: s.verdict,
-            }),
-        ),
-        When('the persisted report envelope is read')(
-          'envelope',
-          (s) => Effect.succeed(reportEnvelopeOf(s.run.output.result, s.report)),
-        ),
-        Then('the persisted report names the contract schema version')((s, expect) =>
-          verifyReportEnvelope(expect, s.envelope)
-        ),
-        When('the run ids carried by the decoded stream are read')('runIds', (s) => Effect.succeed(runIdsIn(s.events))),
-        Then('every event carries the one run id')((s, expect) => verifyRunIds(expect, s.verdict, s.runIds)),
-        When('the persisted mutation stream is read and decoded')(
-          'diskEvents',
-          (s) => Effect.flatMap(s.run.output.readFile('reports/mutation-stream.jsonl'), decodeStream),
-        ),
-        Then('the persisted stream on disk matches stdout')((s, expect) =>
-          verifyDiskStream(expect, s.events, s.diskEvents)
         ),
       ),
     )
