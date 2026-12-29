@@ -1,7 +1,6 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import type { Mutant, Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Match from 'effect/Match'
@@ -26,7 +25,7 @@ import type { InstrumentDone } from './instrument.cell.js'
 
 export type DryRunTarget = Pick<InstrumentDone, 'project' | 'options'>
 
-const hashOf = (content: string): string => bytesToHex(sha256(utf8ToBytes(content)))
+const encoder = new TextEncoder()
 
 const coverageOfReportText = (text: string): Option.Option<DryRunCoverage> =>
   Option.flatMap(
@@ -54,16 +53,11 @@ export const requireDryRunCommandOf = ({ options, mutants, texts, kept }: Requir
     priorFlakyMutantIds: Arr.dedupe(kept.flatMap((coverage) => coverage.flakyMutantIds)),
   })
 
-const closureDigestOf = (analysis: ImportClosureAnalysis): string =>
-  hashOf(
-    [
-      ...analysis.closures.map((closure) => `${closure.testFile}\u0000${closure.digest}`).sort(),
-      analysis.projectDigest,
-    ].join('\n'),
-  )
-
-const closureDigestOptionOf = (analysis: Option.Option<ImportClosureAnalysis>): Option.Option<string> =>
-  Option.map(analysis, closureDigestOf)
+const closureDigestInputOf = (analysis: ImportClosureAnalysis): string =>
+  [
+    ...analysis.closures.map((closure) => `${closure.testFile}\u0000${closure.digest}`).sort(),
+    analysis.projectDigest,
+  ].join('\n')
 
 export const testClosureDigestOf = Effect.fnUntraced(function*(
   target: DryRunTarget,
@@ -71,6 +65,7 @@ export const testClosureDigestOf = Effect.fnUntraced(function*(
   globalInputs: readonly string[],
   observedModules: Readonly<Record<string, readonly string[]>> | undefined,
 ) {
+  const digest = yield* Digest.Digest
   const analysis = yield* Effect.option(
     analyzeImportClosure({
       rootDir,
@@ -80,7 +75,10 @@ export const testClosureDigestOf = Effect.fnUntraced(function*(
       ...(observedModules === undefined ? {} : { observedModules }),
     }),
   )
-  return closureDigestOptionOf(analysis)
+  return yield* Option.match(analysis, {
+    onNone: () => Effect.succeed(Option.none<string>()),
+    onSome: (present) => Effect.asSome(digest.digestHex(Digest.sha256, encoder.encode(closureDigestInputOf(present)))),
+  })
 })
 
 const globalInputsOfCoverage = (coverage: Option.Option<DryRunCoverage>): readonly string[] =>

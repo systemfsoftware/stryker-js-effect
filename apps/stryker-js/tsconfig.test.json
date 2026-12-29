@@ -49,6 +49,7 @@
           "effect/cli/Command",
           "effect/cli/Flag",
           "effect/cli/GlobalFlag",
+          "effect/crypto/Digest",
           "effect/crypto/SecureRandom",
           "effect/http/Headers",
           "effect/net/NetAddress",

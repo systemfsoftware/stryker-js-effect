@@ -14,6 +14,7 @@ import * as Boolean from 'effect/Boolean'
 import type * as Cause from 'effect/Cause'
 import * as Clock from 'effect/Clock'
 import * as Context from 'effect/Context'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { dual } from 'effect/Function'
@@ -59,6 +60,7 @@ import {
   type MutationTestDone,
 } from './mutation-reporting.schema.js'
 import { mutationVerdictCell } from './mutation-verdict.cell.js'
+import { NodeHost, type NodeHostShape } from './node-host.service.js'
 import type { ResolvedMode } from './output-mode.schema.js'
 import type { ReporterStage } from './reporter-stream.service.js'
 import { closeReporterStage, offerTerminalReport, terminalDrainClass } from './reporter-stream.service.js'
@@ -165,16 +167,26 @@ export class MutationReporting extends Context.Service<MutationReporting, Mutati
   static readonly layer: Layer.Layer<
     MutationReporting,
     never,
-    FileSystem.FileSystem | Path.Path | RunEvents | ProjectFiles | PhaseClock
+    Digest.Digest | FileSystem.FileSystem | NodeHost | Path.Path | RunEvents | ProjectFiles | PhaseClock
   > = Layer.effect(
     MutationReporting,
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
+      const digest = yield* Digest.Digest
       const pathService = yield* Path.Path
       const events = yield* RunEvents
+      const nodeHost = yield* NodeHost
       const projectFiles: ProjectFilesShape = yield* ProjectFiles
       const phaseClock = yield* PhaseClock
-      const deps: MutationReportingDeps = { fs, path: pathService, events, projectFiles, phaseClock }
+      const deps: MutationReportingDeps = {
+        fs,
+        digest,
+        path: pathService,
+        events,
+        nodeHost,
+        projectFiles,
+        phaseClock,
+      }
       return MutationReporting.of({
         reportCheckFailure: (mutant, result) => reportCheckFailure(mutant, result),
         reportIgnored: (mutant, result) => reportIgnored(mutant, result),
@@ -190,8 +202,10 @@ export class MutationReporting extends Context.Service<MutationReporting, Mutati
 
 interface MutationReportingDeps {
   readonly fs: FileSystem.FileSystem
+  readonly digest: Digest.Digest['Service']
   readonly path: Path.Path
   readonly events: Queue.Queue<RunEvent.RunEvent, Cause.Done>
+  readonly nodeHost: NodeHostShape
   readonly projectFiles: ProjectFilesShape
   readonly phaseClock: PhaseClockShape
 }
@@ -824,15 +838,20 @@ const costsOf = (input: MutationReportingInput, results: readonly Mutant.RunMuta
   mutantCostsOf(mutantCostModelOf(input, results))
 
 const writeIncrementalReport = Effect.fn(SpanTaxonomy.Spans.mutationReportingWriteIncrementalReport.name)(function*(
-  deps: Pick<MutationReportingDeps, 'fs' | 'path'>,
+  deps: Pick<MutationReportingDeps, 'digest' | 'fs' | 'nodeHost' | 'path'>,
   input: MutationReportingInput,
   report: Report.MutationTestResult,
   identities: HashMap.HashMap<string, Option.Option<FormatIdentity>>,
 ) {
-  const runInputsDigest = yield* runInputsDigestOf(deps.fs, deps.path, input.basePath, input.options)
+  const runInputsDigest = yield* runInputsDigestOf(deps.fs, deps.path, input.basePath, input.options).pipe(
+    Effect.provideService(Digest.Digest, deps.digest),
+    Effect.provideService(NodeHost, deps.nodeHost),
+  )
   const json = yield* S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))({
     incrementalVersion: INCREMENTAL_CACHE_VERSION,
-    engineDigest: yield* engineDigestOf(deps.fs, deps.path),
+    engineDigest: yield* engineDigestOf(deps.fs, deps.path).pipe(
+      Effect.provideService(Digest.Digest, deps.digest),
+    ),
     mutantSetPolicy: input.options.mutator.mutantSetPolicy,
     runInputsDigest,
     ...report,
@@ -911,10 +930,15 @@ const slimIncrementalReport = Effect.fn(SpanTaxonomy.Spans.mutationReportingSlim
   results: readonly Mutant.RunMutantResult[],
 ) {
   const { files, testFiles, identities } = yield* assembleReport(deps, input, results)
-  const runInputsDigest = yield* runInputsDigestOf(deps.fs, deps.path, input.basePath, input.options)
+  const runInputsDigest = yield* runInputsDigestOf(deps.fs, deps.path, input.basePath, input.options).pipe(
+    Effect.provideService(Digest.Digest, deps.digest),
+    Effect.provideService(NodeHost, deps.nodeHost),
+  )
   return {
     incrementalVersion: INCREMENTAL_CACHE_VERSION,
-    engineDigest: yield* engineDigestOf(deps.fs, deps.path),
+    engineDigest: yield* engineDigestOf(deps.fs, deps.path).pipe(
+      Effect.provideService(Digest.Digest, deps.digest),
+    ),
     mutantSetPolicy: input.options.mutator.mutantSetPolicy,
     runInputsDigest,
     schemaVersion: Report.WrittenSchemaVersion.literal,

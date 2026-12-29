@@ -1,7 +1,9 @@
+import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { StockCatalog } from '@systemfsoftware/stryker-js-cli-contract'
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
+import type * as Digest from 'effect/crypto/Digest'
 
 interface AuthoredExample {
   readonly before: string
@@ -40,7 +42,7 @@ interface EntryRun {
 
 const runEntries = (
   entries: readonly CatalogEntry[],
-): Effect.Effect<readonly EntryRun[], Instrument.InstrumentError> =>
+): Effect.Effect<readonly EntryRun[], Instrument.InstrumentError, Digest.Digest> =>
   Effect.forEach(entries, (entry) =>
     Effect.map(
       Instrument.instrument(
@@ -79,7 +81,7 @@ const Feature = makeFeature({ it })
 
 Feature('The stock mutations this instrumenter promises')
   .live('parses real source with the oxc parser loaded at run time')
-  .withLayer(Layer.empty)
+  .withLayer(NodeCrypto.layerDigest)
   .body(({ scenario }) => {
     scenario(
       'Each authored example is exactly what its entry proposes for it',

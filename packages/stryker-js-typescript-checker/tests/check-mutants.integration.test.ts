@@ -1,8 +1,9 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Checker, Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import { CheckerRuntime, TypeScriptCheckerRuntime } from '@systemfsoftware/stryker-js-typescript-checker/runtime'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as HashMap from 'effect/HashMap'
@@ -18,6 +19,7 @@ const FILE_AND_PATH = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
 const FILE_PORTS = Layer.mergeAll(
   FILE_AND_PATH,
+  NodeCrypto.layerDigest,
   NodeChildProcessSpawner.layer.pipe(Layer.provide(FILE_AND_PATH)),
 )
 
@@ -83,7 +85,7 @@ const checkIn = (
 ): Effect.Effect<
   Observation,
   never,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > =>
   Effect.gen(function*() {
     const pathService = yield* Path.Path
@@ -107,7 +109,7 @@ const checkFixture = (
 ): Effect.Effect<
   Observation,
   never,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > =>
   Effect.gen(function*() {
     const pathService = yield* Path.Path
@@ -328,7 +330,7 @@ const checkPathsProject = (
 ): Effect.Effect<
   ProjectObservation,
   never,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > =>
   Effect.scoped(Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem

@@ -22,6 +22,7 @@
         "allowedUnstableApis": [
           "@effect/platform-node/NodeFileSystem",
           "effect/Arbitrary",
+          "effect/crypto/Digest",
           "effect/FileSystem",
           "effect/PlatformError"
         ]

@@ -1,10 +1,9 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Sandwich } from '@systemfsoftware/effect-cell-types'
 import { type OutputMode, SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import type { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Boolean from 'effect/Boolean'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Match from 'effect/Match'
@@ -47,16 +46,28 @@ const DEFAULT_SURVIVORS_PRIOR_REPORT = `reports/${MutationReportFileName.literal
 
 const EMPTY_CONFIG: Record<string, string> = {}
 
-type HashContent = (content: string) => string
+const encoder = new TextEncoder()
+
+const SOURCE_HASH_CONCURRENCY = 24
 
 type ResolveAbsolutePath = (file: string) => string
 
 type RelativizeFileName = (fileName: string) => string
 
-const hashContent: HashContent = (content) => bytesToHex(sha256(utf8ToBytes(content)))
-
-const priorSourceHashes = (priorReport: PriorReportDocument, hash: HashContent) =>
-  Object.fromEntries(Object.entries(priorReport.files).map(([file, fileResult]) => [file, hash(fileResult.source)]))
+const priorSourceHashesOf = Effect.fnUntraced(function*(priorReport: PriorReportDocument) {
+  const digest = yield* Digest.Digest
+  return Object.fromEntries(
+    yield* Effect.forEach(
+      Object.entries(priorReport.files),
+      ([file, fileResult]) =>
+        Effect.map(
+          digest.digestHex(Digest.sha256, encoder.encode(fileResult.source)),
+          (hash) => [file, hash] as const,
+        ),
+      { concurrency: SOURCE_HASH_CONCURRENCY },
+    ),
+  )
+})
 
 const survivorLocationOf = (mutant: PriorReportMutant) => ({
   start: {
@@ -159,13 +170,17 @@ const readSourceFile = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissionReadSource
   )
 })
 
-const SOURCE_HASH_CONCURRENCY = 24
-
 const currentSourceHashesFor = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissionHashSources.name)(
   function*(files: readonly string[]) {
+    const digest = yield* Digest.Digest
     const pairs = yield* Effect.forEach(
       files,
-      (file) => Effect.map(readSourceFile(file), (content): readonly [string, string] => [file, hashContent(content)]),
+      (file) =>
+        Effect.gen(function*() {
+          const content = yield* readSourceFile(file)
+          const hash = yield* digest.digestHex(Digest.sha256, encoder.encode(content))
+          return [file, hash] as const
+        }),
       { concurrency: SOURCE_HASH_CONCURRENCY },
     )
     return Object.fromEntries(pairs)
@@ -177,53 +192,58 @@ export type SurvivorsRaw = typeof AdmitSurvivorsRunCommand.Encoded & {
   readonly priorReportPath: string
 }
 
-const survivorsRawOf = (input: {
+const survivorsRawOf = Effect.fnUntraced(function*(input: {
   readonly read: PriorReportRead
   readonly resolvedOptions: Options.StrykerOptions
   readonly priorReportPath: string
   readonly basePath: string
   readonly sourceContentHashes: Record<string, string>
-}) => {
+}) {
   const { read, resolvedOptions, priorReportPath, basePath, sourceContentHashes } = input
   const relativize: RelativizeFileName = (fileName) => relativeNormalizedFileName(fileName, basePath)
   const resolveAbsolutePath = resolveAbsolutePathOf(basePath)
-  return Boolean.match(read.found, {
+  const prior = yield* Boolean.match(read.found, {
     onFalse: () =>
-      Effect.succeed<SurvivorsRaw>({
-        currentConfig: resolvedOptions,
-        frameworkVersion: StrykerPackage.version,
-        priorReport: undefined,
-        priorSourceHashes: {},
-        priorSurvivors: [],
-        sourceContentHashes,
-        resolvedOptions,
-        priorReportPath,
-      }),
+      Effect.succeed(
+        Option.none<{ readonly document: PriorReportDocument; readonly hashes: Record<string, string> }>(),
+      ),
     onTrue: () =>
-      Effect.fromResult(Result.match(S.decodeUnknownResult(PriorReportDocument)(read.raw), {
-        onFailure: (error) => Result.fail(error),
-        onSuccess: (document) =>
-          Result.succeed<SurvivorsRaw>({
-            currentConfig: resolvedOptions,
-            frameworkVersion: StrykerPackage.version,
-            priorReport: {
-              config: Option.getOrElse(Option.fromNullishOr(document.config), () => EMPTY_CONFIG),
-              frameworkVersion: Option.getOrUndefined(
-                Option.flatMap(
-                  Option.fromNullishOr(document.framework),
-                  (framework) => Option.fromNullishOr(framework.version),
-                ),
-              ),
-            },
-            priorSourceHashes: priorSourceHashes(document, hashContent),
-            priorSurvivors: extractSurvivors(document, resolveAbsolutePath, relativize),
-            sourceContentHashes,
-            resolvedOptions,
-            priorReportPath,
-          }),
-      })),
+      Effect.gen(function*() {
+        const document = yield* S.decodeUnknownEffect(PriorReportDocument)(read.raw)
+        return Option.some({ document, hashes: yield* priorSourceHashesOf(document) })
+      }),
   })
-}
+  return Option.match(prior, {
+    onNone: (): SurvivorsRaw => ({
+      currentConfig: resolvedOptions,
+      frameworkVersion: StrykerPackage.version,
+      priorReport: undefined,
+      priorSourceHashes: {},
+      priorSurvivors: [],
+      sourceContentHashes,
+      resolvedOptions,
+      priorReportPath,
+    }),
+    onSome: ({ document, hashes }): SurvivorsRaw => ({
+      currentConfig: resolvedOptions,
+      frameworkVersion: StrykerPackage.version,
+      priorReport: {
+        config: Option.getOrElse(Option.fromNullishOr(document.config), () => EMPTY_CONFIG),
+        frameworkVersion: Option.getOrUndefined(
+          Option.flatMap(
+            Option.fromNullishOr(document.framework),
+            (framework) => Option.fromNullishOr(framework.version),
+          ),
+        ),
+      },
+      priorSourceHashes: hashes,
+      priorSurvivors: extractSurvivors(document, resolveAbsolutePath, relativize),
+      sourceContentHashes,
+      resolvedOptions,
+      priorReportPath,
+    }),
+  })
+})
 
 const readSurvivorsAdmission = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissionGather.name)(
   function*(input: SurvivorsAdmissionInput) {

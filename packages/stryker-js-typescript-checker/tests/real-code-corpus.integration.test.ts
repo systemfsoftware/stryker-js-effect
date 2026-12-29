@@ -1,4 +1,4 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
 import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
@@ -7,6 +7,7 @@ import { CheckerRuntime, TypeScriptCheckerRuntime } from '@systemfsoftware/stryk
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Config from 'effect/Config'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as HashMap from 'effect/HashMap'
@@ -30,6 +31,7 @@ const FILE_AND_PATH = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
 const FILE_PORTS = Layer.mergeAll(
   FILE_AND_PATH,
+  NodeCrypto.layerDigest,
   NodeChildProcessSpawner.layer.pipe(Layer.provide(FILE_AND_PATH)),
 )
 
@@ -49,7 +51,7 @@ const TYPE_QUERY_VERSION = 2
 
 type ImporterCheck = 'always' | 'location-rule'
 
-type Ports = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+type Ports = Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 
 type Wire = Checker.CheckerMutantWire
 
@@ -93,7 +95,9 @@ const corpusDirectory = Effect.gen(function*() {
   return pathService.join(pathService.dirname(here), '__fixtures__', 'real-code-corpus')
 })
 
-const wiresOf = (directory: string): Effect.Effect<ReadonlyArray<Wire>, never, FileSystem.FileSystem | Path.Path> =>
+const wiresOf = (
+  directory: string,
+): Effect.Effect<ReadonlyArray<Wire>, never, Digest.Digest | FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const pathService = yield* Path.Path

@@ -10,6 +10,7 @@ import * as Result from 'effect/Result'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { NodeHost } from '../node-host.service.js'
 import { classifyShardChildExit, ClassifyShardChildExitCommand } from './classify-shard-child-exit.workflow.js'
 import { selectShard, SelectShardCommand, type ShardUnknown } from './select-shard.workflow.js'
 import {
@@ -33,8 +34,14 @@ export interface ShardRunInput {
   readonly basePath: string
 }
 
-const childArgsOf = (input: ShardRunInput, project: string, projectOut: string, path: Path.Path): readonly string[] => [
-  globalThis.process.argv[1] ?? '',
+const childArgsOf = (
+  input: ShardRunInput,
+  project: string,
+  projectOut: string,
+  path: Path.Path,
+  host: NodeHost['Service'],
+): readonly string[] => [
+  host.argv1,
   'run',
   '--plan',
   input.planFile,
@@ -90,7 +97,7 @@ export const runShard = (
 ): Effect.Effect<
   void,
   ShardUnknown | ShardChildFailed,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | NodeHost
 > =>
   Effect.gen(function*() {
     const selected = yield* Effect.fromResult(
@@ -99,6 +106,7 @@ export const runShard = (
     const path = yield* Path.Path
     const fs = yield* FileSystem.FileSystem
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const host = yield* NodeHost
     const outDir = path.resolve(
       input.basePath,
       input.out ?? path.join(input.planDirectory, SHARD_OUT_MARKER, String(selected.index)),
@@ -113,7 +121,7 @@ export const runShard = (
           yield* fs.makeDirectory(projectOut, { recursive: true })
           yield* seedIncremental(path, fs, projectDir, projectOut)
           const handle = yield* spawner.spawn(
-            ChildProcess.make(globalThis.process.execPath, childArgsOf(input, project.project, projectOut, path), {
+            ChildProcess.make(host.execPath, childArgsOf(input, project.project, projectOut, path, host), {
               cwd: projectDir,
               stdin: 'ignore',
               stdout: 'ignore',
