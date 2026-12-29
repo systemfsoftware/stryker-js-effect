@@ -103,6 +103,7 @@
           "apps/stryker-js/src/IncrementalDiff.schema.ts",
           "apps/stryker-js/src/IncrementalReport.schema.ts",
           "apps/stryker-js/src/MutantCost.schema.ts",
+          "apps/stryker-js/src/Run.schema.ts",
           "apps/stryker-js/src/RunOutcomeCommand.schema.ts",
           "apps/stryker-js/src/core/**",
           "apps/stryker-js/src/engine-identity.schema.ts",

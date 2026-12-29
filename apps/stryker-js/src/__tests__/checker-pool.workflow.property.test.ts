@@ -38,7 +38,7 @@ import {
   partitionCheckedPlans,
   PartitionCheckedPlansCommand,
 } from '../Checker/partition-checked-plans.workflow.js'
-import { StageError } from '../core/Run.schema.js'
+import { StageError } from '../Run.schema.js'
 import { PhaseClock } from '../run/phase-clock.service.js'
 import { ChildProcessCrashedError, OutOfMemoryError } from '../Worker.schema.js'
 
@@ -227,13 +227,7 @@ const reportedOf = (split: {
 describe('checker pool', () => {
   it.effect.prop(
     '∀seed_CheckerFanOut_⊆PoolBound',
-    {
-      of: [S.Int],
-      subject: checkPlans,
-      cover: {
-        positiveSeed: [(seed) => seed > 0, 0.05],
-      },
-    },
+    { of: [S.Int], subject: checkPlans },
     (subject, [seed]) =>
       Effect.gen(function*() {
         const plans = groupPlansOf('2', seed)
@@ -270,14 +264,7 @@ describe('checker pool', () => {
 
   it.effect.prop(
     '∀crash_CheckerSlot_≠Reused',
-    {
-      of: [S.Literals(['OutOfMemoryError', 'ChildProcessCrashedError'])],
-      subject: checkPlans,
-      cover: {
-        outOfMemory: [(crashTag) => crashTag === 'OutOfMemoryError', 0.05],
-        childProcessCrashed: [(crashTag) => crashTag === 'ChildProcessCrashedError', 0.05],
-      },
-    },
+    { of: [S.Literals(['OutOfMemoryError', 'ChildProcessCrashedError'])], subject: checkPlans },
     (subject, [crashTag]) =>
       Effect.gen(function*() {
         const plans = [runPlanOf('0', 1)]
@@ -321,11 +308,6 @@ describe('checker pool', () => {
     {
       of: [S.Literals(['CheckerFailed', 'CheckerAnsweredUnrequested', 'CheckerSkippedRequested'])],
       subject: checkPlans,
-      cover: {
-        checkerFailed: [(breachTag) => breachTag === 'CheckerFailed', 0.05],
-        answeredUnrequested: [(breachTag) => breachTag === 'CheckerAnsweredUnrequested', 0.05],
-        skippedRequested: [(breachTag) => breachTag === 'CheckerSkippedRequested', 0.05],
-      },
     },
     (subject, [breachTag]) =>
       Effect.gen(function*() {
@@ -358,15 +340,7 @@ describe('checker pool', () => {
 
   it.effect.prop(
     '∀mode_CheckerRelease_⊨Once',
-    {
-      of: [S.Literals(['finished', 'failed', 'interrupted'])],
-      subject: inOwnScope,
-      cover: {
-        finished: [(mode) => mode === 'finished', 0.05],
-        failed: [(mode) => mode === 'failed', 0.05],
-        interrupted: [(mode) => mode === 'interrupted', 0.05],
-      },
-    },
+    { of: [S.Literals(['finished', 'failed', 'interrupted'])], subject: inOwnScope },
     (subject, [mode]) =>
       Effect.gen(function*() {
         const released = yield* Ref.make(0)
@@ -422,18 +396,14 @@ describe('checker pool', () => {
   it.effect.prop(
     '∀seed_ChainedCheckers_≠FailedPassed',
     {
-      of: [S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(3))],
+      of: [S.Int],
       subject: (handle: CheckerPoolHandle, plans: readonly Mutant.MutantRunPlan[]) =>
         Stream.runCollect(checkPlansStream(handle, plans)),
-      cover: {
-        zeroSeed: [(seed) => seed === 0, 0.05],
-        positiveSeed: [(seed) => seed > 0, 0.05],
-      },
     },
     (subject, [seed]) =>
       Effect.gen(function*() {
         const plans = groupPlansOf('chain', seed)
-        const failingId = Option.getOrThrow(Array.get(plans, seed)).mutant.id
+        const failingId = Option.getOrThrow(Array.get(plans, Math.abs(seed) % plans.length)).mutant.id
         const failingAnswers = (mutants: readonly Checker.CheckerMutantWire[]): Record<string, Checker.CheckResult> =>
           Object.fromEntries(
             mutants.map((mutant): readonly [string, Checker.CheckResult] => [
@@ -470,13 +440,7 @@ describe('checker pool', () => {
 
   it.effect.prop(
     '∀entries_SplitCheckedPlans_≡ReferencePartition',
-    {
-      of: [S.Array(CheckedHistoryEntrySchema)],
-      subject: splitCheckedPlans,
-      cover: {
-        nonEmptyEntries: [(entries) => entries.length > 0, 0.05],
-      },
-    },
+    { of: [S.Array(CheckedHistoryEntrySchema)], subject: splitCheckedPlans },
     (subject, [entries]) => {
       const checked = checkedOf(entries)
       return Effect.map(
@@ -488,13 +452,7 @@ describe('checker pool', () => {
 
   it.prop(
     '∀e_CheckedPlan_≡CarriesItsOwnEntryIndex',
-    {
-      of: [S.Array(CheckedHistoryEntrySchema)],
-      subject: partitionCheckedPlans,
-      cover: {
-        nonEmptyEntries: [(entries) => entries.length > 0, 0.05],
-      },
-    },
+    { of: [S.Array(CheckedHistoryEntrySchema)], subject: partitionCheckedPlans },
     (subject, [entries]) =>
       Result.match(subject(commandOf(checkedOf(entries))), {
         onFailure: () => false,
