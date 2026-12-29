@@ -2,26 +2,18 @@ import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/ef
 import { Engine } from '@systemfsoftware/stryker-js'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import type * as Scope from 'effect/Scope'
 import { type CliOutcome, runCli } from './__fixtures__/cli-project.fixture.js'
 import { copyTemplate } from './__fixtures__/fixture-store.js'
-import {
-  CONFIG,
-  configOf,
-  decodePlan,
-  encodePlan,
-  singleShardPlanOf,
-  SOURCE,
-} from './__fixtures__/shard-cli.fixture.js'
+import { configOf } from './__fixtures__/shard-cli.fixture.js'
 
 const Feature = makeFeature({ it })
 
-const PROJECTS = ['first', 'second'] as const
+const _PROJECTS = ['first', 'second'] as const
 
-const CONSUMER_PACKAGE = '{ "name": "shard-run-consumer", "type": "module", "private": true }\n'
+const _CONSUMER_PACKAGE = '{ "name": "shard-run-consumer", "type": "module", "private": true }\n'
 
 const STREAM_FILE = 'mutation-stream.jsonl'
 const INCREMENTAL_FILE = 'stryker-incremental.json'

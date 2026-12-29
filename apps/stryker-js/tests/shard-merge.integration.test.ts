@@ -22,7 +22,7 @@ const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const CONSUMER_PACKAGE = '{ "name": "shard-merge-consumer", "type": "module", "private": true }\n'
+const _CONSUMER_PACKAGE = '{ "name": "shard-merge-consumer", "type": "module", "private": true }\n'
 
 const configOf = (thresholds: string): string =>
   `export default {
@@ -109,7 +109,7 @@ const verdictsOfReport = (text: string): readonly Verdict[] =>
       ),
   })
 
-const subsumedPairsOf = (text: string): readonly string[] =>
+const _subsumedPairsOf = (text: string): readonly string[] =>
   testedOfStream(text).flatMap((tested) =>
     S.is(Mutant.Subsumed)(tested.subsumption) ? [tested.id, tested.subsumption.dominators[0]] : []
   )
@@ -161,6 +161,7 @@ const prepareFixture = (
     const root = yield* copyTemplate(
       unshardedExitCode === 0 ? 'shard-merge/default' : 'shard-merge/breaking',
     )
+    yield* Effect.addFinalizer(() => Effect.ignore(fs.remove(root, { recursive: true, force: true })))
     const stream = yield* fs.readFileString(path.join(root, 'reports', 'mutation-stream.jsonl'))
     const unsharded = verdictsOfStream(stream)
     const ids = Arr.sort(Arr.dedupe(unsharded.map((verdict) => verdict.id)), Order.String)

@@ -19,7 +19,7 @@ const Feature = makeFeature({ it })
 
 const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
 
 const CHECKER_PLUGIN = new URL('./__fixtures__/subsumption-checker/index.mjs', import.meta.url).href
 const COMPILE_ERROR_CHECKER_PLUGIN = new URL('./__fixtures__/subsumption-checker/compile-error.mjs', import.meta.url)

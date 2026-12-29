@@ -9,7 +9,6 @@ import * as Fiber from 'effect/Fiber'
 import * as FileSystem from 'effect/FileSystem'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
-import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as Ref from 'effect/Ref'
 import * as Result from 'effect/Result'
@@ -36,7 +35,7 @@ import {
 const Feature = makeFeature({ it })
 
 const TARGET_FILE = 'src/mäth.js'
-const TARGET_SOURCE = [
+const _TARGET_SOURCE = [
   'export const add = (left, right) => left + right',
   '',
   "export const label = 'héllo'",
@@ -53,7 +52,7 @@ const LINE_WAIT = '60 seconds'
 const PROBE_WAIT = '30 seconds'
 const LOOPBACK_HOSTS: ReadonlyArray<string> = ['127.0.0.1', '::1', 'localhost']
 
-const CONFIG = `export default {
+const _CONFIG = `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
   mutate: ['${TARGET_FILE}'],

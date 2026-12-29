@@ -16,9 +16,9 @@ const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const CONSUMER_PACKAGE = '{ "name": "refuse-local-consumer", "type": "module", "private": true }\n'
+const _CONSUMER_PACKAGE = '{ "name": "refuse-local-consumer", "type": "module", "private": true }\n'
 
-const CONFIG = `export default {
+const _CONFIG = `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
   mutate: ['src/**/*.js'],

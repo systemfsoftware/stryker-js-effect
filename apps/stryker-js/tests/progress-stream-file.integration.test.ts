@@ -97,7 +97,7 @@ const THROWING_CONFIG = "throw new Error('the config cannot be loaded')\n"
 
 const INVALID_STREAM_CONFIG = configNaming('__STREAM__').replace("'__STREAM__'", 'null')
 
-const SOURCE = 'export const add = (left: number, right: number): number => left + right\n'
+const _SOURCE = 'export const add = (left: number, right: number): number => left + right\n'
 
 const RUN = ['run', '--json']
 

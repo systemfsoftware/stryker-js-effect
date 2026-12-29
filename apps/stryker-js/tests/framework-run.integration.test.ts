@@ -25,7 +25,7 @@ const installedUrlOf = (directory: string, entry: string): string =>
 
 const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
 
 interface Workspace {
   readonly directory: string

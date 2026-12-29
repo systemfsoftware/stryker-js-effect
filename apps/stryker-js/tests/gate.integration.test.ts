@@ -14,7 +14,7 @@ import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
 const REPORT_FILE = 'reports/mutation/mutation.json'
@@ -32,9 +32,9 @@ const PENDING_TWO = '6f6f6f6f6f6f6f6f'
 const KILLED_ONE = '7a7a7a7a7a7a7a7a'
 const SURVIVED_ONE = '8b8b8b8b8b8b8b8b'
 
-const CONSUMER_PACKAGE = '{ "name": "gate-consumer", "type": "module", "private": true }\n'
+const _CONSUMER_PACKAGE = '{ "name": "gate-consumer", "type": "module", "private": true }\n'
 
-const CONFIG = `export default {
+const _CONFIG = `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
   mutate: ['src/**/*.js'],

@@ -27,11 +27,11 @@ const PROJECT_STREAM_FILE = 'reports/mutation-stream.jsonl'
 
 const ROOT_STREAM_FILE = 'reports/mutation-stream.jsonl'
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
 
-const PARTICIPANT = '{ "type": "commonjs" }\n'
+const _PARTICIPANT = '{ "type": "commonjs" }\n'
 
-const CONFIG = `export default {
+const _CONFIG = `export default {
   testRunner: 'vm',
   testFiles: ['test/**/*.mjs'],
   mutate: ['src/**/*.js'],
@@ -46,7 +46,7 @@ const CONFIG = `export default {
 }
 `
 
-const ALPHA_SOURCE = [
+const _ALPHA_SOURCE = [
   'function add(left, right) {',
   '  return left + right;',
   '}',
@@ -59,7 +59,7 @@ const ALPHA_SOURCE = [
   '',
 ].join('\n')
 
-const BETA_SOURCE = [
+const _BETA_SOURCE = [
   'function double(value) {',
   '  return value * 2;',
   '}',
@@ -68,7 +68,7 @@ const BETA_SOURCE = [
   '',
 ].join('\n')
 
-const ALPHA_TEST = [
+const _ALPHA_TEST = [
   "import { expect, test } from 'vitest'",
   "import alpha from '../src/alpha.js'",
   '',
@@ -82,7 +82,7 @@ const ALPHA_TEST = [
   '',
 ].join('\n')
 
-const BETA_TEST = [
+const _BETA_TEST = [
   "import { expect, test } from 'vitest'",
   "import beta from '../src/beta.js'",
   '',

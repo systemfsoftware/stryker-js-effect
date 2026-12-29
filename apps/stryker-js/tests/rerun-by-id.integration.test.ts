@@ -18,16 +18,16 @@ import { ErrorEnvelope, ReportSurvivors, ReproducerList } from './__fixtures__/r
 
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
 const REPORT_FILE = 'reports/mutation/mutation.json'
 const REPRODUCERS_FILE = 'reports/mutation/reproducers.json'
 const UNKNOWN_ID = 'deadbeefdeadbeef'
 
-const CONSUMER_PACKAGE = '{ "name": "rerun-consumer", "type": "module", "private": true }\n'
+const _CONSUMER_PACKAGE = '{ "name": "rerun-consumer", "type": "module", "private": true }\n'
 
-const CONFIG = `export default {
+const _CONFIG = `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
   mutate: ['src/**/*.js'],
@@ -39,7 +39,7 @@ const CONFIG = `export default {
 }
 `
 
-const SOURCE = 'export const sum = (a, b) => a + b\n'
+const _SOURCE = 'export const sum = (a, b) => a + b\n'
 
 interface StrykerRun {
   readonly exitCode: number

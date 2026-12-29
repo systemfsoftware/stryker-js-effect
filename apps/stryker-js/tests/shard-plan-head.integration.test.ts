@@ -1,17 +1,15 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Engine } from '@systemfsoftware/stryker-js'
-import { ShardPlanDiffScoped } from '@systemfsoftware/stryker-js-cli-contract'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
-import * as S from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
 import { type CliOutcome, runCli } from './__fixtures__/cli-project.fixture.js'
 import { copyTemplate } from './__fixtures__/fixture-store.js'
 import { committerArgs, CONTRACT_GIT_IDENTITY, execGit, gitOutput, writeFile } from './__fixtures__/git-repo.fixture.js'
-import { CONFIG, decodePlan, encodePlan, singleShardPlanOf, SOURCE } from './__fixtures__/shard-cli.fixture.js'
+import { decodePlan } from './__fixtures__/shard-cli.fixture.js'
 
 const Feature = makeFeature({ it })
 
@@ -74,19 +72,19 @@ const NO_SCOPE_FILE = 'plan-v2-no-scope.json'
 
 const NO_HEAD_FILE = 'plan-v2-no-head.json'
 
-const VERSION_ONE_PLAN = JSON.stringify(
+const _VERSION_ONE_PLAN = JSON.stringify(
   { version: 1, targetSeconds: 1, shards: [], matrix: { include: [] } },
   null,
   2,
 )
 
-const NO_SCOPE_PLAN = JSON.stringify(
+const _NO_SCOPE_PLAN = JSON.stringify(
   { version: 2, targetSeconds: 1, shards: [], matrix: { include: [] } },
   null,
   2,
 )
 
-const NO_HEAD_PLAN = JSON.stringify(
+const _NO_HEAD_PLAN = JSON.stringify(
   {
     version: 2,
     scope: { _tag: 'DiffScoped', base: OTHER_BASE },

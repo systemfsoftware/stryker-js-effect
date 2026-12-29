@@ -18,7 +18,7 @@ const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const CONFIG = `export default {
+const _CONFIG = `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
   mutate: ['src/**/*.js'],
@@ -29,7 +29,7 @@ const CONFIG = `export default {
 }
 `
 
-const SOURCE = [
+const _SOURCE = [
   'export const add = (a, b) => a + b',
   'export const sub = (a, b) => a - b',
   'export const mul = (a, b) => a * b',

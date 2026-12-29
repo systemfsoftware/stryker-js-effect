@@ -1,4 +1,5 @@
-import { RunEvent, ShardPlan } from '@systemfsoftware/stryker-js-cli-contract'
+import { RunEvent, ShardPlan, ShardPlanDiffScoped } from '@systemfsoftware/stryker-js-cli-contract'
+import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as FileSystem from 'effect/FileSystem'
@@ -333,9 +334,11 @@ const shardPlanHeadTemplate = (targetName: string) =>
       shard.projects.flatMap((entry) => entry.mutants)
     )
     const scope = single.scope
-    const expectedEmpty = scope._tag === 'DiffScoped' && scheduled.length === 0
+    const expectedEmpty = S.is(ShardPlanDiffScoped)(scope) && scheduled.length === 0
     if (!expectedEmpty) {
-      yield* Effect.die(new Error(`the plan scoped from an uncommitted edit scheduled ${scheduled.length} mutants`))
+      return yield* Effect.die(
+        new Error(`the plan scoped from an uncommitted edit scheduled ${scheduled.length} mutants`),
+      )
     }
     yield* fs.writeFileString(
       path.join(root, SHARD_PLAN_HEAD_STALE_DIFF),
@@ -379,13 +382,11 @@ const shardRunVerdictTemplate = Effect.gen(function*() {
   const root = path.join(templateRootPath(), name)
   const projects = ['proj-a', 'proj-b'] as const
   yield* writeTemplate(name, {
-    files: [
-      ...projects.flatMap((project): ProjectFiles[number][] => [
-        [`${project}/package.json`, '{ "name": "shard-run-consumer", "type": "module", "private": true }\n'],
-        [`${project}/stryker.config.mjs`, shardCliConfig(100)],
-        [`${project}/src/math.js`, SHARD_SOURCE],
-      ]),
-    ],
+    files: projects.flatMap((project): ProjectFiles[number][] => [
+      [`${project}/package.json`, '{ "name": "shard-run-consumer", "type": "module", "private": true }\n'],
+      [`${project}/stryker.config.mjs`, shardCliConfig(100)],
+      [`${project}/src/math.js`, SHARD_SOURCE],
+    ]),
   })
   const planned = yield* strykerRun(root, [
     'plan',
@@ -421,7 +422,7 @@ const shardMergeTemplate = (name: string, config: string, expectedExitCode: numb
     })
     const ran = yield* strykerRun(root, ['run'])
     if (ran.exitCode !== expectedExitCode) {
-      yield* Effect.die(
+      return yield* Effect.die(
         new Error(`shard merge unsharded run exited ${ran.exitCode}, expected ${expectedExitCode}: ${ran.output}`),
       )
     }
@@ -429,16 +430,18 @@ const shardMergeTemplate = (name: string, config: string, expectedExitCode: numb
     const decodeTested = S.decodeUnknownOption(S.fromJsonString(RunEvent.RunMutantTested))
     const tested = stream.split('\n').flatMap((line) => {
       const decoded = decodeTested(line.trim())
-      return decoded._tag === 'Some' ? [decoded.value] : []
+      return Option.isSome(decoded) ? [decoded.value] : []
     })
-    const ids = Array.from(new Set(tested.map((entry) => entry.id))).sort()
+    const uniqueOf = (items: ReadonlyArray<string>): ReadonlyArray<string> =>
+      items.filter((item, index) => items.indexOf(item) === index)
+    const ids = [...uniqueOf(tested.map((entry) => entry.id))].sort()
     const half = Math.ceil(ids.length / 2)
     const subsumed = tested.flatMap((entry) =>
-      entry.subsumption !== null && entry.subsumption !== undefined && entry.subsumption._tag === 'Subsumed'
-        ? [entry.id, entry.subsumption.dominators[0] ?? '']
+      entry.subsumption !== null && S.is(Mutant.Subsumed)(entry.subsumption)
+        ? [entry.id, entry.subsumption.dominators[0]]
         : []
-    ).filter((id) => id.length > 0)
-    const first = Array.from(new Set([...subsumed, ...ids.slice(0, half)]))
+    )
+    const first = uniqueOf([...subsumed, ...ids.slice(0, half)])
     const second = ids.filter((id) => !first.includes(id))
     const plan: ShardPlan = {
       version: 2,

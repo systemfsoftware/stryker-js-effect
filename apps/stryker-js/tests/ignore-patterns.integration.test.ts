@@ -14,7 +14,7 @@ import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 
 const ALWAYS_IGNORED: ReadonlyArray<readonly [pattern: string, sample: string]> = [
   ['node_modules', 'node_modules/left-pad/index.js'],
@@ -70,7 +70,7 @@ const CONFIG = `export default {
 }
 `
 
-const PROJECT: ProjectFiles = [
+const _PROJECT: ProjectFiles = [
   ['package.json', '{ "name": "ignore-consumer", "type": "module", "private": true }\n'],
   ['stryker.config.mjs', CONFIG],
   ['src/math.ts', 'export const add = (left: number, right: number): number => left + right\n'],

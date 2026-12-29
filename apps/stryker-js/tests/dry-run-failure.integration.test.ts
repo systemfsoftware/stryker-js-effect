@@ -23,11 +23,11 @@ const FIRST_FAILING_TEST = 'rejects a wrong sum of one and one'
 const SECOND_FAILING_TEST = 'rejects a wrong sum of two and two'
 const FAILING_TEST_NAMES = [FIRST_FAILING_TEST, SECOND_FAILING_TEST]
 
-const SOURCE_FILE = 'src/math.ts'
-const SOURCE_CONTENT = 'export const add = (left: number, right: number): number => left + right\n'
+const _SOURCE_FILE = 'src/math.ts'
+const _SOURCE_CONTENT = 'export const add = (left: number, right: number): number => left + right\n'
 
-const TEST_FILE = 'test/math.test.mjs'
-const TEST_CONTENT = [
+const _TEST_FILE = 'test/math.test.mjs'
+const _TEST_CONTENT = [
   "import { expect, test } from 'vitest'",
   "import { add } from '../src/math.ts'",
   '',

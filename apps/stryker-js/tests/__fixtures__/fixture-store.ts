@@ -1,7 +1,14 @@
+import { inject } from '@systemfsoftware/vitest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+
+declare module 'vitest' {
+  interface ProvidedContext {
+    readonly fixtureRoot: string
+  }
+}
 
 export const PACKAGE_ROOT = decodeURIComponent(new URL('../../', import.meta.url).pathname).replace(/\/$/, '')
 
@@ -13,9 +20,13 @@ export const RELEASED_CLI = decodeURIComponent(
   new URL('../../node_modules/@systemfsoftware/stryker-js/dist/main.mjs', import.meta.url).pathname,
 )
 
-export const FIXTURE_ROOT_ENV = 'STRYKER_JS_FIXTURE_ROOT'
-
 export const FIXTURE_ROOT_TOKEN = '__STRYKER_FIXTURE_ROOT__'
+
+let fixtureRootOverride: string | undefined
+
+export const setFixtureRoot = (root: string): void => {
+  fixtureRootOverride = root
+}
 
 export type ProjectFiles = ReadonlyArray<readonly [string, string]>
 
@@ -36,9 +47,10 @@ export const filesKeyOf = (files: ProjectFiles): string => {
 }
 
 export const fixtureRootPath = (): string => {
-  const root = globalThis.process.env[FIXTURE_ROOT_ENV]
-  if (root === undefined || root.length === 0) {
-    throw new Error(`${FIXTURE_ROOT_ENV} is unset; start the suite through the vitest global setup`)
+  if (fixtureRootOverride !== undefined) return fixtureRootOverride
+  const root = inject('fixtureRoot')
+  if (root.length === 0) {
+    throw new Error('fixtureRoot is unset; start the suite through the vitest global setup')
   }
   return root
 }
@@ -97,7 +109,7 @@ const copyFileWithRewrite = (
     })
   }).pipe(Effect.orDie)
 
-export const copyDirectory = (
+const copyDirectoryImpl = (
   from: string,
   to: string,
   rewrite?: CopyRewrite,
@@ -118,7 +130,7 @@ export const copyDirectory = (
             const linkTarget = yield* fs.readLink(source).pipe(Effect.orDie)
             yield* fs.symlink(linkTarget, target).pipe(Effect.orDie)
           } else if (info.type === 'Directory') {
-            yield* copyDirectory(source, target, rewrite)
+            yield* copyDirectoryImpl(source, target, rewrite)
           } else {
             yield* copyFileWithRewrite(source, target, rewrite)
           }
@@ -127,47 +139,57 @@ export const copyDirectory = (
     )
   }).pipe(Effect.orDie)
 
-export const copyTemplate = (
+export const copyDirectory = Effect.fnUntraced(function*(
+  from: string,
+  to: string,
+  rewrite?: CopyRewrite,
+) {
+  yield* copyDirectoryImpl(from, to, rewrite)
+})
+
+export const copyTemplate = Effect.fnUntraced(function*(
   name: string,
   prefix = `stryker-${name.replaceAll('/', '-')}-`,
-): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
+) {
+  return yield* Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const root = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix }))
+    const path = yield* Path.Path
+    const workRoot = path.join(fixtureRootPath(), 'work')
+    yield* fs.makeDirectory(workRoot, { recursive: true })
+    const root = yield* fs.realPath(yield* fs.makeTempDirectory({ directory: workRoot, prefix }))
     const from = templatePath(name)
     yield* copyDirectory(from, root, { from, to: root })
     return root
   }).pipe(Effect.orDie)
+})
 
-export const copyTemplateInto = (
-  name: string,
-  target: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
+export const copyTemplateInto = Effect.fnUntraced(function*(name: string, target: string) {
+  yield* Effect.gen(function*() {
     const from = templatePath(name)
     yield* copyDirectory(from, target, { from, to: target })
   }).pipe(Effect.orDie)
+})
 
-export const copySavedDirectory = (
-  from: string,
-  to: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> => copyDirectory(from, to, { from, to })
+export const copySavedDirectory = Effect.fnUntraced(function*(from: string, to: string) {
+  yield* copyDirectory(from, to, { from, to })
+})
 
-export const copyFirstRunProject = (
-  name: string,
-): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
+export const copyFirstRunProject = Effect.fnUntraced(function*(name: string) {
+  return yield* Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const root = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: `stryker-first-${name}-` }))
+    const path = yield* Path.Path
+    const workRoot = path.join(fixtureRootPath(), 'work')
+    yield* fs.makeDirectory(workRoot, { recursive: true })
+    const root = yield* fs.realPath(
+      yield* fs.makeTempDirectory({ directory: workRoot, prefix: `stryker-first-${name}-` }),
+    )
     yield* copySavedDirectory(firstRunProjectPath(name), root)
     return root
   }).pipe(Effect.orDie)
+})
 
-export const writeFilesTo = (
-  root: string,
-  files: ProjectFiles,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
+export const writeFilesTo = Effect.fnUntraced(function*(root: string, files: ProjectFiles) {
+  yield* Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     yield* Effect.forEach(
@@ -181,18 +203,17 @@ export const writeFilesTo = (
       { discard: true },
     )
   }).pipe(Effect.orDie)
+})
 
-export const writeFileMapTo = (
+export const writeFileMapTo = Effect.fnUntraced(function*(
   root: string,
   files: Readonly<Record<string, string>>,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> => writeFilesTo(root, Object.entries(files))
+) {
+  yield* writeFilesTo(root, Object.entries(files))
+})
 
-export const replaceInTree = (
-  root: string,
-  from: string,
-  to: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
+export const replaceInTree = Effect.fnUntraced(function*(root: string, from: string, to: string) {
+  yield* Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const walk = (directory: string): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
@@ -223,3 +244,4 @@ export const replaceInTree = (
       }).pipe(Effect.orDie)
     yield* walk(root)
   }).pipe(Effect.orDie)
+})

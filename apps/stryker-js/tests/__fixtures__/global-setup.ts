@@ -1,9 +1,10 @@
 import { NodeServices } from '@effect/platform-node'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import type { TestProject } from 'vitest/node'
 
 import { bakeFirstRuns } from './first-runs.js'
-import { BUILT_CLI, FIXTURE_ROOT_ENV } from './fixture-store.js'
+import { BUILT_CLI, setFixtureRoot } from './fixture-store.js'
 import { buildTemplates } from './templates.js'
 
 const nodeLayer = NodeServices.layer
@@ -17,9 +18,10 @@ const makeRoot: Effect.Effect<string, never, FileSystem.FileSystem> = Effect.gen
   return yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-js-fixtures-' }))
 }).pipe(Effect.orDie)
 
-export default async function setup(): Promise<() => Promise<void>> {
+export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const root = await Effect.runPromise(makeRoot.pipe(Effect.provide(nodeLayer)))
-  globalThis.process.env[FIXTURE_ROOT_ENV] = root
+  setFixtureRoot(root)
+  project.provide('fixtureRoot', root)
   await Effect.runPromise(
     Effect.gen(function*() {
       yield* buildTemplates

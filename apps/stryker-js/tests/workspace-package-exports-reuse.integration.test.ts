@@ -19,7 +19,7 @@ const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
 
 const CLOSURE_ONLY_RUNNER_PLUGIN = new URL('./__fixtures__/closure-only-runner/index.mjs', import.meta.url).href
 
@@ -43,7 +43,7 @@ const configOf = (runner: string): string =>
 }
 `
 
-const SOURCE = 'export const add = (left, right) => left + right\n'
+const _SOURCE = 'export const add = (left, right) => left + right\n'
 
 const TEST = [
   "import { expect, test } from 'vitest'",

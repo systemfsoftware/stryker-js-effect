@@ -167,7 +167,7 @@ const ZERO_REFUSALS = {
   decidedPerRun: 0,
 }
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/\/$/, '')
 
 const VM_PACKAGE_SOURCE = '{ "type": "commonjs" }\n'
 

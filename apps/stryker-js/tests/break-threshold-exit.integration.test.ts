@@ -15,16 +15,16 @@ import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const SOURCE = `export const add = (a, b) => a + b
+const _SOURCE = `export const add = (a, b) => a + b
 export const isPositive = (n) => n > 0
 `
 
-const CONSUMER_PACKAGE = '{ "name": "break-threshold-consumer", "type": "module", "private": true }\n'
+const _CONSUMER_PACKAGE = '{ "name": "break-threshold-consumer", "type": "module", "private": true }\n'
 
-const configWithBreak = (breakThreshold: number | null) =>
+const _configWithBreak = (breakThreshold: number | null) =>
   `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },

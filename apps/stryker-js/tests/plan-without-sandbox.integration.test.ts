@@ -20,9 +20,9 @@ const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const CONSUMER_PACKAGE = '{ "name": "plan-without-sandbox-consumer", "type": "module", "private": true }\n'
+const _CONSUMER_PACKAGE = '{ "name": "plan-without-sandbox-consumer", "type": "module", "private": true }\n'
 
-const CONFIG = `export default {
+const _CONFIG = `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
   mutate: ['src/**/*.js'],
@@ -40,7 +40,7 @@ const MUTABLE_SOURCES: readonly string[] = [
   '(a, b) => `${a}-${b}`',
 ]
 
-const sourceOf = (index: number): string =>
+const _sourceOf = (index: number): string =>
   MUTABLE_SOURCES.map((expression, fn) => `export const fn${index}_${fn} = ${expression}\n`).join('')
 
 interface ExecOutcome {

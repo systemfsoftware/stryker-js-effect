@@ -16,11 +16,11 @@ import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const CONSUMER_PACKAGE = '{ "name": "audit-consumer", "type": "module", "private": true }\n'
-const CONFIG = `export default {
+const _CONSUMER_PACKAGE = '{ "name": "audit-consumer", "type": "module", "private": true }\n'
+const _CONFIG = `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
   mutate: ['src/**/*.js'],

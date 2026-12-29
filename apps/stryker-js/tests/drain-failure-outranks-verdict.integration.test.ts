@@ -16,19 +16,19 @@ import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
-const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
+const _PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 const REFUSING_REPORTER_PLUGIN = new URL('./__fixtures__/refusing-reporter/index.mjs', import.meta.url).href
 
-const SOURCE = `export const add = (a, b) => a + b
+const _SOURCE = `export const add = (a, b) => a + b
 export const isPositive = (n) => n > 0
 `
 
-const CONSUMER_PACKAGE = '{ "name": "drain-failure-consumer", "type": "module", "private": true }\n'
+const _CONSUMER_PACKAGE = '{ "name": "drain-failure-consumer", "type": "module", "private": true }\n'
 
 const BREAK_THRESHOLD = 100
 
-const configReportingTo = (reporters: ReadonlyArray<string>) =>
+const _configReportingTo = (reporters: ReadonlyArray<string>) =>
   `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },

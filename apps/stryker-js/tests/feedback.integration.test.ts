@@ -27,7 +27,7 @@ const TARGET_FILE = 'src/sum.js'
 const UNKNOWN = 'ffffffffffffffff'
 const REASON = 'the guard is load-bearing'
 
-const CONFIG = `export default {
+const _CONFIG = `export default {
   testRunner: 'command',
   commandRunner: { command: 'true' },
   mutate: ['${TARGET_FILE}'],

@@ -15,6 +15,7 @@ import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
+import { BakedFirstRunMeta } from './__fixtures__/compile-error-reuse.schema.js'
 import { copyFirstRunProject, copyTemplate, firstRunMetaPath, writeFilesTo } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
@@ -392,13 +393,6 @@ interface TwoRuns {
   readonly second: ReuseObservation
 }
 
-const BakedFirstRunMeta = S.Struct({
-  exitSuccess: S.Boolean,
-  reuseJson: S.NullOr(S.String),
-  testRunnerStartups: S.Number,
-  dryRunTestRunners: S.Number,
-})
-
 const bakedFirstObservation = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
@@ -412,8 +406,8 @@ const bakedFirstObservation = (workspace: Workspace): Effect.Effect<ReuseObserva
     )
     return {
       exit: meta.exitSuccess
-        ? Exit.succeed(undefined as unknown as Engine.MutationTestDone)
-        : Exit.fail(undefined as unknown as Engine.StageError),
+        ? Exit.succeed({ results: [], verdict: null } satisfies Engine.MutationTestDone)
+        : Exit.die(new Error('the baked compile-error first run failed')),
       reuse,
       mutants: rowsOf(incrementalText),
       incrementalText,
