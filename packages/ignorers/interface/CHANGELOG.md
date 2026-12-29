@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-ignorer-interface
 
+## 0.2.1
+
+### Patch Changes
+
+- Require `effect` 4.2.1 or newer.
+
 ## 0.2.0
 
 ### Minor Changes
