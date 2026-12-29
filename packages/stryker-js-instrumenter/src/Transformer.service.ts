@@ -1389,11 +1389,14 @@ const candidatesByNode = (
   prepared: ReadonlyMap<Node, readonly PreparedCandidate[]>,
   candidates: readonly MutableCandidate[],
 ): ReadonlyMap<Node, readonly MutableCandidate[]> => {
-  const byNode = new Map<Node, MutableCandidate[]>(
-    [...prepared.keys()].map((node) => [node, []] as const),
+  let offset = 0
+  return new Map(
+    [...prepared.entries()].map(([node, list]) => {
+      const bucket = candidates.slice(offset, offset + list.length)
+      offset += list.length
+      return [node, bucket] as const
+    }),
   )
-  for (const candidate of candidates) byNode.get(candidate.node)?.push(candidate)
-  return byNode
 }
 
 const digestCandidates = (
