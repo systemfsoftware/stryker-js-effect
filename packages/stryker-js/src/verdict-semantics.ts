@@ -1,5 +1,3 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
 import * as Effect from 'effect/Effect'
@@ -68,7 +66,8 @@ const LOCKFILE_NAMES: readonly string[] = [
 
 const NODE_MAJOR = globalThis.process.versions.node.split('.')[0] ?? ''
 
-export const sha256HexOf = (content: string): string => bytesToHex(sha256(utf8ToBytes(content)))
+export const sha256HexOf = (content: string): string =>
+  globalThis.process.getBuiltinModule('node:crypto').createHash('sha256').update(content).digest('hex')
 
 const isJsonObject = (value: Json): value is JsonObject => Match.record(value)
 
@@ -413,9 +412,9 @@ export const packageDigestOf = Effect.fnUntraced(function*(
     const declared = yield* Effect.forEach(manifest.files, (entry) => filesOfEntry(fs, pathService, root, entry))
     const files = Arr.sort(Arr.dedupe(declared.flat()), Order.String)
     const contents = yield* Effect.forEach(files, (file) => fs.readFile(pathService.join(root, file)))
-    const hash = sha256.create().update(utf8ToBytes(manifestText))
-    Arr.zip(files, contents).forEach(([file, bytes]) => hash.update(utf8ToBytes(`\u0000${file}\u0000`)).update(bytes))
-    return bytesToHex(hash.digest())
+    const hash = globalThis.process.getBuiltinModule('node:crypto').createHash('sha256').update(manifestText)
+    Arr.zip(files, contents).forEach(([file, bytes]) => hash.update(`\u0000${file}\u0000`).update(bytes))
+    return hash.digest('hex')
   }).pipe(Effect.mapError((cause) => EngineIdentityUnreadable.make({ manifest: manifestPath, cause })))
 })
 
@@ -535,8 +534,12 @@ if (import.meta.vitest !== void 0) {
 
   const FileStem = S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,7}$/u))
 
-  const sameBytes = (left: string, right: string): boolean =>
-    bytesToHex(utf8ToBytes(left)) === bytesToHex(utf8ToBytes(right))
+  const encoder = new TextEncoder()
+
+  const hexOfBytes = (text: string): string =>
+    Array.from(encoder.encode(text), (byte) => byte.toString(16).padStart(2, '0')).join('')
+
+  const sameBytes = (left: string, right: string): boolean => hexOfBytes(left) === hexOfBytes(right)
 
   it.effect.prop(
     '∀ss_String_≡ShippedBytesDecideThePackageDigest',
@@ -563,10 +566,13 @@ if (import.meta.vitest !== void 0) {
 
   it.effect.prop(
     '∀s_String_≡AnUnbuiltShippedDirectoryRefusesThePackageDigest',
-    { of: [S.String], subject: installedDigestOf },
-    (subject, [changelog]) =>
+    { of: [S.String, FileStem], subject: installedDigestOf },
+    (subject, [changelog, stem]) =>
       Effect.map(
-        Effect.all([subject([['CHANGELOG.md', changelog]]), subject([['CHANGELOG.md', changelog], [SHIPPED, '']])]),
+        Effect.all([
+          subject([['CHANGELOG.md', changelog]]),
+          subject([['CHANGELOG.md', changelog], [`dist/${stem}.mjs`, '']]),
+        ]),
         ([unbuilt, built]) => Option.isNone(unbuilt) && Option.isSome(built),
       ),
   )
