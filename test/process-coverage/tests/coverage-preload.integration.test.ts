@@ -7,7 +7,7 @@ import { describe, it } from '@systemfsoftware/vitest'
 import { Effect } from 'effect'
 import { build as tsdownBuild } from 'tsdown'
 
-import { COVERAGE_DIR_ENV, COVERAGE_PACKAGES_ENV, COVERAGE_ROOTS_ENV, type RawCoverageMap } from '../src/mod.js'
+import { COVERAGE_DIR_ENV, instrumentProduct, type RawCoverageMap } from '../src/mod.js'
 
 const PRELOAD = new URL('../dist/preload.mjs', import.meta.url).href
 
@@ -46,6 +46,9 @@ const writeFixture = async (root: string): Promise<{ readonly packageDir: string
     clean: false,
     logLevel: 'silent',
   })
+  await instrumentProduct({
+    packages: [{ bundleDirectory: packageDir, workspaceDirectory: packageDir }],
+  })
   const entry = join(distDir, 'sample.mjs')
   writeFileSync(join(packageDir, 'run.mjs'), `import { value } from './dist/sample.mjs'\nconsole.log(value)\n`)
   return { packageDir, entry }
@@ -59,13 +62,7 @@ const runChild = (
   const env: Record<string, string> = {
     PATH: process.env['PATH'] ?? '',
     HOME: process.env['HOME'] ?? '',
-    ...(withCoverage
-      ? {
-        [COVERAGE_DIR_ENV]: coverageDirectory,
-        [COVERAGE_ROOTS_ENV]: JSON.stringify([packageDir]),
-        [COVERAGE_PACKAGES_ENV]: JSON.stringify([{ name: '@example/coverage-fixture', dir: packageDir }]),
-      }
-      : {}),
+    ...(withCoverage ? { [COVERAGE_DIR_ENV]: coverageDirectory } : {}),
   }
   const stdout = execFileSync(process.execPath, [`--import=${PRELOAD}`, join(packageDir, 'run.mjs')], {
     cwd: packageDir,
@@ -126,5 +123,23 @@ describe('child-process coverage preload', () => {
       })
     )
     yield* expect(observed).toEqual({ stdout: '5', coverageFiles: [] })
+  })
+
+  it('leaves a bundle without a sourceMappingURL untouched', function*({ expect }) {
+    const observed = yield* Effect.promise(() =>
+      withTemporaryDirectory(async (root) => {
+        const packageDir = join(root, 'example')
+        const distDir = join(packageDir, 'dist')
+        mkdirSync(distDir, { recursive: true })
+        const entry = join(distDir, 'reexport.mjs')
+        const source = 'export {}\n'
+        writeFileSync(entry, source)
+        await instrumentProduct({
+          packages: [{ bundleDirectory: packageDir, workspaceDirectory: packageDir }],
+        })
+        return { source, after: readFileSync(entry, 'utf8') }
+      })
+    )
+    yield* expect(observed).toEqual({ source: 'export {}\n', after: 'export {}\n' })
   })
 })

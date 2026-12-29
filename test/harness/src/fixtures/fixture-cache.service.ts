@@ -20,14 +20,16 @@ import {
   resolvedManifestText,
   type WorkspaceCatalogs,
 } from '@systemfsoftware/stryker-oracle'
+import { coverageInstrumentationKey, instrumentProduct } from '@systemfsoftware/stryker-process-coverage'
 import type { RunWorkspace } from '../harness/run-workspace.js'
 import { cloneFixtureWorkspace } from '../harness/workspace-clone.js'
 import { fixturesDirectory, harnessPackageDirectory, repositoryRoot } from '../harness/workspace-paths.js'
-import type { BakeOutcome, FixtureKeys, WorkspacePackage } from './fixture-cache.schema.js'
+import type { BakeOutcome, FixtureKeys } from './fixture-cache.schema.js'
 import { FixtureKeys as FixtureKeysSchema } from './fixture-cache.schema.js'
 import {
   BuildArtifactsMissingFailure,
   CompositionMissingFailure,
+  CoverageInstrumentationFailure,
   ExitFailure,
   FixtureMissingFailure,
   type HarnessError,
@@ -74,6 +76,7 @@ const STEP_DEPLOY = 'compose the built stryker package with pnpm deploy'
 const STEP_STORE = 'read the pnpm store path'
 const STEP_INSTALL = 'install a fixture with npm ci'
 const STEP_LOCK = 'regenerate fixture locks'
+const COMPOSITION_READY_FILE = '.ready'
 
 const TREE_CONCURRENCY = 16
 const KEY_CONCURRENCY = 4
@@ -382,6 +385,8 @@ const compositionKeyOf = (
       Option.getOrElse(lock, () => new Uint8Array()),
       encodeChunk('\0workspace\0'),
       workspaceYaml,
+      encodeChunk('\0coverage-instrumentation\0'),
+      encodeChunk(coverageInstrumentationKey),
       encodeChunk('\0'),
     ]
     for (const pkg of closure) {
@@ -429,13 +434,17 @@ const assertBuiltArtifacts = (closure: ReadonlyArray<WorkspacePackageInfo>) =>
 const ensureComposition = (
   environment: BakeEnvironment,
   compositionKey: string,
+  closure: ReadonlyArray<WorkspacePackageInfo>,
 ): Effect.Effect<string, HarnessError, StagePlatform> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const compositionDir = path.join(environment.compositionCacheRoot, compositionKey)
     const cliEntry = path.join(compositionDir, 'node_modules', STRYKER_CLI_NAME, 'dist', 'main.mjs')
-    if (yield* fs.exists(cliEntry)) {
+    const readyMarker = path.join(compositionDir, COMPOSITION_READY_FILE)
+    const ready = yield* Effect.option(fs.readFileString(readyMarker))
+    const readyMatches = Option.exists(ready, (text) => text === coverageInstrumentationKey)
+    if (readyMatches && (yield* fs.exists(cliEntry))) {
       return compositionDir
     }
     yield* fs.remove(compositionDir, { recursive: true, force: true })
@@ -466,6 +475,20 @@ const ensureComposition = (
     if (!(yield* fs.exists(cliEntry))) {
       return yield* Effect.fail(new CompositionMissingFailure({ path: cliEntry }))
     }
+    const productPackages = closure
+      .filter((pkg) => pkg.name !== STRYKER_PACKAGE_NAME)
+      .map((pkg) => ({
+        bundleDirectory: path.join(compositionDir, 'node_modules', ...pkg.name.split('/')),
+        workspaceDirectory: pkg.dir,
+      }))
+    yield* Effect.tryPromise({
+      try: () => instrumentProduct({ packages: productPackages }),
+      catch: (cause) =>
+        new CoverageInstrumentationFailure({
+          detail: cause instanceof Error ? cause.message : String(cause),
+        }),
+    })
+    yield* fs.writeFileString(readyMarker, coverageInstrumentationKey)
     return compositionDir
   })
 
@@ -747,7 +770,7 @@ const bake = (environment: BakeEnvironment): Effect.Effect<BakeOutcome, HarnessE
     }
     yield* assertBuiltArtifacts(closure)
     const compositionKey = yield* compositionKeyOf(environment, closure)
-    const compositionDir = yield* ensureComposition(environment, compositionKey)
+    const compositionDir = yield* ensureComposition(environment, compositionKey, closure)
     const fixtureIds = yield* listFixtureIds(environment)
     const catalogs = yield* loadWorkspaceCatalogs(environment)
     const fixtureInputs = yield* fixtureInputsOf(environment, fixtureIds, catalogs)
@@ -769,17 +792,11 @@ const bake = (environment: BakeEnvironment): Effect.Effect<BakeOutcome, HarnessE
       yield* provisionMissing(environment, compositionDir, root, missing, catalogs)
     }
     const keys: FixtureKeys = Object.fromEntries(fixtures.map((fixture) => [fixture.fixtureId, fixture.key]))
-    const workspacePackages: ReadonlyArray<WorkspacePackage> = packages.map(({ name, dir }) => ({ name, dir }))
-    const coverageRoots = closure
-      .filter((pkg) => pkg.name !== STRYKER_PACKAGE_NAME)
-      .map((pkg) => path.join(compositionDir, 'node_modules', ...pkg.name.split('/')))
     return {
       root,
       keys,
       lease,
       compositionDir,
-      coverageRoots,
-      packages: workspacePackages,
     }
   })
 
@@ -840,8 +857,6 @@ export class BakedFixtureCache extends Context.Service<BakedFixtureCache, BakedF
   static readonly BAKED_ROOT_ENV = 'STRYKER_INTEGRATION_BAKED_ROOT'
   static readonly BAKED_KEYS_ENV = 'STRYKER_INTEGRATION_BAKED_KEYS'
   static readonly COMPOSITION_DIR_ENV = 'STRYKER_INTEGRATION_COMPOSITION_DIR'
-  static readonly PACKAGES_ENV = 'STRYKER_INTEGRATION_PACKAGES'
-  static readonly COVERAGE_ROOTS_ENV = 'STRYKER_COVERAGE_ROOTS'
 
   static readonly bakeProgram: Effect.Effect<BakeOutcome, HarnessError, BakePlatform> = Effect.flatMap(
     bakeEnvironment,

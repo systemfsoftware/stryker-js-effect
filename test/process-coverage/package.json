@@ -15,11 +15,6 @@
       "types": "./dist/global-setup.d.mts",
       "default": "./dist/global-setup.mjs"
     },
-    "./loader": {
-      "@systemfsoftware/source": "./src/loader.ts",
-      "types": "./dist/loader.d.mts",
-      "default": "./dist/loader.mjs"
-    },
     "./preload": {
       "@systemfsoftware/source": "./src/preload.ts",
       "types": "./dist/preload.d.mts",
@@ -109,10 +104,6 @@
       "./global-setup": {
         "types": "./dist/global-setup.d.mts",
         "default": "./dist/global-setup.mjs"
-      },
-      "./loader": {
-        "types": "./dist/loader.d.mts",
-        "default": "./dist/loader.mjs"
       },
       "./preload": {
         "types": "./dist/preload.d.mts",

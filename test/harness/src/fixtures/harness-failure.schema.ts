@@ -41,6 +41,16 @@ export class CompositionMissingFailure
   }
 }
 
+export class CoverageInstrumentationFailure
+  extends Schema.TaggedError<CoverageInstrumentationFailure>()('CoverageInstrumentationFailure', {
+    detail: Schema.String,
+  })
+{
+  override get message(): string {
+    return `instrumenting the composed product bundles failed: ${this.detail}`
+  }
+}
+
 export class SignaledFailure extends Schema.TaggedError<SignaledFailure>()('SignaledFailure', {
   step: Schema.String,
   detail: Schema.String,
@@ -62,6 +72,7 @@ export class WorkspaceReadFailure extends Schema.TaggedError<WorkspaceReadFailur
 export type HarnessFailure =
   | BuildArtifactsMissingFailure
   | CompositionMissingFailure
+  | CoverageInstrumentationFailure
   | ExitFailure
   | FixtureMissingFailure
   | MalformedFixtureManifest

@@ -2,8 +2,8 @@
 
 `@systemfsoftware/stryker-test-harness` holds the machinery shared by the host-process integration journeys:
 
-- fixture composition, installation and the content-addressed fixture cache
-- the CLI process runner that loads the Istanbul child-process coverage preload from `@systemfsoftware/stryker-process-coverage`
+- fixture composition, installation, the content-addressed fixture cache, and once-per-bake Istanbul instrumentation of the product bundles
+- the CLI process runner that loads the coverage preload from `@systemfsoftware/stryker-process-coverage` to write each child process's coverage file on exit
 - the in-process OTLP receiver and trace observation layer
 - shared journey fixtures for annotations, machine streams, run artifacts and TypeScript checker runs
 
