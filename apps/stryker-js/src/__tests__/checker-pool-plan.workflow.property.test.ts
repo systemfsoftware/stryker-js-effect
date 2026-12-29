@@ -177,19 +177,19 @@ describe('checker pool', () => {
         childProcessCrashed: [(tag) => tag === 'ChildProcessCrashedError', 0.05],
       },
     },
-    (subject, [crashTag]) =>
+    (subject, [firstCrashTag]) =>
       Effect.gen(function*() {
         const plans = [runPlanOf('0', 1)]
         const acquires = yield* Ref.make(0)
         const slotNumbers = yield* Ref.make<ReadonlyArray<number>>([])
-        const secondTag = crashTag === 'OutOfMemoryError' ? 'ChildProcessCrashedError' : 'OutOfMemoryError'
+        const secondTag = firstCrashTag === 'OutOfMemoryError' ? 'ChildProcessCrashedError' : 'OutOfMemoryError'
         const checkerServiceFor = (slot: number) =>
           checkerServiceOf({
             group: (_checkerName, mutants) => Effect.succeed(singletonGroups(mutants)),
             check: () =>
               Effect.andThen(
                 Ref.update(slotNumbers, (seen) => [...seen, slot]),
-                Effect.fail(crashOf(slot === 1 ? crashTag : secondTag)),
+                Effect.fail(crashOf(slot === 1 ? firstCrashTag : secondTag)),
               ),
           })
         const pool = yield* checkerSlotPoolOf(
@@ -207,7 +207,7 @@ describe('checker pool', () => {
         return crashVerdictOf({
           crashed: crashTagOf(crashed),
           crashedAgain: crashTagOf(crashedAgain),
-          crashTag,
+          crashTag: firstCrashTag,
           secondTag,
           highestSlot,
           acquiresGrew,
