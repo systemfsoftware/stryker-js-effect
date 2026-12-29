@@ -1,0 +1,10 @@
+{
+  "name": "run-agreement-fixture",
+  "private": true,
+  "type": "commonjs",
+  "devDependencies": {
+    "@systemfsoftware/effect-cell-types": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  }
+}

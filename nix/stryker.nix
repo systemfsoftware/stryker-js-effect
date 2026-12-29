@@ -10,7 +10,10 @@
 }:
 let
   composition = "@systemfsoftware/stryker-package";
-  cli = lib.importJSON (src + "/packages/stryker-js/package.json");
+  fallow = builtins.fromJSON (builtins.readFile (src + "/.fallowrc.json"));
+  strykerApp = builtins.head (builtins.filter (zone: zone.name == "app/stryker-js") fallow.boundaries.zones);
+  strykerAppDirectory = builtins.head (builtins.split "/src/" (builtins.head strykerApp.patterns));
+  cli = lib.importJSON (src + "/${strykerAppDirectory}/package.json");
 in
 stdenvNoCC.mkDerivation {
   pname = "stryker";

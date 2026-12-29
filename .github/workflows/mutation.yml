@@ -48,9 +48,11 @@ permissions:
 env:
   TARGET_SECONDS: 200
   MAX_SHARDS: 20
-  PROJECTS: packages/stryker-js,packages/stryker-js-typescript-checker,packages/stryker-js-vitest-runner,packages/stryker-js-instrumenter,packages/stryker-js-html-reporter
+  PROJECTS: apps/stryker-js,packages/stryker-js-typescript-checker,packages/stryker-js-vitest-runner,packages/stryker-js-instrumenter,packages/stryker-js-html-reporter
   PLAN: plan.json
-  INCREMENTAL_REPORTS: packages/**/reports/stryker-incremental.json
+  INCREMENTAL_REPORTS: |
+    apps/**/reports/stryker-incremental.json
+    packages/**/reports/stryker-incremental.json
   BUDGET_BASELINE: .stryker/budget-baseline.json
 
 jobs:
@@ -176,7 +178,7 @@ jobs:
       - id: cache-key
         name: Content key of the incremental report
         env:
-          KEY: mutation-incremental-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'packages/**/src/**', 'packages/**/stryker.config.ts') }}
+          KEY: mutation-incremental-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'apps/**/src/**', 'apps/**/stryker.config.ts', 'packages/**/src/**', 'packages/**/stryker.config.ts') }}
         run: echo "key=$KEY" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@v6
@@ -452,7 +454,7 @@ jobs:
           done
 
       - uses: actions/cache/save@v6
-        if: ${{ hashFiles('packages/stryker-js/reports/stryker-incremental.json') != '' }}
+        if: ${{ hashFiles('apps/stryker-js/reports/stryker-incremental.json') != '' }}
         with:
           path: ${{ env.INCREMENTAL_REPORTS }}
           key: ${{ needs.plan.outputs.incrementalKey }}
@@ -581,7 +583,7 @@ jobs:
       - id: build
         name: Build the CLI and the audited projects
         run: |
-          mapfile -t filters < <(tr ',' '\n' <<< "packages/stryker-js,$PROJECTS" | sort -u | sed 's|^|--filter=./|')
+          mapfile -t filters < <(tr ',' '\n' <<< "apps/stryker-js,$PROJECTS" | sort -u | sed 's|^|--filter=./|')
           pnpm exec turbo run build --output-logs=errors-only --log-order=stream "${filters[@]}"
 
       - id: audit
@@ -591,7 +593,7 @@ jobs:
           NO_COLOR: "1"
         run: |
           set +e
-          node packages/stryker-js/dist/main.mjs audit --matrix "$MATRIX_DIR" --projects "$PROJECTS" --out "$AUDIT_OUT" 2>&1 | tee audit.txt
+          node apps/stryker-js/dist/main.mjs audit --matrix "$MATRIX_DIR" --projects "$PROJECTS" --out "$AUDIT_OUT" 2>&1 | tee audit.txt
           status=${PIPESTATUS[0]}
           set -e
           echo "status=$status" >> "$GITHUB_OUTPUT"

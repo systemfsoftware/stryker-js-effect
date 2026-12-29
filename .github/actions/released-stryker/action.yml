@@ -15,7 +15,7 @@ runs:
     - name: Build the released CLI
       shell: bash
       run: |
-        version=$(jq -er .version packages/stryker-js/node_modules/@systemfsoftware/stryker-js/package.json)
+        version=$(jq -er .version apps/stryker-js/node_modules/@systemfsoftware/stryker-js/package.json)
         out=$(nix build --no-link --print-out-paths \
           "github:${GITHUB_REPOSITORY}?ref=refs/tags/@systemfsoftware/stryker-js@v${version}#stryker")
         echo "PUBLISHED_CLI=$out/bin/stryker" >> "$GITHUB_ENV"

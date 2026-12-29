@@ -12,7 +12,7 @@ on:
       projects:
         description: Comma-separated projects to mutate, the dogfood corpus.
         type: string
-        default: packages/stryker-js,packages/stryker-js-typescript-checker,packages/stryker-js-vitest-runner,packages/stryker-js-instrumenter,packages/stryker-js-html-reporter
+        default: apps/stryker-js,packages/stryker-js-typescript-checker,packages/stryker-js-vitest-runner,packages/stryker-js-instrumenter,packages/stryker-js-html-reporter
 
 permissions:
   contents: read
