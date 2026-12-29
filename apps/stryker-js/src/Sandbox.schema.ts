@@ -6,7 +6,7 @@ import * as Option from 'effect/Option'
 import * as Predicate from 'effect/Predicate'
 import * as S from 'effect/Schema'
 
-import type { Project } from './modules/files.js'
+import type { Project } from './Project.schema.js'
 
 export interface SandboxSpec {
   readonly options: Options.StrykerOptions

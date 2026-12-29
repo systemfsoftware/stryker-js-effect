@@ -3,7 +3,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { type ReuseTestFile, type ReuseTestFiles, ReuseTestFilesSchema } from './modules/core.js'
+import { type ReuseTestFile, type ReuseTestFiles, ReuseTestFilesSchema } from './IncrementalDiff.schema.js'
 
 const ReportTestIdTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/ReportTestId')
 type ReportTestIdTypeId = typeof ReportTestIdTypeId

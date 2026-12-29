@@ -2,8 +2,8 @@ import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
 import * as S from 'effect/Schema'
 
-import { MergedProject } from './modules/shard.js'
-import { PriorReportDocument } from './modules/survivors.js'
+import { MergedProject } from './shard/shard-merge.schema.js'
+import { PriorReportDocument } from './Survivors/Survivors.schema.js'
 
 const GateThresholds = S.Struct({
   break: S.NullOr(Report.Percentage).pipe(S.withDecodingDefaultKey(Effect.succeed(null))),

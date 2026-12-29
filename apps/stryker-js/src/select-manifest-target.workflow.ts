@@ -18,7 +18,7 @@ import {
   type PackageEntry,
   type PackageEntryField,
   type PackageManifest,
-} from './modules/files.js'
+} from './import-closure.schema.js'
 
 const PACKAGE_SOURCE_CONDITION = '@systemfsoftware/source'
 

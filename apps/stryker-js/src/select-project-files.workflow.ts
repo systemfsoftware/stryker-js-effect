@@ -8,7 +8,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { type MutationRangeSpecifier, MutationRangeSpecifierSchema } from './modules/configuration.js'
+import { type MutationRangeSpecifier, MutationRangeSpecifierSchema } from './MutationRange.schema.js'
 
 const ProjectSelectionTypeId = Symbol.for('@systemfsoftware/stryker-js/ProjectSelectionDecision')
 type ProjectSelectionTypeId = typeof ProjectSelectionTypeId

@@ -4,7 +4,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { IncrementalReportSchema } from './modules/core.js'
+import { IncrementalReportSchema } from './IncrementalReport.schema.js'
 
 export class AdmitIncrementalReportCommand
   extends S.TaggedClass<AdmitIncrementalReportCommand, { readonly brand: unique symbol }>()(

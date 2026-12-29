@@ -102,7 +102,9 @@
           "apps/stryker-js/src/run/validate-options.ts"
         ],
         "publicFiles": [
-          "apps/stryker-js/src/modules/configuration.ts"
+          "apps/stryker-js/src/modules/configuration.ts",
+          "apps/stryker-js/src/Cli.schema.ts",
+          "apps/stryker-js/src/MutationRange.schema.ts"
         ]
       },
       {
@@ -122,7 +124,11 @@
           "apps/stryker-js/src/stryker-outputs.ts"
         ],
         "publicFiles": [
-          "apps/stryker-js/src/modules/core.ts"
+          "apps/stryker-js/src/modules/core.ts",
+          "apps/stryker-js/src/IncrementalDiff.schema.ts",
+          "apps/stryker-js/src/IncrementalReport.schema.ts",
+          "apps/stryker-js/src/RunOutcomeCommand.schema.ts",
+          "apps/stryker-js/src/stryker-error.schema.ts"
         ]
       },
       {
@@ -132,7 +138,8 @@
           "apps/stryker-js/src/modules/feedback.ts"
         ],
         "publicFiles": [
-          "apps/stryker-js/src/modules/feedback.ts"
+          "apps/stryker-js/src/modules/feedback.ts",
+          "apps/stryker-js/src/Feedback/Feedback.schema.ts"
         ]
       },
       {
@@ -163,7 +170,9 @@
           "apps/stryker-js/src/modules/files.ts",
           "apps/stryker-js/src/git-diff.schema.ts",
           "apps/stryker-js/src/git-diff.service.ts",
-          "apps/stryker-js/src/source-parser.service.ts"
+          "apps/stryker-js/src/source-parser.service.ts",
+          "apps/stryker-js/src/Project.schema.ts",
+          "apps/stryker-js/src/import-closure.schema.ts"
         ]
       },
       {
@@ -387,7 +396,8 @@
           "apps/stryker-js/src/shard/*.ts"
         ],
         "publicFiles": [
-          "apps/stryker-js/src/modules/shard.ts"
+          "apps/stryker-js/src/modules/shard.ts",
+          "apps/stryker-js/src/shard/shard-merge.schema.ts"
         ]
       },
       {
@@ -397,7 +407,8 @@
           "apps/stryker-js/src/modules/survivors.ts"
         ],
         "publicFiles": [
-          "apps/stryker-js/src/modules/survivors.ts"
+          "apps/stryker-js/src/modules/survivors.ts",
+          "apps/stryker-js/src/Survivors/Survivors.schema.ts"
         ]
       },
       {

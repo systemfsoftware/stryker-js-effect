@@ -7,7 +7,6 @@ import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
 import { SurfacingCaps, SurvivorRef } from './surfacing.schema.js'
-export { SurfacingCaps, SurvivorRef } from './surfacing.schema.js'
 
 const fileOrder = Order.mapInput(Order.String, (survivor: SurvivorRef) => survivor.fileName)
 const lineOrder = Order.mapInput(Order.Number, (survivor: SurvivorRef) => survivor.line)

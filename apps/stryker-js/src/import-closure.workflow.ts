@@ -10,7 +10,7 @@ import {
   type ImportClosureModule,
   type ImportClosureModuleTable,
   TestFileClosure,
-} from './modules/files.js'
+} from './import-closure.schema.js'
 
 const moduleAt = (modules: ImportClosureModuleTable, file: string): ImportClosureModule | undefined =>
   Boolean.match(Object.hasOwn(modules, file), {

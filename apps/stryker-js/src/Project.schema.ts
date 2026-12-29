@@ -4,7 +4,7 @@ import { dual } from 'effect/Function'
 import * as Option from 'effect/Option'
 import * as S from 'effect/Schema'
 
-import type { IncrementalReport } from './modules/core.js'
+import type { IncrementalReport } from './IncrementalReport.schema.js'
 
 export const ProjectFile = S.Struct({
   name: S.String,

@@ -14,8 +14,8 @@ import {
   ReuseRefusalReasonSchema,
   TimeoutEvidenceSchema,
   TimeoutKindSchema,
-} from './modules/core.js'
-import type { PreviousReuseRecord, TimeoutEvidence } from './modules/core.js'
+} from './IncrementalDiff.schema.js'
+import type { PreviousReuseRecord, TimeoutEvidence } from './IncrementalDiff.schema.js'
 
 const isReusableStatus = S.is(Mutant.RememberedStatusSchema)
 

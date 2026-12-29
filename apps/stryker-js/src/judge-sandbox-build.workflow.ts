@@ -3,7 +3,7 @@ import * as Boolean from 'effect/Boolean'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { StrykerError } from './modules/core.js'
+import { StrykerError } from './stryker-error.schema.js'
 
 const JudgeSandboxBuildTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/JudgeSandboxBuild')
 type JudgeSandboxBuildTypeId = typeof JudgeSandboxBuildTypeId

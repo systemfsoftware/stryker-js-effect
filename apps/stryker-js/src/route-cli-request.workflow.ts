@@ -5,7 +5,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { CliRouteCommand, FeedbackJudgmentSchema, ServeChannelSchema } from './modules/configuration.js'
+import { CliRouteCommand, FeedbackJudgmentSchema, ServeChannelSchema } from './Cli.schema.js'
 
 const CliRouteDecisionTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/CliRouteDecision')
 type CliRouteDecisionTypeId = typeof CliRouteDecisionTypeId

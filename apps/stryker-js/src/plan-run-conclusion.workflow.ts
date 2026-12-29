@@ -14,7 +14,7 @@ import {
   RunRefused,
   RunSurvivorsRejected,
 } from './classify-run-outcome.workflow.js'
-import { RunOutcomeCommand } from './modules/core.js'
+import { RunOutcomeCommand } from './RunOutcomeCommand.schema.js'
 
 const PlanRunConclusionTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/PlanRunConclusion')
 type PlanRunConclusionTypeId = typeof PlanRunConclusionTypeId

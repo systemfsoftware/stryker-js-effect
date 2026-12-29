@@ -5,7 +5,7 @@ import * as Predicate from 'effect/Predicate'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { packageSpecifierOf } from '../modules/files.js'
+import { packageSpecifierOf } from '../import-closure.schema.js'
 import { type PackageExportValue, PackageManifestFields } from './package-manifest.schema.js'
 
 export class SelectPackageEntryCommand

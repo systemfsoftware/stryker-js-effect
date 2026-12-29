@@ -4,7 +4,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { ReuseReportSchema } from './modules/core.js'
+import { ReuseReportSchema } from './IncrementalDiff.schema.js'
 
 export class AdmitReuseSourceCommand
   extends S.TaggedClass<AdmitReuseSourceCommand, { readonly brand: unique symbol }>()('AdmitReuseSourceCommand', {

@@ -13,7 +13,7 @@ import {
   ModuleSpecifiersClosed,
   ModuleSpecifiersOpen,
   ModuleSpecifiersSchema,
-} from './modules/files.js'
+} from './import-closure.schema.js'
 
 interface ScanState {
   readonly specifiers: HashSet.HashSet<string>

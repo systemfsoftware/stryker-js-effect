@@ -1,7 +1,7 @@
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as S from 'effect/Schema'
 
-import { FeedbackUnusable } from '../modules/feedback.js'
+import { FeedbackUnusable } from '../Feedback/Feedback.schema.js'
 
 export const MutantDetail = S.Struct({
   id: Mutant.MutantId,

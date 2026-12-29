@@ -18,7 +18,7 @@ import {
   RunSchemaErrorObservation,
   RunSucceededVerdict,
   RunSurvivorsRejectedObservation,
-} from './modules/core.js'
+} from './RunOutcomeCommand.schema.js'
 
 export class RunExit
   extends S.TaggedError<RunExit, { readonly brand: unique symbol }>()('RunExit', { code: Plugin.ExitCode })

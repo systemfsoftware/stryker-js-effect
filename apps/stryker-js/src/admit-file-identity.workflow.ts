@@ -4,7 +4,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { type FormatIdentity, FormatIdentitySchema } from './modules/core.js'
+import { type FormatIdentity, FormatIdentitySchema } from './IncrementalDiff.schema.js'
 
 export class AdmitFileIdentityCommand
   extends S.TaggedClass<AdmitFileIdentityCommand, { readonly brand: unique symbol }>()(

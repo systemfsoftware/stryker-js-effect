@@ -4,13 +4,8 @@ import * as Match from 'effect/Match'
 import * as Order from 'effect/Order'
 import * as Result from 'effect/Result'
 
-import {
-  capSurvivors,
-  CapSurvivorsCommand,
-  type CapSurvivorsDecision,
-  type SurfacingCaps,
-  SurvivorRef,
-} from '../cap-survivors.workflow.js'
+import { capSurvivors, CapSurvivorsCommand, type CapSurvivorsDecision } from '../cap-survivors.workflow.js'
+import { SurfacingCaps, SurvivorRef } from '../surfacing.schema.js'
 
 const partsOf = (
   decision: CapSurvivorsDecision,

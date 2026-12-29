@@ -1,10 +1,10 @@
+import type { Serve } from '@systemfsoftware/stryker-js'
 import * as Exit from 'effect/Exit'
 import * as S from 'effect/Schema'
-import type { ServeError } from '../../src/modules/serve.js'
 
-export const ExitValue = S.declare<Exit.Exit<void, ServeError>>((
+export const ExitValue = S.declare<Exit.Exit<void, Serve.ServeError>>((
   input,
-): input is Exit.Exit<void, ServeError> => typeof input === 'object' && input !== null)
+): input is Exit.Exit<void, Serve.ServeError> => typeof input === 'object' && input !== null)
 
 export const JsonRpcId = S.Union([S.String, S.Finite, S.Null])
 export type JsonRpcId = typeof JsonRpcId.Type

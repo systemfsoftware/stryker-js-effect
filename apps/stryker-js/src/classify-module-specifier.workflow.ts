@@ -11,7 +11,7 @@ import {
   packageSpecifierOf,
   PathSpecifier,
   SubpathImportSpecifier,
-} from './modules/files.js'
+} from './import-closure.schema.js'
 
 const PATH_PREFIXES: readonly string[] = ['.', '/']
 
