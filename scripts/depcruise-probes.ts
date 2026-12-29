@@ -110,6 +110,7 @@ const mainWorkflowExemptions = async (): Promise<MainWorkflowExemptions> => {
     args: ['remote', 'get-url', 'origin'],
     cwd: root,
     env: gitEnv,
+    clearEnv: true,
     stdout: 'piped',
     stderr: 'piped',
   }).output()
@@ -143,6 +144,7 @@ const mainWorkflowExemptions = async (): Promise<MainWorkflowExemptions> => {
         args,
         cwd: root,
         env: gitEnv,
+        clearEnv: true,
         stdout: 'piped',
         stderr: 'piped',
       }).output()
@@ -160,6 +162,7 @@ const mainWorkflowExemptions = async (): Promise<MainWorkflowExemptions> => {
       args: ['-C', scratch, 'fetch', '--depth=1', '--filter=blob:none', originUrl, 'main'],
       cwd: root,
       env: gitEnv,
+      clearEnv: true,
       stdout: 'piped',
       stderr: 'piped',
     }).output()
@@ -175,6 +178,7 @@ const mainWorkflowExemptions = async (): Promise<MainWorkflowExemptions> => {
       args: ['-C', scratch, 'ls-tree', '--name-only', 'FETCH_HEAD', '--', WORKFLOW_EXEMPTIONS_FILE],
       cwd: root,
       env: gitEnv,
+      clearEnv: true,
       stdout: 'piped',
       stderr: 'piped',
     }).output()
@@ -191,6 +195,7 @@ const mainWorkflowExemptions = async (): Promise<MainWorkflowExemptions> => {
       args: ['-C', scratch, 'show', `FETCH_HEAD:${WORKFLOW_EXEMPTIONS_FILE}`],
       cwd: root,
       env: gitEnv,
+      clearEnv: true,
       stdout: 'piped',
       stderr: 'piped',
     }).output()
