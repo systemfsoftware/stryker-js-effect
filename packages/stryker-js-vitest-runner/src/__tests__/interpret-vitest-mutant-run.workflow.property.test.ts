@@ -31,7 +31,11 @@ const failedTestsOf = (command: VitestMutantRunCommand) => command.tests.filter(
 describe('interpretVitestMutantRun', (it) => {
   it.prop(
     '→h_HitLimitOnNamedTrap_=Timeout',
-    { of: [VitestMutantRunCommand], subject: interpretVitestMutantRun },
+    {
+      of: [VitestMutantRunCommand],
+      subject: interpretVitestMutantRun,
+      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
+    },
     (subject, [command]) => {
       const count = command.hitCount
       const limit = command.hitLimit
@@ -60,7 +64,11 @@ describe('interpretVitestMutantRun', (it) => {
 
   it.prop(
     '→h_HitLimitOnTrapFile_=Timeout',
-    { of: [VitestMutantRunCommand], subject: interpretVitestMutantRun },
+    {
+      of: [VitestMutantRunCommand],
+      subject: interpretVitestMutantRun,
+      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
+    },
     (subject, [command]) => {
       if (!hitLimitReached(command) || !fileTrapMatches(command)) return true
       return Result.match(subject(command), {
@@ -72,7 +80,11 @@ describe('interpretVitestMutantRun', (it) => {
 
   it.prop(
     '→h_HitLimitOnOtherMutant_=Killed',
-    { of: [VitestMutantRunCommand], subject: interpretVitestMutantRun },
+    {
+      of: [VitestMutantRunCommand],
+      subject: interpretVitestMutantRun,
+      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
+    },
     (subject, [command]) => {
       if (!hitLimitReached(command) || mutantTrapMatches(command) || fileTrapMatches(command)) return true
       return Result.match(subject(command), {
@@ -85,7 +97,11 @@ describe('interpretVitestMutantRun', (it) => {
 
   it.prop(
     '→h_HitCountAtBound_≠Timeout',
-    { of: [VitestMutantRunCommand], subject: interpretVitestMutantRun },
+    {
+      of: [VitestMutantRunCommand],
+      subject: interpretVitestMutantRun,
+      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
+    },
     (subject, [command]) => {
       const count = command.hitCount
       const limit = command.hitLimit
@@ -99,7 +115,11 @@ describe('interpretVitestMutantRun', (it) => {
 
   it.prop(
     '→f_FailedTestPlusHitBound_=Killed',
-    { of: [VitestMutantRunCommand], subject: interpretVitestMutantRun },
+    {
+      of: [VitestMutantRunCommand],
+      subject: interpretVitestMutantRun,
+      cover: { noHitLimit: [(command) => !hitLimitReached(command), 0.05] },
+    },
     (subject, [command]) => {
       if (
         !hitLimitReached(command) ||
@@ -118,7 +138,11 @@ describe('interpretVitestMutantRun', (it) => {
 
   it.prop(
     '∀t_TestResult_≡KilledIffFailed',
-    { of: [VitestMutantRunCommand], subject: interpretVitestMutantRun },
+    {
+      of: [VitestMutantRunCommand],
+      subject: interpretVitestMutantRun,
+      cover: { noFailedTest: [(command) => !failedTestsOf(command).some((test) => test.status === 'failed'), 0.05] },
+    },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
       return Result.match(subject(command), {
@@ -142,7 +166,11 @@ describe('interpretVitestMutantRun', (it) => {
 
   it.prop(
     '∀c_MutantRunCommand_≡DryErrorNamesTheExternalError',
-    { of: [VitestMutantRunCommand], subject: interpretVitestMutantRun },
+    {
+      of: [VitestMutantRunCommand],
+      subject: interpretVitestMutantRun,
+      cover: { noFailedTest: [(command) => !failedTestsOf(command).some((test) => test.status === 'failed'), 0.05] },
+    },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
       return Result.match(subject(command), {
@@ -159,7 +187,11 @@ describe('interpretVitestMutantRun', (it) => {
 
   it.prop(
     '∀c_MutantRunCommand_≡ScorableOutcomesReportEveryExecutedTest',
-    { of: [VitestMutantRunCommand], subject: interpretVitestMutantRun },
+    {
+      of: [VitestMutantRunCommand],
+      subject: interpretVitestMutantRun,
+      cover: { noFailedTest: [(command) => !failedTestsOf(command).some((test) => test.status === 'failed'), 0.05] },
+    },
     (subject, [command]) => {
       if (hitLimitReached(command)) return true
       return Result.match(subject(command), {

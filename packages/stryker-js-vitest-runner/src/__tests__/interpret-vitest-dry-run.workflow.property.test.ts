@@ -8,7 +8,11 @@ import { VitestDryRunCommand } from '../vitest-run-command.schema.js'
 describe('interpretVitestDryRun', (it) => {
   it.prop(
     '∀c_DryRunCommand_≡ErrorIffExternalErrorWithoutFailure',
-    { of: [VitestDryRunCommand], subject: interpretVitestDryRun },
+    {
+      of: [VitestDryRunCommand],
+      subject: interpretVitestDryRun,
+      cover: { externalError: [(command) => command.hasExternalError, 0.05] },
+    },
     (subject, [command]) => {
       const failed = command.tests.some((test) => test.status === 'failed')
       return Result.match(subject(command), {
@@ -20,7 +24,11 @@ describe('interpretVitestDryRun', (it) => {
 
   it.prop(
     '∀c_DryRunCommand_≡ErrorMessageNamesTheExternalError',
-    { of: [VitestDryRunCommand], subject: interpretVitestDryRun },
+    {
+      of: [VitestDryRunCommand],
+      subject: interpretVitestDryRun,
+      cover: { externalError: [(command) => command.hasExternalError, 0.05] },
+    },
     (subject, [command]) => {
       const failed = command.tests.some((test) => test.status === 'failed')
       return Result.match(subject(command), {
