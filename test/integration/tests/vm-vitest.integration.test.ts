@@ -1,0 +1,84 @@
+import { Gherkin, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
+import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
+import {
+  decodeStream,
+  type ExecResult,
+  IntegrationHarnessLive,
+  readReportOf,
+  runStryker,
+  verdictEvent,
+  verifyAnnotatedRun,
+} from '@systemfsoftware/stryker-test-harness'
+import type { Check, Expect } from '@systemfsoftware/vitest'
+import { Effect } from 'effect'
+
+const VM_FIXTURE_URL = new URL('../../fixtures/vm-vitest-fixture', import.meta.url)
+
+interface NamedNoCoverageMutant {
+  readonly name: string
+  readonly killedBy: ReadonlyArray<string>
+}
+
+const noCoverageMutantsOf = (report: Report.MutationTestResult): ReadonlyArray<NamedNoCoverageMutant> =>
+  Object.values(report.files).flatMap((file) =>
+    file.mutants
+      .filter((mutant) => mutant.status === 'NoCoverage')
+      .map((mutant) => ({
+        name: `${mutant.mutatorName}@${mutant.location.start.line}`,
+        killedBy: mutant.killedBy ?? [],
+      }))
+  )
+
+const verifyReachesVerdict = (expect: Expect, run: ExecResult): Check => expect(run.exitCode).toBe(0)
+
+const verifyNoCoverageMutantsNameNoKiller = (
+  expect: Expect,
+  mutants: ReadonlyArray<NamedNoCoverageMutant>,
+): Check =>
+  expect(mutants.filter((mutant) => mutant.killedBy.length > 0).map((mutant) => mutant.name)).toStrictEqual([])
+
+const Feature = makeFeature({ it })
+
+Feature('Running a vitest-syntax suite through the in-memory runner')
+  .withLayer(IntegrationHarnessLive)
+  .live(
+    'runs the packed CLI as a host process per scenario, capturing host and worker spans in-process',
+  )
+  .body(({ scenario }) => {
+    scenario(
+      'The in-memory runner reports the vitest-runner oracle verdict',
+      Gherkin.Do.pipe(
+        When('the CLI runs in machine mode against a fixture whose suite is written against vitest')(
+          'run',
+          () => runStryker({ fixture: VM_FIXTURE_URL, label: 'vm-vitest-fixture', args: ['run'] }),
+        ),
+        Then('the run reaches a verdict with every mutant classified')((s, expect) =>
+          verifyReachesVerdict(expect, s.run.output.result)
+        ),
+        When('the stdout event stream decodes to run events')(
+          'events',
+          (s) => decodeStream(s.run.output.result.stdout),
+        ),
+        When('the terminal verdict of the decoded stream is read')('verdict', (s) => verdictEvent(s.events)),
+        When('the report the verdict names is read and decoded')(
+          'report',
+          (s) => readReportOf(s.verdict, s.run.output.readFile),
+        ),
+        Then('every reported mutant matches its authored annotation and the verdict tallies agree')((s, expect) =>
+          verifyAnnotatedRun(expect, {
+            fixture: 'vm-vitest-fixture',
+            slice: 'stryker.config.ts',
+            report: s.report,
+            verdict: s.verdict,
+          })
+        ),
+        When('the NoCoverage mutants of the report are read')(
+          'noCoverage',
+          (s) => Effect.sync(() => noCoverageMutantsOf(s.report)),
+        ),
+        Then('no NoCoverage mutant names a killer')((s, expect) =>
+          verifyNoCoverageMutantsNameNoKiller(expect, s.noCoverage)
+        ),
+      ),
+    )
+  })

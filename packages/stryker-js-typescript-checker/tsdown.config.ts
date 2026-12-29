@@ -6,6 +6,7 @@ const exports = { ...sourceExports({ dtsExt: '.d.mts' }), exclude: internalArtif
 
 const shared = {
   format: 'esm' as const,
+  sourcemap: true,
   dts: true,
   tsconfig: './tsconfig.build.json',
   exports,

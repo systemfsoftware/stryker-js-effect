@@ -1,9 +1,13 @@
 # test
 
-Standalone test workspaces, outside the published packages — currently the container-backed `test/e2e` lane.
+Standalone test workspaces, outside the published packages. `test/integration` runs the shipped `stryker` package on the host against committed fixtures. `test/oracle` holds the pure laws that judge a run, `test/harness` the fixture cache and the CLI runner, `test/process-coverage` the preload that measures the coverage of spawned processes, and `test/fixtures` the sample apps.
 
-## Boundaries
+## Rules
 
-- Container-backed lanes are excluded, except `test/e2e` — the E2E lane for the shipped `stryker` artifact — which is isolated by its own `test:e2e` turbo task (`cache: false`): it declares no `test` script (invisible to `pnpm test` and `pnpm check:ci`), runs one digest-pinned container per run, and commits no container state. Self-mutation lanes remain excluded.
+- **Host processes only.** No container or virtual machine is needed to run a suite here, so `pnpm test`, `pnpm check:ci` and `pnpm check:full` include it.
+- **Expectations are authored.** Every mutant a run reports matches exactly one `@stryker-expect` annotation in the fixture under test. An unmatched mutant, an unclaimed annotation or a double claim at one scope fails the run. No expected value is recorded from a run. The parser, matcher, closure and confirmation laws in `test/oracle/src` enforce this.
+- **Journeys import no Stryker implementation.** They decode the CLI through the contract packages. `pnpm lint:depcruise` enforces this with `integration-reaches-no-stryker-implementation`; a test of an implementation lives in `test/oracle/tests`. A fixture input under `test/fixtures/` may import the published contract, since a plugin cannot exist without it.
+- **No print statements under `tests/`.** `test/integration/README.md` says how to diagnose a failure.
+- **The fixture cache is keyed per fixture.** Editing one fixture reinstalls that fixture alone. The key and pruning laws in `test/oracle/src` enforce this.
 
-Boundary amended per `docs/plans/2026-09-16-0011-feat-stryker-cli-e2e-lane-plan.md` (reversing the KTD5 refusal of `docs/plans/2026-09-13-0704-feat-home-stryker-js-family-plan.md` for the E2E seam only; self-mutation lanes remain excluded).
+Self-mutation lanes stay outside this folder.

@@ -6,6 +6,7 @@ export default defineConfig({
     index: './src/mod.ts',
   },
   format: 'esm',
+  sourcemap: true,
   dts: true,
   tsconfig: './tsconfig.build.json',
   clean: true,
