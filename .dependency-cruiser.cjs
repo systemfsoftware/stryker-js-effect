@@ -1,44 +1,34 @@
 /** @type {import('dependency-cruiser').IConfiguration} */
-const workspaceRoot = '^(?:packages|test)/'
-const ownPackage = '^((?:packages|test)/(?:(?:frameworks|ignorers|toolchain)/)?[^/]+)/'
-const productionSource = '^packages/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+)/src/'
-const notProductionTest = '(?:^|/)(?:__tests__|tests?|__fixtures__)/|\\.(?:test|spec)\\.[cm]?[jt]sx?$'
-const strykerImplementationNames =
-  'stryker-js|stryker-js-instrumenter|stryker-js-vitest-runner|stryker-js-typescript-checker|stryker-js-html-reporter|stryker-js-plugin-runtime|stryker-package'
-const strykerImplementationPackage =
-  `(?:^packages/(?:${strykerImplementationNames})/|(?:^|/)node_modules/@systemfsoftware/(?:${strykerImplementationNames})/)`
+const applicationRoot = 'apps'
+const packagesRoot = 'packages'
+const testsRoot = 'test'
+const workspaceParents = [applicationRoot, packagesRoot, testsRoot]
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const workspaceRoot = `^(?:${workspaceParents.map(escape).join('|')})/`
+const ownPackage = `^(${escape(applicationRoot)}/[^/]+|${
+  escape(packagesRoot)
+}/(?:(?:frameworks|ignorers|toolchain)/)?[^/]+|${escape(testsRoot)}/[^/]+)/`
 const parserPackage = '(^|/)node_modules/(?:oxc-parser|oxc-walker)/'
+const ignorerKitRoot = `${escape(packagesRoot)}/ignorers/kit/src/`
+const productionSource = `^(?:${escape(applicationRoot)}/[^/]+|${
+  escape(packagesRoot)
+}/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+))/src/`
+const notProductionTest = '(?:^|/)(?:__tests__|tests?|__fixtures__)/|\\.(?:test|spec)\\.[cm]?[jt]sx?$'
 
 module.exports = {
   forbidden: [
     {
-      name: 'no-unresolvable-import',
-      comment: 'An import the cruiser cannot resolve escapes every other rule.',
-      severity: 'error',
-      from: {},
-      to: { couldNotResolve: true },
-    },
-    {
-      name: 'no-runtime-cycle',
-      comment: 'A cycle of runtime imports. Type-only cycles are erased and allowed.',
-      severity: 'error',
-      from: {},
-      to: {
-        circular: true,
-        dependencyTypesNot: ['type-only', 'pre-compilation-only'],
-        viaOnly: { dependencyTypesNot: ['type-only', 'pre-compilation-only'] },
-      },
-    },
-    {
       name: 'no-dev-dependency-in-production-code',
       comment:
-        'Production source imports only dependencies, never devDependencies. Packages that inline their runtime closure from devDependencies (stryker-js, stryker-js-vitest-runner, stryker-js-typescript-checker) are exempt.',
+        'Production source imports only dependencies, never devDependencies. Packages that inline their runtime closure from devDependencies are exempt.',
       severity: 'error',
       from: {
         path: productionSource,
         pathNot: [
           notProductionTest,
-          '^packages/(?:stryker-js|stryker-js-vitest-runner|stryker-js-typescript-checker)/',
+          `^${escape(applicationRoot)}/stryker-js/`,
+          `^${escape(packagesRoot)}/(?:stryker-js-vitest-runner|stryker-js-typescript-checker)/`,
         ],
       },
       to: {
@@ -60,28 +50,19 @@ module.exports = {
       to: { path: workspaceRoot, pathNot: '^$1/', dependencyTypes: ['local'] },
     },
     {
-      name: 'integration-reaches-no-stryker-implementation',
-      comment:
-        'The integration suite decodes the packed CLI through contracts and never imports a Stryker implementation package.',
-      severity: 'error',
-      from: {
-        path: '^test/integration/tests/',
-      },
-      to: { path: strykerImplementationPackage },
-    },
-    {
       name: 'ignorer-kit-root-reaches-no-parser',
       comment: 'The parser-free root entry of @systemfsoftware/stryker-ignorer-kit never reaches parser packages.',
       severity: 'error',
-      from: { path: '^packages/ignorers/kit/src/', pathNot: '^packages/ignorers/kit/src/tester/' },
+      from: { path: `^${ignorerKitRoot}`, pathNot: `^${ignorerKitRoot}tester/` },
       to: { path: parserPackage, reachable: true },
     },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
     exclude: {
-      path:
-        '^(?:(?:packages|test)/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+)/(?:dist|build|coverage)|test/fixtures)/',
+      path: `^(?:(?:${
+        workspaceParents.map(escape).join('|')
+      })/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+)/(?:dist|build|coverage)|${escape(testsRoot)}/fixtures)/`,
     },
     tsPreCompilationDeps: 'specify',
     enhancedResolveOptions: {

@@ -30,4 +30,4 @@ Licensed under [Apache 2.0][license-url].
 [license-badge]: https://img.shields.io/badge/license-Apache_2.0-blue?style=flat-square
 [license-url]: https://github.com/systemfsoftware/stryker-js-effect/blob/main/LICENSE
 [repo]: https://github.com/systemfsoftware/stryker-js-effect
-[engine]: https://github.com/systemfsoftware/stryker-js-effect/tree/main/packages/stryker-js
+[engine]: https://github.com/systemfsoftware/stryker-js-effect/tree/main/apps/stryker-js

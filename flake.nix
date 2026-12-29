@@ -57,6 +57,7 @@
             };
             deno = pkgs.deno;
             depcruise = dependency-cruiser.packages.${pkgs.stdenv.hostPlatform.system}.dependency-cruiser;
+            fallow = pkgs.callPackage ./nix/fallow.nix { };
             comment-checker = sandboxed;
             comment-checker-unwrapped = unwrapped;
             # The bwrap-sandboxed upstream `gritlint` needs unprivileged user
@@ -79,6 +80,7 @@
               dprint.packages.${system}.default
               self.packages.${system}.comment-checker
               self.packages.${system}.depcruise
+              self.packages.${system}.fallow
               self.packages.${system}.gritlint
               pkgs.nodejs_26
               pkgs.deno

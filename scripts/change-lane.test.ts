@@ -27,7 +27,7 @@ const nonDocPath = fc.oneof(
       '.github/workflows/',
       '.github/actions/change-lane/',
       'scripts/',
-      'packages/stryker-js/',
+      'workspace/',
       'xdocs/',
       'test/integration/docs/',
     ),
