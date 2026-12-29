@@ -77,11 +77,7 @@ export const testClosureDigestOf = Effect.fnUntraced(function*(
   )
   return yield* Option.match(analysis, {
     onNone: () => Effect.succeed(Option.none<string>()),
-    onSome: (present) =>
-      Effect.map(
-        digest.digestHex(Digest.sha256, encoder.encode(closureDigestInputOf(present))),
-        Option.some,
-      ),
+    onSome: (present) => Effect.asSome(digest.digestHex(Digest.sha256, encoder.encode(closureDigestInputOf(present)))),
   })
 })
 
