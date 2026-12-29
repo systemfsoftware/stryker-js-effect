@@ -11,7 +11,7 @@ import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
-
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
@@ -36,21 +36,7 @@ interface RunOutcome {
 }
 
 const prepareProject = (): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const binaryPresent = yield* fs.exists(STRYKER_BIN)
-    yield* Effect.when(
-      Effect.die(new Error('dist/main.mjs is missing — build the package first')),
-      Effect.succeed(!binaryPresent),
-    )
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-refuse-local-' }))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.writeFileString(path.join(root, 'package.json'), CONSUMER_PACKAGE)
-    yield* fs.writeFileString(path.join(root, 'src', 'add.js'), 'export const add = (a, b) => a + b\n')
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), CONFIG)
-    return root
-  }).pipe(Effect.orDie)
+  copyTemplate('refuse-local-mutation/project')
 
 const runStrykerLocally = (
   root: string,

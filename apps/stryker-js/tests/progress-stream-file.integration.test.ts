@@ -12,6 +12,8 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
@@ -101,30 +103,16 @@ const RUN = ['run', '--json']
 
 const HELP = ['--help', '--json']
 
-const requireBuiltBinary = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  const binaryPresent = yield* fs.exists(STRYKER_BIN)
-  yield* Effect.when(
-    Effect.die(new Error('dist/main.mjs is missing — build the package first')),
-    Effect.succeed(!binaryPresent),
-  )
-}).pipe(Effect.orDie)
-
 const testRunsOf = (root: string) => `${root}.test-runs`
 
 const prepareProject = (
   config: string,
 ): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
   Effect.gen(function*() {
-    yield* requireBuiltBinary
     const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-stream-file-' }))
+    const root = yield* copyTemplate('progress-stream-file/base')
+    yield* writeFilesTo(root, [[CONFIG_FILE, config]])
     yield* Effect.addFinalizer(() => fs.remove(testRunsOf(root), { force: true }).pipe(Effect.ignore))
-    yield* fs.makeDirectory(path.join(root, 'src'), { recursive: true })
-    yield* fs.writeFileString(path.join(root, 'package.json'), '{ "name": "stream-consumer", "type": "module" }\n')
-    yield* fs.writeFileString(path.join(root, CONFIG_FILE), config)
-    yield* fs.writeFileString(path.join(root, 'src', 'math.ts'), SOURCE)
     return root
   }).pipe(Effect.orDie)
 

@@ -14,6 +14,7 @@ import * as S from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 
 import { CallToolResult, JsonRpcResponse, SurvivorList } from './__fixtures__/feedback.schema.js'
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
@@ -69,19 +70,9 @@ interface Observed {
 }
 
 const writeWorkspace = (): Effect.Effect<Workspace, never, never> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-feedback-' }))
-    yield* fs.writeFileString(
-      path.join(directory, 'package.json'),
-      '{ "name": "feedback-consumer", "type": "module" }\n',
-    )
-    yield* fs.makeDirectory(path.join(directory, 'src'), { recursive: true })
-    yield* fs.writeFileString(path.join(directory, TARGET_FILE), 'export const sum = (a, b) => a + b\n')
-    yield* fs.writeFileString(path.join(directory, 'stryker.config.mjs'), CONFIG)
-    return { directory }
-  }).pipe(Effect.orDie, Effect.provide(Engine.nodePlatformLayer))
+  Effect.map(copyTemplate('feedback/project'), (directory) => ({ directory })).pipe(
+    Effect.provide(Engine.nodePlatformLayer),
+  )
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, never> =>
   Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(directory, { recursive: true, force: true })).pipe(

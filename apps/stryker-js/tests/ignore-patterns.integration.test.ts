@@ -10,6 +10,7 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 
 import { type ProjectFiles, runCli, scratchDirectory, writeFiles } from './__fixtures__/cli-project.fixture.js'
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
@@ -86,17 +87,9 @@ const eventsOf = (output: string): ReadonlyArray<RunEvent.RunEvent> =>
 
 const placeholdersAt = (files: ReadonlyArray<string>): ProjectFiles => files.map((file) => [file, `${file}\n`])
 
-const prepareProject: Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> = Effect.gen(
-  function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* scratchDirectory
-    yield* fs.makeDirectory(path.join(root, 'node_modules', '@systemfsoftware'), { recursive: true })
-    yield* fs.symlink(PACKAGE_ROOT, path.join(root, 'node_modules', '@systemfsoftware', 'stryker-js'))
-    yield* writeFiles(root, PROJECT)
-    return root
-  },
-).pipe(Effect.orDie)
+const prepareProject: Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> = copyTemplate(
+  'ignore-patterns/project',
+)
 
 interface ReuseRun {
   readonly exitCode: number

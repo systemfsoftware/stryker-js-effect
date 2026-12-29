@@ -13,6 +13,8 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
@@ -165,47 +167,7 @@ interface Fixture {
 }
 
 const makeFixture = (): Effect.Effect<Fixture, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-plan-stream-' }))
-    yield* fs.writeFileString(path.join(root, 'package.json'), PARTICIPANT)
-    yield* fs.makeDirectory(path.join(root, 'node_modules'), { recursive: true })
-    const installed = yield* fs.readDirectory(path.join(PACKAGE_ROOT, 'node_modules'))
-    yield* Effect.forEach(
-      installed,
-      (entry) =>
-        Effect.gen(function*() {
-          const target = path.join(root, 'node_modules', entry)
-          const present = yield* fs.exists(target)
-          yield* Effect.when(
-            fs.symlink(path.join(PACKAGE_ROOT, 'node_modules', entry), target),
-            Effect.succeed(!present),
-          )
-        }),
-      { discard: true },
-    )
-    yield* Effect.forEach(
-      PROJECT_NAMES,
-      (name) =>
-        Effect.gen(function*() {
-          const project = path.join(root, name)
-          yield* fs.makeDirectory(path.join(project, 'src'), { recursive: true })
-          yield* fs.makeDirectory(path.join(project, 'test'), { recursive: true })
-          yield* fs.writeFileString(
-            path.join(project, 'package.json'),
-            `{ "name": "${name}", "type": "commonjs", "private": true }\n`,
-          )
-          yield* fs.writeFileString(path.join(project, 'stryker.config.mjs'), CONFIG)
-          yield* fs.writeFileString(path.join(project, 'src', 'alpha.js'), ALPHA_SOURCE)
-          yield* fs.writeFileString(path.join(project, 'src', 'beta.js'), BETA_SOURCE)
-          yield* fs.writeFileString(path.join(project, 'test', 'alpha.test.mjs'), ALPHA_TEST)
-          yield* fs.writeFileString(path.join(project, 'test', 'beta.test.mjs'), BETA_TEST)
-        }),
-      { discard: true },
-    )
-    return { root }
-  }).pipe(Effect.orDie)
+  Effect.map(copyTemplate('plan-stream-location/project'), (root) => ({ root }))
 
 interface Outcome {
   readonly coldRun: ExecOutcome

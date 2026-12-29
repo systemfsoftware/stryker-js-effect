@@ -13,6 +13,8 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
@@ -124,20 +126,6 @@ const writeFile = (root: string, relative: string, content: string): Effect.Effe
     yield* fs.writeFileString(target, content)
   }).pipe(Effect.orDie)
 
-const linkInstalledPackages = (root: string): Effect.Effect<void, never, Services> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    yield* fs.makeDirectory(path.join(root, 'node_modules', '@fixture'), { recursive: true })
-    const installed = yield* fs.readDirectory(path.join(PACKAGE_ROOT, 'node_modules'))
-    yield* Effect.forEach(
-      installed,
-      (entry) => fs.symlink(path.join(PACKAGE_ROOT, 'node_modules', entry), path.join(root, 'node_modules', entry)),
-      { discard: true, concurrency: 'unbounded' },
-    )
-    yield* fs.symlink(path.join(root, 'lib'), path.join(root, 'node_modules', '@fixture', 'lib'))
-  }).pipe(Effect.orDie)
-
 interface ProjectLayout {
   readonly test: string
   readonly libFiles: ReadonlyArray<readonly [string, string]>
@@ -170,25 +158,14 @@ const makeProject = (
   layout = ESM_IMPORTER,
 ): Effect.Effect<string, never, Services | Scope.Scope> =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-exports-reuse-' }))
+    const root = yield* copyTemplate('workspace-package-exports-reuse/base')
     const libManifest = yield* encodeManifest({ name: '@fixture/lib', type: 'module', exports })
-    yield* Effect.forEach(
-      [
-        ['package.json', '{ "name": "exports-reuse-app", "type": "module", "private": true }\n'],
-        ['stryker.config.mjs', configOf(runner)],
-        ['src/math.js', SOURCE],
-        ['test/math.test.js', layout.test],
-        [UNRELATED_FILE, 'export const unrelated = 1\n'],
-        ['lib/package.json', libManifest],
-        ['lib/dist/index.js', 'export const double = (value) => value * 2\n'],
-        ['lib/dist/index.d.ts', 'export declare const double: (value: number) => number\n'],
-        ...layout.libFiles,
-      ] as const,
-      ([relative, content]) => writeFile(root, relative, content),
-      { discard: true },
-    )
-    yield* linkInstalledPackages(root)
+    yield* writeFilesTo(root, [
+      ['stryker.config.mjs', configOf(runner)],
+      ['test/math.test.js', layout.test],
+      ['lib/package.json', libManifest],
+      ...layout.libFiles,
+    ])
     return root
   }).pipe(Effect.orDie)
 

@@ -11,8 +11,10 @@ import * as S from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
 import { removeWorkspace } from './__fixtures__/check-cost-workspace.fixture.js'
 import { type CliOutcome, runCli } from './__fixtures__/cli-project.fixture.js'
+import { copyTemplate, templatePath, writeFilesTo } from './__fixtures__/fixture-store.js'
 import { committerArgs, execGit, gitOutput, writeFile } from './__fixtures__/git-repo.fixture.js'
 import { decodePlan } from './__fixtures__/shard-cli.fixture.js'
+import { planSinceTemplateOf } from './__fixtures__/templates.js'
 
 const Feature = makeFeature({ it })
 
@@ -126,8 +128,10 @@ const writeWorkspace = (
 ): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const root = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-plan-since-' }))
-    yield* Effect.forEach(files, ([file, content]) => writeFile(root, file, content), { discard: true })
+    const templateName = planSinceTemplateOf.workspace(files)
+    if (yield* fs.exists(templatePath(templateName))) return yield* copyTemplate(templateName)
+    const root = yield* copyTemplate('base/empty')
+    yield* writeFilesTo(root, files)
     return root
   }).pipe(Effect.orDie)
 
@@ -155,11 +159,14 @@ const gitWorkspace = (
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > =>
   Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const templateName = planSinceTemplateOf.git(files)
+    if (yield* fs.exists(templatePath(templateName))) return yield* copyTemplate(templateName)
     const root = yield* cliWorkspace(files)
     yield* execGit(root, ['init', '-q'])
     yield* commitAll(root, 'base')
     return root
-  })
+  }).pipe(Effect.orDie)
 
 const readPlan = (
   root: string,

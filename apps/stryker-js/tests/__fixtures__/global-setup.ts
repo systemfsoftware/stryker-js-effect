@@ -1,0 +1,31 @@
+import { NodeServices } from '@effect/platform-node'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+
+import { BUILT_CLI, FIXTURE_ROOT_ENV } from './fixture-store.js'
+import { buildTemplates } from './templates.js'
+
+const nodeLayer = NodeServices.layer
+
+const makeRoot: Effect.Effect<string, never, FileSystem.FileSystem> = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const built = yield* fs.exists(BUILT_CLI)
+  if (!built) {
+    return yield* Effect.die(new Error('dist/main.mjs is missing - build the package first'))
+  }
+  return yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-js-fixtures-' }))
+}).pipe(Effect.orDie)
+
+export default async function setup(): Promise<() => Promise<void>> {
+  const root = await Effect.runPromise(makeRoot.pipe(Effect.provide(nodeLayer)))
+  globalThis.process.env[FIXTURE_ROOT_ENV] = root
+  await Effect.runPromise(buildTemplates.pipe(Effect.provide(nodeLayer)))
+  return async () => {
+    await Effect.runPromise(
+      Effect.gen(function*() {
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.remove(root, { recursive: true, force: true })
+      }).pipe(Effect.provide(nodeLayer), Effect.ignore),
+    )
+  }
+}

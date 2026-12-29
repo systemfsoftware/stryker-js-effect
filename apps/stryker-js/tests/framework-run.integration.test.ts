@@ -11,6 +11,8 @@ import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
+import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const FRAMEWORK_FIXTURES = `${globalThis.process.cwd()}/tests/__fixtures__/frameworks`
@@ -130,36 +132,10 @@ const writeWorkspace = (
   files: ReadonlyArray<readonly [string, string]>,
 ): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.makeTempDirectory()
-    yield* Effect.forEach(
-      files,
-      ([name, content]) =>
-        Effect.gen(function*() {
-          const target = path.join(directory, name)
-          yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-          yield* fs.writeFileString(target, content)
-        }),
-      { discard: true },
-    )
-    yield* fs.makeDirectory(path.join(directory, 'node_modules'), { recursive: true })
-    const installed = yield* fs.readDirectory(path.join(PACKAGE_ROOT, 'node_modules'))
-    yield* Effect.forEach(
-      installed,
-      (entry) =>
-        Effect.gen(function*() {
-          const target = path.join(directory, 'node_modules', entry)
-          const present = yield* fs.exists(target)
-          yield* Effect.when(
-            fs.symlink(path.join(PACKAGE_ROOT, 'node_modules', entry), target),
-            Effect.succeed(!present),
-          )
-        }),
-      { discard: true },
-    )
+    const directory = yield* copyTemplate('base/modules-entries-link')
+    yield* writeFilesTo(directory, files)
     return directory
-  }).pipe(Effect.orDie)
+  })
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.orDie(

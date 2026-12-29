@@ -1,0 +1,205 @@
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
+
+export const PACKAGE_ROOT = decodeURIComponent(new URL('../../', import.meta.url).pathname).replace(/\/$/, '')
+
+export const PACKAGE_MODULES = decodeURIComponent(new URL('../../node_modules', import.meta.url).pathname)
+
+export const BUILT_CLI = decodeURIComponent(new URL('../../dist/main.mjs', import.meta.url).pathname)
+
+export const RELEASED_CLI = decodeURIComponent(
+  new URL('../../node_modules/@systemfsoftware/stryker-js/dist/main.mjs', import.meta.url).pathname,
+)
+
+export const FIXTURE_ROOT_ENV = 'STRYKER_JS_FIXTURE_ROOT'
+
+export const FIXTURE_ROOT_TOKEN = '__STRYKER_FIXTURE_ROOT__'
+
+export type ProjectFiles = ReadonlyArray<readonly [string, string]>
+
+export const filesKeyOf = (files: ProjectFiles): string => {
+  let hash = 0x811c9dc5
+  const mix = (text: string): void => {
+    for (let index = 0; index < text.length; index += 1) {
+      hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0
+    }
+  }
+  for (const [file, content] of files) {
+    mix(file)
+    mix('\0')
+    mix(content)
+    mix('\0')
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
+export const fixtureRootPath = (): string => {
+  const root = globalThis.process.env[FIXTURE_ROOT_ENV]
+  if (root === undefined || root.length === 0) {
+    throw new Error(`${FIXTURE_ROOT_ENV} is unset; start the suite through the vitest global setup`)
+  }
+  return root
+}
+
+export const templateRootPath = (): string => {
+  const path = globalThis.process.getBuiltinModule('node:path')
+  return path.join(fixtureRootPath(), 'templates')
+}
+
+export const templatePath = (name: string): string => {
+  const path = globalThis.process.getBuiltinModule('node:path')
+  return path.join(templateRootPath(), name)
+}
+
+export const firstRunRootPath = (): string => {
+  const path = globalThis.process.getBuiltinModule('node:path')
+  return path.join(fixtureRootPath(), 'first-runs')
+}
+
+interface CopyRewrite {
+  readonly from: string
+  readonly to: string
+}
+
+const rewriteText = (text: string, templateDir: string, root: string): string =>
+  text.replaceAll(templateDir, root).replaceAll(FIXTURE_ROOT_TOKEN, root)
+
+const copyFileWithRewrite = (
+  source: string,
+  target: string,
+  rewrite: CopyRewrite | undefined,
+): Effect.Effect<void, never, FileSystem.FileSystem> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    if (rewrite === undefined || rewrite.from === rewrite.to) {
+      yield* fs.copyFile(source, target)
+      return
+    }
+    const text = yield* fs.readFileString(source).pipe(Effect.option)
+    yield* Option.match(text, {
+      onNone: () => fs.copyFile(source, target),
+      onSome: (content) => {
+        const replaced = rewriteText(content, rewrite.from, rewrite.to)
+        return replaced === content ? fs.copyFile(source, target) : fs.writeFileString(target, replaced)
+      },
+    })
+  }).pipe(Effect.orDie)
+
+export const copyDirectory = (
+  from: string,
+  to: string,
+  rewrite?: CopyRewrite,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    yield* fs.makeDirectory(to, { recursive: true })
+    const entries = yield* fs.readDirectory(from)
+    yield* Effect.forEach(
+      entries,
+      (entry) =>
+        Effect.gen(function*() {
+          const source = path.join(from, entry)
+          const target = path.join(to, entry)
+          const info = yield* fs.lstat(source).pipe(Effect.orDie)
+          if (info.type === 'SymbolicLink') {
+            const linkTarget = yield* fs.readLink(source).pipe(Effect.orDie)
+            yield* fs.symlink(linkTarget, target).pipe(Effect.orDie)
+          } else if (info.type === 'Directory') {
+            yield* copyDirectory(source, target, rewrite)
+          } else {
+            yield* copyFileWithRewrite(source, target, rewrite)
+          }
+        }),
+      { discard: true },
+    )
+  }).pipe(Effect.orDie)
+
+export const copyTemplate = (
+  name: string,
+  prefix = `stryker-${name.replaceAll('/', '-')}-`,
+): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix }))
+    const from = templatePath(name)
+    yield* copyDirectory(from, root, { from, to: root })
+    return root
+  }).pipe(Effect.orDie)
+
+export const copyTemplateInto = (
+  name: string,
+  target: string,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const from = templatePath(name)
+    yield* copyDirectory(from, target, { from, to: target })
+  }).pipe(Effect.orDie)
+
+export const copySavedDirectory = (
+  from: string,
+  to: string,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> => copyDirectory(from, to, { from, to })
+
+export const writeFilesTo = (
+  root: string,
+  files: ProjectFiles,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    yield* Effect.forEach(
+      files,
+      ([file, content]) =>
+        Effect.gen(function*() {
+          const target = path.join(root, file)
+          yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+          yield* fs.writeFileString(target, content)
+        }),
+      { discard: true },
+    )
+  }).pipe(Effect.orDie)
+
+export const writeFileMapTo = (
+  root: string,
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> => writeFilesTo(root, Object.entries(files))
+
+export const replaceInTree = (
+  root: string,
+  from: string,
+  to: string,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const walk = (directory: string): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
+      Effect.gen(function*() {
+        const entries = yield* fs.readDirectory(directory)
+        yield* Effect.forEach(
+          entries,
+          (entry) =>
+            Effect.gen(function*() {
+              const target = path.join(directory, entry)
+              const info = yield* fs.lstat(target).pipe(Effect.orDie)
+              if (info.type === 'SymbolicLink') return
+              if (info.type === 'Directory') {
+                yield* walk(target)
+                return
+              }
+              const text = yield* fs.readFileString(target).pipe(Effect.option)
+              yield* Option.match(text, {
+                onNone: () => Effect.void,
+                onSome: (content) => {
+                  const replaced = content.replaceAll(from, to)
+                  return replaced === content ? Effect.void : fs.writeFileString(target, replaced)
+                },
+              })
+            }),
+          { discard: true },
+        )
+      }).pipe(Effect.orDie)
+    yield* walk(root)
+  }).pipe(Effect.orDie)

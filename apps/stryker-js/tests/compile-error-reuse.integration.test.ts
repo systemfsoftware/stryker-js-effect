@@ -15,6 +15,8 @@ import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
+import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
@@ -165,10 +167,10 @@ const writeWorkspace = (
   files: Readonly<Record<string, string>> = DEFAULT_FILES,
 ): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const directory = yield* fs.makeTempDirectory()
-    return yield* materializeWorkspace(directory, files)
-  }).pipe(Effect.orDie)
+    const directory = yield* copyTemplate('compile-error-reuse/base')
+    if (files !== DEFAULT_FILES) yield* writeFilesTo(directory, Object.entries(files))
+    return { directory }
+  })
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.orDie(

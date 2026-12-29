@@ -23,6 +23,7 @@ import {
   SandboxRestoreOriginal as Restore,
   SandboxSymlinkNodeModules as Symlink,
 } from './__fixtures__/declared-spans.fixture.js'
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 import { finishedBeforeStart, nearestWatchedAncestor } from './__fixtures__/trace-relations.fixture.js'
 
 const PACKAGE_MODULES = decodeURIComponent(new URL('../node_modules', import.meta.url).pathname)
@@ -59,20 +60,8 @@ interface RunObservation {
   readonly startSymlinkLogs: number
 }
 
-const writeProject = (): Effect.Effect<string, PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-sandbox-acquisition-' }))
-    yield* fs.symlink(PACKAGE_MODULES, path.join(root, 'node_modules'))
-    yield* fs.makeDirectory(path.join(root, 'src'), { recursive: true })
-    yield* fs.makeDirectory(path.join(root, 'test'), { recursive: true })
-    yield* fs.makeDirectory(path.join(root, 'node_modules', 'left-pad'), { recursive: true })
-    yield* fs.writeFileString(path.join(root, 'src/math.ts'), SOURCE)
-    yield* fs.writeFileString(path.join(root, 'test/math.test.mjs'), TEST)
-    yield* fs.writeFileString(path.join(root, 'node_modules/left-pad/package.json'), '{ "name": "left-pad" }\n')
-    return root
-  })
+const writeProject = (): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  copyTemplate('sandbox-acquisition-telemetry/project')
 
 const removeProject = (root: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.ignore(FileSystem.FileSystem.pipe(Effect.flatMap((fs) => fs.remove(root, { recursive: true }))))

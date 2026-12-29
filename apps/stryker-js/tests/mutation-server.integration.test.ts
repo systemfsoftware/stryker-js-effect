@@ -20,6 +20,7 @@ import * as Socket from 'effect/socket/Socket'
 import * as Stdio from 'effect/Stdio'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 import {
   ConfigureResult,
   DiscoveredFiles,
@@ -388,16 +389,9 @@ const everyProgressIsNative = (notifications: ReadonlyArray<ProgressNotification
   notifications.every((notification) => Object.keys(notification.params.files).length > 0)
 
 const writeWorkspace = (): Effect.Effect<Workspace, never, never> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-msp-' }))
-    yield* fs.writeFileString(path.join(directory, 'package.json'), '{ "name": "msp-consumer", "type": "module" }\n')
-    yield* fs.writeFileString(path.join(directory, 'stryker.config.mjs'), CONFIG)
-    yield* fs.makeDirectory(path.join(directory, 'src'), { recursive: true })
-    yield* fs.writeFileString(path.join(directory, TARGET_FILE), TARGET_SOURCE)
-    return { directory }
-  }).pipe(Effect.orDie, Effect.provide(Engine.nodePlatformLayer))
+  Effect.map(copyTemplate('mutation-server/project'), (directory) => ({ directory })).pipe(
+    Effect.provide(Engine.nodePlatformLayer),
+  )
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, never> =>
   Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(directory, { recursive: true, force: true })).pipe(

@@ -14,6 +14,7 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { copyTemplate } from './__fixtures__/fixture-store.js'
 import { recordedDryRunMsOf } from './__fixtures__/recorded-dry-run.schema.js'
 
 const Feature = makeFeature({ it })
@@ -159,35 +160,7 @@ interface Fixture {
 }
 
 const makeFixture = (): Effect.Effect<Fixture, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-plan-costs-' }))
-    yield* fs.makeDirectory(path.join(root, 'src'))
-    yield* fs.makeDirectory(path.join(root, 'test'))
-    yield* fs.writeFileString(path.join(root, 'package.json'), PARTICIPANT)
-    yield* fs.writeFileString(path.join(root, 'stryker.config.mjs'), CONFIG)
-    yield* fs.writeFileString(path.join(root, 'src', 'alpha.js'), ALPHA_SOURCE)
-    yield* fs.writeFileString(path.join(root, 'src', 'beta.js'), BETA_SOURCE)
-    yield* fs.writeFileString(path.join(root, 'test', 'alpha.test.mjs'), ALPHA_TEST)
-    yield* fs.writeFileString(path.join(root, 'test', 'beta.test.mjs'), BETA_TEST)
-    yield* fs.makeDirectory(path.join(root, 'node_modules'), { recursive: true })
-    const installed = yield* fs.readDirectory(path.join(PACKAGE_ROOT, 'node_modules'))
-    yield* Effect.forEach(
-      installed,
-      (entry) =>
-        Effect.gen(function*() {
-          const target = path.join(root, 'node_modules', entry)
-          const present = yield* fs.exists(target)
-          yield* Effect.when(
-            fs.symlink(path.join(PACKAGE_ROOT, 'node_modules', entry), target),
-            Effect.succeed(!present),
-          )
-        }),
-      { discard: true },
-    )
-    return { root }
-  }).pipe(Effect.orDie)
+  Effect.map(copyTemplate('plan-costs/project'), (root) => ({ root }))
 
 interface CostsOutcome {
   readonly run: ExecOutcome

@@ -13,6 +13,8 @@ import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
+import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+
 const Feature = makeFeature({ it })
 
 const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
@@ -82,26 +84,10 @@ const writeWorkspace = (
   files: ReadonlyArray<readonly [string, string]>,
 ): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: 'stryker-readmit-' }))
-    yield* fs.writeFileString(
-      path.join(directory, 'package.json'),
-      '{ "type": "commonjs" }\n',
-    )
-    yield* Effect.forEach(
-      files,
-      ([name, content]) =>
-        Effect.gen(function*() {
-          const target = path.join(directory, name)
-          yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-          yield* fs.writeFileString(target, content)
-        }),
-      { discard: true },
-    )
-    yield* fs.symlink(path.join(PACKAGE_ROOT, 'node_modules'), path.join(directory, 'node_modules'))
+    const directory = yield* copyTemplate('readmit-subsumed/base')
+    yield* writeFilesTo(directory, files)
     return { directory }
-  }).pipe(Effect.orDie)
+  })
 
 const removeWorkspace = (directory: string): Effect.Effect<void, never, never> =>
   Effect.provide(
