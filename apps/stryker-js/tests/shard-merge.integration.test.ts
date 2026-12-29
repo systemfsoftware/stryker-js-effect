@@ -22,22 +22,7 @@ const Feature = makeFeature({ it })
 
 const STRYKER_BIN = decodeURIComponent(new URL('../dist/main.mjs', import.meta.url).pathname)
 
-const configOf = (thresholds: string): string =>
-  `export default {
-  testRunner: 'command',
-  commandRunner: { command: 'true' },
-  mutate: ['src/**/*.js'],
-  coverageAnalysis: 'off',
-  concurrency: 1,
-  reporters: [],${thresholds}
-}
-`
-
-const CONFIG = configOf('')
-
 const BREAK_THRESHOLD = 100
-
-const BREAKING_CONFIG = configOf(`\n  thresholds: { high: 100, low: 100, break: ${BREAK_THRESHOLD} },`)
 
 interface Verdict {
   readonly id: string
@@ -141,8 +126,7 @@ interface Fixture {
 }
 
 const prepareFixture = (
-  _config: string = CONFIG,
-  unshardedExitCode = 0,
+  template: 'default' | 'breaking' = 'default',
 ): Effect.Effect<
   Fixture,
   never,
@@ -151,9 +135,7 @@ const prepareFixture = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const root = yield* copyTemplate(
-      unshardedExitCode === 0 ? 'shard-merge/default' : 'shard-merge/breaking',
-    )
+    const root = yield* copyTemplate(`shard-merge/${template}`)
     yield* Effect.addFinalizer(() => Effect.ignore(fs.remove(root, { recursive: true, force: true })))
     const stream = yield* fs.readFileString(path.join(root, 'reports', 'mutation-stream.jsonl'))
     const unsharded = verdictsOfStream(stream)
@@ -514,7 +496,7 @@ Feature('Sharded runs merge to the unsharded statuses', { timeout: 180_000 })
       Gherkin.Do.pipe(
         Given('a fixture whose every mutant survives, under a break threshold the unsharded run fails')(
           'fixture',
-          () => prepareFixture(BREAKING_CONFIG, 1),
+          () => prepareFixture('breaking'),
         ),
         When('the two shards run and merge, and stryker gates the merged report')(
           'outcome',

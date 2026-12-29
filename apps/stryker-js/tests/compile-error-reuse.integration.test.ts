@@ -201,7 +201,7 @@ interface MutantRow {
 }
 
 interface ReuseObservation {
-  readonly exit: Exit.Exit<Engine.MutationTestDone, Engine.StageError>
+  readonly exitSuccess: boolean
   readonly reuse: RunEvent.ReuseReported | undefined
   readonly mutants: readonly MutantRow[]
   readonly incrementalText: string
@@ -280,10 +280,10 @@ const executeRunWith = (
       )),
     ]
     const incrementalText = yield* fs.readFileString(incrementalFileOf(workspace.directory)).pipe(
-      Effect.orElseSucceed(() => ''),
+      Effect.orDie,
     )
     return {
-      exit,
+      exitSuccess: Exit.isSuccess(exit),
       reuse: events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event)),
       mutants: rowsOf(incrementalText),
       incrementalText,
@@ -390,12 +390,10 @@ const bakedFirstObservation = (
       ? undefined
       : Option.getOrUndefined(S.decodeOption(S.fromJsonString(RunEvent.ReuseReported))(meta.reuseJson))
     const incrementalText = yield* fs.readFileString(incrementalFileOf(workspace.directory)).pipe(
-      Effect.orElseSucceed(() => ''),
+      Effect.orDie,
     )
     return {
-      exit: meta.exitSuccess
-        ? Exit.succeed({ results: [], verdict: null } satisfies Engine.MutationTestDone)
-        : Exit.die(new Error('the baked compile-error first run failed')),
+      exitSuccess: meta.exitSuccess,
       reuse,
       mutants: rowsOf(incrementalText),
       incrementalText,
@@ -566,7 +564,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
             firstDigestsStamped: digestCountOf(s.runs.first.mutants) ===
               compileErrorRows(s.runs.first.mutants).length,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
+            secondSucceeded: s.runs.second.exitSuccess,
             secondReusedAll: reusedOf(s.runs.second) === s.runs.first.mutants.length,
             secondRanNothing: ranOf(s.runs.second),
             secondRefusals: programChangedOf(s.runs.second),
@@ -595,7 +593,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the second run refuses the remembered verdicts naming the changed program')((s, expect) =>
           expect({
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
+            secondSucceeded: s.runs.second.exitSuccess,
             secondRanChecks: ranOf(s.runs.second) > 0,
             secondRefusedForProgram: programChangedOf(s.runs.second) > 0,
             secondRecheckedStatuses: compileErrorRows(s.runs.second.mutants).length,
@@ -623,7 +621,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the second run refuses the remembered verdicts naming the changed program')((s, expect) =>
           expect({
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
+            secondSucceeded: s.runs.second.exitSuccess,
             secondRanChecks: ranOf(s.runs.second) > 0,
             secondRefusedForProgram: programChangedOf(s.runs.second) > 0,
           }).toEqual({
@@ -653,7 +651,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the second run still reuses every CompileError verdict')((s, expect) =>
           expect({
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
+            secondSucceeded: s.runs.second.exitSuccess,
             secondRanNothing: ranOf(s.runs.second),
             secondReusedAll: reusedOf(s.runs.second) === s.runs.first.mutants.length,
             secondProgramRefusals: programChangedOf(s.runs.second),
@@ -684,7 +682,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the second run refuses the remembered verdicts naming the changed program')((s, expect) =>
           expect({
             firstCompileErrors: compileErrorRows(s.runs.first.mutants).length > 0,
-            secondSucceeded: Exit.isSuccess(s.runs.second.exit),
+            secondSucceeded: s.runs.second.exitSuccess,
             secondRanChecks: ranOf(s.runs.second) > 0,
             secondRefusedForProgram: programChangedOf(s.runs.second) > 0,
           }).toEqual({
@@ -840,10 +838,10 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
           expect({
             firstHasBothKinds: s.runs.compileErrorIds.length > 0 && s.runs.testedIds.length > 0,
             unchangedVerdicts: statusesOf(s.runs.unchanged.mutants, idsOf(s.runs.first.mutants)),
-            checkerOnlySucceeded: Exit.isSuccess(s.runs.checkerOnly.exit),
+            checkerOnlySucceeded: s.runs.checkerOnly.exitSuccess,
             checkerOnlyTestRunners: s.runs.checkerOnly.testRunnerStartups,
             checkerOnlyVerdicts: verdictsOf(s.runs.checkerOnly.mutants, s.runs.compileErrorIds),
-            testedSucceeded: Exit.isSuccess(s.runs.tested.exit),
+            testedSucceeded: s.runs.tested.exitSuccess,
             testedRanTheDryRun: s.runs.tested.dryRunTestRunners > 0,
           }).toEqual({
             firstHasBothKinds: true,
@@ -878,7 +876,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         Then('the run runs the initial test run and scores every accepted mutant as the forced run does')((s, expect) =>
           expect({
             hadCompileErrors: s.runs.compileErrorIds.length > 0,
-            acceptedSucceeded: Exit.isSuccess(s.runs.accepted.exit),
+            acceptedSucceeded: s.runs.accepted.exitSuccess,
             acceptedRanTheDryRun: s.runs.accepted.dryRunTestRunners > 0,
             acceptedCompileErrors: compileErrorRows(s.runs.accepted.mutants).length,
             acceptedVerdicts: verdictsOf(s.runs.accepted.mutants, s.runs.compileErrorIds),
@@ -918,7 +916,7 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
             expect({
               everyPriorACompileError: s.runs.compileErrorIds.length === s.runs.first.mutants.length,
               hasDisabledMutants: s.runs.disabledIds.length > 0,
-              deferredSucceeded: Exit.isSuccess(s.runs.deferred.exit),
+              deferredSucceeded: s.runs.deferred.exitSuccess,
               deferredRanTheDryRun: s.runs.deferred.dryRunTestRunners > 0,
               disabledStatuses: statusesOf(s.runs.deferred.mutants, s.runs.disabledIds),
               deferredVerdicts: verdictsOf(s.runs.deferred.mutants, s.runs.compileErrorIds),
@@ -979,9 +977,9 @@ Feature('Reusing CompileError verdicts across incremental runs', { timeout: 240_
         )((s, expect) =>
           expect({
             hadCompileErrors: s.runs.compileErrorIds.length > 0,
-            elsewhereSucceeded: Exit.isSuccess(s.runs.elsewhere.exit),
+            elsewhereSucceeded: s.runs.elsewhere.exitSuccess,
             elsewhereTestRunners: s.runs.elsewhere.testRunnerStartups,
-            hereSucceeded: Exit.isSuccess(s.runs.here.exit),
+            hereSucceeded: s.runs.here.exitSuccess,
             hereRanTheDryRun: s.runs.here.dryRunTestRunners > 0,
           }).toEqual({
             hadCompileErrors: true,

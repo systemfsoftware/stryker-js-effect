@@ -206,11 +206,25 @@ const statementRaw: fc.Arbitrary<Statement> = fc.oneof(
   fc.tuple(fc.constant('function'), identifierRaw),
 )
 
-const statement = statementRaw
-  .filter((candidate) => identifiersOf(candidate).every((name) => !(name in RESERVED_WORDS)))
-  .map(renderStatement)
+const drawnStatement = statementRaw.filter((candidate) =>
+  identifiersOf(candidate).every((name) => !(name in RESERVED_WORDS))
+)
 
-const sourceCode = fc.array(statement, { minLength: 1, maxLength: 6 }).map((statements) => statements.join('\n'))
+const drawnStatements = fc.array(drawnStatement, { minLength: 1, maxLength: 6 })
+
+const renderedStatements = (statements: ReadonlyArray<Statement>): string => statements.map(renderStatement).join('\n')
+
+const sourceCode = drawnStatements.map(renderedStatements)
+
+interface AlphaInput {
+  readonly source: string
+  readonly statements: ReadonlyArray<Statement>
+}
+
+const alphaInput: fc.Arbitrary<AlphaInput> = drawnStatements.map((statements) => ({
+  source: renderedStatements(statements),
+  statements,
+}))
 
 const excludedFamilies = fc
   .array(fc.boolean(), { minLength: AST_MATCHED_FAMILIES.length, maxLength: AST_MATCHED_FAMILIES.length })
@@ -243,11 +257,96 @@ const analyzeCode = (code: string, excluded: ReadonlyArray<string> = []): Indepe
 const countOfFamily = (mutants: ReadonlyArray<{ readonly mutatorName: string }>, family: string): number =>
   mutants.filter((mutant) => mutant.mutatorName === family).length
 
-function alphaRename(sourceText: string, suffix: string): string {
-  return sourceText.replace(
-    /\b(?:mutable_|obj_|logical_)[A-Za-z0-9_]*\b/g,
-    (name) => `${name}_${suffix}`,
+const declaredNameOf = (statement: Statement): string => {
+  switch (statement[0]) {
+    case 'assign':
+    case 'binary':
+    case 'conditional':
+    case 'optional':
+      return statement[1]
+    case 'compound':
+      return `mutable_${statement[1]}`
+    case 'logical':
+      return `logical_${statement[1]}`
+    case 'object':
+      return `obj_${statement[1]}`
+    case 'class':
+      return `Cls_${statement[1]}`
+    case 'function':
+      return `fn_${statement[1]}`
+  }
+}
+
+const declaredNamesOf = (statements: ReadonlyArray<Statement>): ReadonlySet<string> => {
+  const names = new Set<string>()
+  for (const statement of statements) {
+    names.add(declaredNameOf(statement))
+    if (statement[0] === 'class') names.add('secret')
+    if (statement[0] === 'function') {
+      names.add('x')
+      names.add('count')
+    }
+  }
+  return names
+}
+
+const renderAlphaStatement = (
+  statement: Statement,
+  rename: (name: string) => string,
+): string => {
+  switch (statement[0]) {
+    case 'assign':
+      return `const ${rename(statement[1])} = ${renderLiteral(statement[2])};`
+    case 'binary':
+      return `const ${rename(statement[1])} = ${rename(statement[2])} ${statement[3]} ${renderLiteral(statement[4])};`
+    case 'conditional':
+      return `const ${rename(statement[1])} = (${rename(statement[1])} !== null) ? ${renderLiteral(statement[2])} : ${
+        renderLiteral(statement[3])
+      };`
+    case 'compound':
+      return `let ${rename(`mutable_${statement[1]}`)} = 0; ${rename(`mutable_${statement[1]}`)} ${statement[2]} ${
+        renderLiteral(statement[3])
+      };`
+    case 'logical':
+      return `let ${rename(`logical_${statement[1]}`)} = true; ${rename(`logical_${statement[1]}`)} ${statement[2]} ${
+        renderLiteral(statement[3])
+      };`
+    case 'optional':
+      return `const ${rename(statement[1])} = ${rename(statement[2])}?.${rename(statement[3])} ?? ${
+        rename(statement[2])
+      }?.[0] ?? ${rename(statement[2])}?.();`
+    case 'object':
+      return `const ${rename(`obj_${statement[1]}`)} = { a: ${renderLiteral(statement[2])}, b: [${
+        renderLiteral(statement[3])
+      }] };`
+    case 'class': {
+      const className = rename(`Cls_${statement[1]}`)
+      const privateName = rename('secret')
+      return `class ${className} { #${privateName} = ${
+        renderLiteral(statement[2])
+      }; get ${privateName}() { return this.#${privateName}; } }`
+    }
+    case 'function': {
+      const fnName = rename(`fn_${statement[1]}`)
+      const param = rename('x')
+      const count = rename('count')
+      return `function ${fnName}(${param}: number) { let ${count} = ${param}; ${count}++; return --${count}; }`
+    }
+  }
+}
+
+const alphaRename = (input: AlphaInput, suffix: string): AlphaInput => {
+  const renames = new Map(
+    [...declaredNamesOf(input.statements)].sort().map((
+      name,
+      index,
+    ) => [name, `$${suffix}_${index}`] as const),
   )
+  const rename = (name: string): string => renames.get(name) ?? name
+  return {
+    source: input.statements.map((statement) => renderAlphaStatement(statement, rename)).join('\n'),
+    statements: input.statements,
+  }
 }
 
 const instrumentOxcCode = (code: string) =>
@@ -266,19 +365,22 @@ const INSTRUMENTER_HOST_BOUND = {
 
 const analyse = (code: string): Effect.Effect<IndependentInventory> => Effect.sync(() => analyzeCode(code))
 
+const analyseAlphaInput = (input: AlphaInput): Effect.Effect<IndependentInventory> =>
+  Effect.sync(() => analyzeCode(input.source))
+
 const tallyIsInvariant = (baseline: IndependentInventory, renamed: IndependentInventory): boolean =>
   baseline.mutants.length === renamed.mutants.length &&
   Object.entries(baseline.mutatorTally).every(([mutator, count]) => renamed.mutatorTally[mutator] === count)
 
 Metamorphic.on({
   name: 'Metamorphic Invariant 1: α-Conversion Invariance — total and tally are invariant under variable renaming',
-  system: analyse,
+  system: analyseAlphaInput,
 })
   .relation({
-    transformInput: (code) => alphaRename(code, 'renamed'),
+    transformInput: (input) => alphaRename(input, 'renamed'),
     assertOutput: tallyIsInvariant,
   })
-  .on(sourceCode, { runBudget: 300 })
+  .on(alphaInput, { runBudget: 300 })
 
 const subtractionInput = fc.tuple(sourceCode, excludedFamilies).map(([code, excluded]) => ({ code, excluded }))
 

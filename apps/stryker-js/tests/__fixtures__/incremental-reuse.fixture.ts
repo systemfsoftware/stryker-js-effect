@@ -81,7 +81,7 @@ const coveringFilesOf = (report: ReusableReport, mutantId: string): ReadonlySet<
   )
 
 export interface RunObservation {
-  readonly exit: Exit.Exit<Engine.MutationTestDone, Engine.StageError>
+  readonly exitSuccess: boolean
   readonly events: ReadonlyArray<RunEvent.RunEvent>
   readonly reuse: RunEvent.ReuseReported | undefined
   readonly verdict: RunEvent.VerdictReached | undefined
@@ -138,11 +138,18 @@ const runOnce = (
       )),
     ]
     const incrementalText = yield* fs.readFileString(path.join(root, 'reports', 'main.json')).pipe(
-      Effect.orElseSucceed(() => ''),
+      Effect.orDie,
     )
     const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
     const verdict = events.find((event): event is RunEvent.VerdictReached => S.is(RunEvent.VerdictReached)(event))
-    return { exit, events, reuse, verdict, mutants: mutantsOf(incrementalText), incrementalText }
+    return {
+      exitSuccess: Exit.isSuccess(exit),
+      events,
+      reuse,
+      verdict,
+      mutants: mutantsOf(incrementalText),
+      incrementalText,
+    }
   }).pipe(Effect.provide(filePorts))
 
 const optionsOf = (
@@ -681,12 +688,6 @@ const RunEventsJson = S.Array(RunEvent.RunEvent).pipe(S.fromJsonString)
 
 const eventsJsonOf = S.encodeEffect(RunEventsJson)
 
-const decodeEvents = (text: string): ReadonlyArray<RunEvent.RunEvent> =>
-  Option.getOrElse(
-    S.decodeOption(RunEventsJson)(text),
-    (): ReadonlyArray<RunEvent.RunEvent> => [],
-  )
-
 export const readBakedIncrementalFirstRun = (
   key: IncrementalVariantKey,
 ): Effect.Effect<{ readonly root: string; readonly first: RunObservation }, never, never> =>
@@ -698,17 +699,15 @@ export const readBakedIncrementalFirstRun = (
     const metaText = yield* fs.readFileString(firstRunMetaPath(name)).pipe(Effect.orDie)
     const meta = yield* S.decodeEffect(S.fromJsonString(BakedIncrementalMeta))(metaText).pipe(Effect.orDie)
     const incrementalText = yield* fs.readFileString(path.join(root, 'reports', 'main.json')).pipe(
-      Effect.orElseSucceed(() => ''),
+      Effect.orDie,
     )
-    const events = decodeEvents(meta.eventsJson)
+    const events = yield* S.decodeEffect(RunEventsJson)(meta.eventsJson).pipe(Effect.orDie)
     const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
     const verdict = events.find((event): event is RunEvent.VerdictReached => S.is(RunEvent.VerdictReached)(event))
     return {
       root,
       first: {
-        exit: meta.exitSuccess
-          ? Exit.succeed({ results: [], verdict: null } satisfies Engine.MutationTestDone)
-          : Exit.die(new Error(`the baked ${key} first run failed`)),
+        exitSuccess: meta.exitSuccess,
         events,
         reuse,
         verdict,
@@ -736,7 +735,7 @@ export const bakeIncrementalFirstRuns = Effect.gen(function*() {
         const first = yield* runOnce(root, options)
         const eventsJson = yield* eventsJsonOf(first.events)
         const metaText = yield* S.encodeEffect(S.fromJsonString(BakedIncrementalMeta))({
-          exitSuccess: Exit.isSuccess(first.exit),
+          exitSuccess: first.exitSuccess,
           eventsJson,
         })
         yield* fs.writeFileString(firstRunMetaPath(name), metaText)

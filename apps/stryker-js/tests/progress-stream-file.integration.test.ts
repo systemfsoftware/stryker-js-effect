@@ -72,7 +72,7 @@ const leftBehind = (
     return left
   })
 
-const reusedEveryMutant = (left: LeftBehind, before: Invocation, after: Invocation) => ({
+const reusedEveryMutant = (left: LeftBehind, before: Pick<Invocation, 'testRuns'>, after: Invocation) => ({
   ran: left.reuse?.ran,
   reusedSome: (left.reuse?.reused ?? 0) > 0,
   firstRunTested: before.testRuns > 0,
@@ -131,7 +131,7 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
           Given('a project with no ignore patterns whose config names its stream file')(
             'root',
             (): Effect.Effect<
-              { readonly project: string; readonly first: Invocation | undefined },
+              { readonly project: string; readonly first: Omit<Invocation, 'stdout' | 'stderr'> | undefined },
               never,
               FileSystem.FileSystem | Path.Path | Scope.Scope
             > =>

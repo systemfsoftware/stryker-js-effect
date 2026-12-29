@@ -2,7 +2,6 @@ import { Gherkin, Given, it, makeFeature, Then } from '@systemfsoftware/effect-g
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { type Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
-import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
@@ -123,7 +122,7 @@ Feature('Content-keyed reuse across incremental reports')
         Then('the first run runs everything and the second reuses everything with no refusal')((s, expect) => {
           const planned = s.fixture.first.mutants.length
           return expect({
-            runSucceeded: Exit.isSuccess(s.fixture.second.exit),
+            runSucceeded: s.fixture.second.exitSuccess,
             plannedNonZero: planned > 0,
             first: {
               reused: s.fixture.first.reuse?.reused,
@@ -208,7 +207,7 @@ Feature('Content-keyed reuse across incremental reports')
           (s, expect) => {
             const planned = s.fixture.first.mutants.length
             return expect({
-              runSucceeded: Exit.isSuccess(s.fixture.second.exit),
+              runSucceeded: s.fixture.second.exitSuccess,
               plannedNonZero: planned > 0,
               second: {
                 reused: s.fixture.second.reuse?.reused,
@@ -438,7 +437,7 @@ Feature('Content-keyed reuse across incremental reports')
               .map((entry) => entry.text)
               .filter((text) => text.includes('shard-old.json'))
             return expect({
-              runSucceeded: Exit.isSuccess(s.fixture.second.exit),
+              runSucceeded: s.fixture.second.exitSuccess,
               firstRanEverything: s.fixture.first.reuse?.reused === 0,
               second: {
                 reused: s.fixture.second.reuse?.reused,
@@ -531,7 +530,7 @@ Feature('Content-keyed reuse across incremental reports')
             (id) => (firstPerformed[id] ?? 0) > 1,
           )
           return expect({
-            runSucceeded: Exit.isSuccess(s.fixture.second.exit),
+            runSucceeded: s.fixture.second.exitSuccess,
             plannedNonZero: planned > 0,
             someKilledMutantCoveredByMoreThanOneTest: coveredByMoreThanOneTest.length > 0,
             second: {
@@ -578,7 +577,7 @@ Feature('Content-keyed reuse across incremental reports')
             statusesOf(mutants.filter((mutant) => killedIds.has(mutant.id)))
           const killerNames = killerNamesOf(s.fixture.afterAddedTest.incrementalText, killedIds)
           return expect({
-            thirdRunSucceeded: Exit.isSuccess(s.fixture.afterAddedTest.exit),
+            thirdRunSucceeded: s.fixture.afterAddedTest.exitSuccess,
             plannedNonZero: planned > 0,
             killedVerdictsStableAcrossAddedTests: killedIds.size > 0 &&
               statusesOfKilled(s.fixture.first.mutants).join(',') ===
@@ -644,8 +643,8 @@ Feature('Content-keyed reuse across incremental reports')
             reuse?.refused.timeoutUnreproduced,
           ].reduce<number>((total, count) => total + (count ?? 0), 0)
           return expect({
-            runSucceeded: Exit.isSuccess(s.fixture.first.exit),
-            secondRunSucceeded: Exit.isSuccess(s.fixture.second.exit),
+            runSucceeded: s.fixture.first.exitSuccess,
+            secondRunSucceeded: s.fixture.second.exitSuccess,
             plannedNonZero: mutantIds.length > 0,
             bothOutcomesPresent: expectedReused.length > 0 && expectedRefused.length > 0,
             closureRefused,
@@ -685,7 +684,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the second run measures the discovered test and reaches its verdicts')((s, expect) =>
           expect({
-            runSucceeded: Exit.isSuccess(s.fixture.first.exit) && Exit.isSuccess(s.fixture.second.exit),
+            runSucceeded: s.fixture.first.exitSuccess && s.fixture.second.exitSuccess,
             measured: newTestOutcomeOf(s.fixture),
           }).toEqual({ runSucceeded: true, measured: NEW_TEST_MEASURED })
         ),
@@ -710,7 +709,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the second run measures the discovered test and reaches its verdicts')((s, expect) =>
           expect({
-            runSucceeded: Exit.isSuccess(s.fixture.first.exit) && Exit.isSuccess(s.fixture.second.exit),
+            runSucceeded: s.fixture.first.exitSuccess && s.fixture.second.exitSuccess,
             measured: newTestOutcomeOf(s.fixture),
           }).toEqual({ runSucceeded: true, measured: NEW_TEST_MEASURED })
         ),
@@ -761,7 +760,7 @@ Feature('Content-keyed reuse across incremental reports')
             const reachingStatuses = statusMapOf(s.fixture.afterReachingEdit.mutants)
             return expect({
               runSucceeded: [s.fixture.first, s.fixture.afterUnrelatedEdit, s.fixture.afterReachingEdit]
-                .every((observation) => Exit.isSuccess(observation.exit)),
+                .every((observation) => observation.exitSuccess),
               leftStaticMutantsPositive: leftStaticIds.length > 0,
               keptOnUnreachedEdit: leftStaticIds.length > 0 &&
                 leftStaticIds.every((id) =>
@@ -818,8 +817,8 @@ Feature('Content-keyed reuse across incremental reports')
             const reusedAfterUnrelatedEdit = reusedIdsOf(s.fixture.afterUnrelatedEdit)
             const statusesAfterUnrelatedEdit = statusMapOf(s.fixture.afterUnrelatedEdit.mutants)
             return expect({
-              runSucceeded: Exit.isSuccess(s.fixture.first.exit) &&
-                Exit.isSuccess(s.fixture.afterUnrelatedEdit.exit),
+              runSucceeded: s.fixture.first.exitSuccess &&
+                s.fixture.afterUnrelatedEdit.exitSuccess,
               leftStaticMutantsPositive: leftStaticIds.length > 0,
               reranOnUnrelatedEdit: leftStaticIds.length > 0 &&
                 leftStaticIds.every((id) =>
@@ -871,7 +870,7 @@ Feature('Content-keyed reuse across incremental reports')
       const firstStatuses = statusMapOf(variation.first.mutants)
       const secondStatuses = statusMapOf(variation.second.mutants)
       return {
-        runSucceeded: Exit.isSuccess(variation.first.exit) && Exit.isSuccess(variation.second.exit),
+        runSucceeded: variation.first.exitSuccess && variation.second.exitSuccess,
         leftMutantsPositive: leftIds.length > 0,
         kept: leftIds.length > 0 &&
           leftIds.every((id) => reusedIds.has(id) && secondStatuses.get(id) === firstStatuses.get(id)),

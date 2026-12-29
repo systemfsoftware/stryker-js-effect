@@ -204,7 +204,11 @@ const firstRunName = (key: StreamVariantKey): string => `progress-stream-file-${
 
 export const readBakedStreamFirst = (
   key: StreamVariantKey,
-): Effect.Effect<{ readonly project: string; readonly first: Invocation }, never, FileSystem.FileSystem | Path.Path> =>
+): Effect.Effect<
+  { readonly project: string; readonly first: Omit<Invocation, 'stdout' | 'stderr'> },
+  never,
+  FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const name = firstRunName(key)
@@ -217,8 +221,6 @@ export const readBakedStreamFirst = (
       project,
       first: {
         exitCode: meta.exitCode,
-        stdout: '',
-        stderr: '',
         defaultStreamPresent: meta.defaultStreamPresent,
         testRuns: meta.testRuns,
       },

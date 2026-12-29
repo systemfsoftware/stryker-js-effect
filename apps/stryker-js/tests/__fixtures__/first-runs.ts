@@ -74,7 +74,8 @@ const runCompileProject = (
       .pipe(Effect.provide(runLayer), Effect.scoped, Effect.exit)
     const exit = yield* configured ? withChdir(project, run) : run
     const events = [
-      ...(yield* Queue.takeAll(queue).pipe(
+      ...(yield* Queue.end(queue).pipe(
+        Effect.andThen(Queue.takeAll(queue)),
         Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
       )),
     ]
