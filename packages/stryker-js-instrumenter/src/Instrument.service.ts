@@ -1,4 +1,5 @@
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import { dual } from 'effect/Function'
 import * as Predicate from 'effect/Predicate'
@@ -39,7 +40,7 @@ const instrumentDataFirst = (
   files: readonly File[],
   options: InstrumenterOptions,
   registry: FormatRegistry = coreFormatRegistry,
-): Effect.Effect<InstrumentResultSchema, InstrumentError> =>
+): Effect.Effect<InstrumentResultSchema, InstrumentError, Digest.Digest> =>
   instrumentFilesCell.run({ files: files.map(toSchemaFile), options, registry })
 
 export const instrument: {
@@ -47,11 +48,11 @@ export const instrument: {
     files: readonly File[],
     options: InstrumenterOptions,
     registry?: FormatRegistry,
-  ): Effect.Effect<InstrumentResultSchema, InstrumentError>
+  ): Effect.Effect<InstrumentResultSchema, InstrumentError, Digest.Digest>
   (
     options: InstrumenterOptions,
     registry?: FormatRegistry,
-  ): (files: readonly File[]) => Effect.Effect<InstrumentResultSchema, InstrumentError>
+  ): (files: readonly File[]) => Effect.Effect<InstrumentResultSchema, InstrumentError, Digest.Digest>
 } = dual((args: IArguments): boolean => Array.isArray(args[0]), instrumentDataFirst)
 
 const disableTypeChecksDataFirst = (

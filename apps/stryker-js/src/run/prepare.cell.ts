@@ -32,6 +32,7 @@ import { RunEvents } from '../modules/reporting.js'
 import type { EmptyDirectory } from '../modules/sandbox.js'
 import { TemporaryDirectory } from '../modules/sandbox.js'
 import { WorkerLauncher } from '../modules/workers.js'
+import { NodeHost } from '../node-host.service.js'
 import { planPrepare } from './plan-prepare.workflow.js'
 import { admitPreparedProject, type PrepareRaw, readPrepare } from './prepare.js'
 import { RunEnvironment } from './RunEnvironment.service.js'
@@ -117,6 +118,7 @@ export const prepareCell: Cell.Cell<
   | EmptyDirectory
   | WorkerLauncher
   | FileSystem.FileSystem
+  | NodeHost
   | Path.Path
   | Reporter
 > = Sandwich.named(SpanTaxonomy.Spans.prepare.name)(readPrepare)

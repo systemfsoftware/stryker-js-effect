@@ -15,6 +15,7 @@ import * as S from 'effect/Schema'
 
 import { importModule } from './modules/configuration.js'
 import { isVmRunner, vmRunnerPluginUrl } from './modules/workers.js'
+import { NodeHost, type NodeHostShape } from './node-host.service.js'
 import {
   planPluginLoad,
   type PluginDeclaration,
@@ -382,13 +383,13 @@ const manifestOf = (
  */
 const CLI_ANCHOR = import.meta.url
 
-const foundManifestPathOf = (specifier: string): Effect.Effect<string, PluginLoadRefusedError> =>
+const foundManifestPathOf = (
+  specifier: string,
+  host: NodeHostShape,
+): Effect.Effect<string, PluginLoadRefusedError> =>
   Effect.flatMap(
     Effect.try({
-      try: (): Option.Option<string> =>
-        Option.fromUndefinedOr(
-          globalThis.process.getBuiltinModule('node:module').findPackageJSON(specifier, CLI_ANCHOR),
-        ),
+      try: (): Option.Option<string> => Option.fromUndefinedOr(host.packageManifestPath(specifier, CLI_ANCHOR)),
       catch: () => Option.none<string>(),
     }).pipe(Effect.orElseSucceed(() => Option.none<string>())),
     (found) =>
@@ -401,19 +402,23 @@ const foundManifestPathOf = (specifier: string): Effect.Effect<string, PluginLoa
       ),
   )
 
-const resolveBareSpecifierOf = (specifier: string): Effect.Effect<string, PluginLoadRefusedError> =>
+const resolveBareSpecifierOf = (
+  specifier: string,
+  host: NodeHostShape,
+): Effect.Effect<string, PluginLoadRefusedError> =>
   Effect.try({
-    try: () => globalThis.process.getBuiltinModule('node:module').createRequire(CLI_ANCHOR).resolve(specifier),
+    try: () => host.resolveSpecifier(specifier, CLI_ANCHOR),
     catch: (): PluginLoadRefusedError =>
       importFailure(specifier, { cause: new Error(`the package "${specifier}" did not resolve`) }),
   })
 
 const packageEntrypointOf = Effect.fn(SpanTaxonomy.Spans.pluginLoadPackageEntrypoint.name)(function*(
   specifier: string,
-): Effect.fn.Return<URL, PluginLoadRefusedError, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<URL, PluginLoadRefusedError, FileSystem.FileSystem | Path.Path | NodeHost> {
   const path = yield* Path.Path
-  const manifestPath = yield* foundManifestPathOf(specifier)
-  const resolved = yield* resolveBareSpecifierOf(specifier)
+  const host = yield* NodeHost
+  const manifestPath = yield* foundManifestPathOf(specifier, host)
+  const resolved = yield* resolveBareSpecifierOf(specifier, host)
   const entry = yield* manifestOf(specifier, manifestPath)
   const joined = path.join(path.dirname(manifestPath), entry)
   const selected = resolved.endsWith(entry) ? resolved : joined
@@ -422,7 +427,7 @@ const packageEntrypointOf = Effect.fn(SpanTaxonomy.Spans.pluginLoadPackageEntryp
 
 const entrypointOf = (
   specifier: string,
-): Effect.Effect<URL, PluginLoadRefusedError, FileSystem.FileSystem | Path.Path> =>
+): Effect.Effect<URL, PluginLoadRefusedError, FileSystem.FileSystem | Path.Path | NodeHost> =>
   Option.match(fileUrlOf(specifier), {
     onSome: (url) => Effect.succeed(url),
     onNone: () => packageEntrypointOf(specifier),
@@ -430,7 +435,7 @@ const entrypointOf = (
 
 export const loadPlugins = Effect.fn(SpanTaxonomy.Spans.pluginLoadLoad.name)(function*(
   pluginDescriptors: readonly string[],
-): Effect.fn.Return<LoadedPlugins, PluginLoadRefusedError, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<LoadedPlugins, PluginLoadRefusedError, FileSystem.FileSystem | Path.Path | NodeHost> {
   const entrypoints = yield* Effect.forEach(
     Array.dedupe(pluginDescriptors),
     (specifier) => Effect.map(entrypointOf(specifier), (entrypoint) => ({ specifier, entrypoint })),

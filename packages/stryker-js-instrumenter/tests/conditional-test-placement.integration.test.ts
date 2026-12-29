@@ -1,4 +1,4 @@
-import { NodeFileSystem } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument, lineStartsOf, offsetAt } from '@systemfsoftware/stryker-js-instrumenter'
 import { Effect, FileSystem, Layer, Option, Scope } from 'effect'
@@ -313,13 +313,14 @@ const anomaliesIn = (shape: Shape, report: ShapeReport): readonly string[] => [
   ),
 ]
 
-const liveReport = (shape: Shape) => Effect.provide(Effect.scoped(buildReport(shape)), NodeFileSystem.layer)
+const liveReport = (shape: Shape) =>
+  Effect.provide(Effect.scoped(buildReport(shape)), Layer.mergeAll(NodeFileSystem.layer, NodeCrypto.layerDigest))
 
 const Feature = makeFeature({ it })
 
 Feature('Running a single mutation without disturbing the rest of the program')
   .live('the harness writes real instrumented modules to disk and runs them at run time')
-  .withLayer(Layer.empty)
+  .withLayer(NodeCrypto.layerDigest)
   .body(({ scenario }) => {
     for (const shape of ALL_SHAPES) {
       scenario(

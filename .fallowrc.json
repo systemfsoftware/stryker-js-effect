@@ -161,6 +161,7 @@
           "apps/stryker-js/src/import-closure.schema.ts",
           "apps/stryker-js/src/matching.schema.ts",
           "apps/stryker-js/src/modules/files.ts",
+          "apps/stryker-js/src/node-host.service.ts",
           "apps/stryker-js/src/project-directory.ts",
           "apps/stryker-js/src/project-files.service.ts",
           "apps/stryker-js/src/project-ignores.ts",
@@ -170,6 +171,7 @@
           "apps/stryker-js/src/modules/files.ts",
           "apps/stryker-js/src/git-diff.schema.ts",
           "apps/stryker-js/src/git-diff.service.ts",
+          "apps/stryker-js/src/node-host.service.ts",
           "apps/stryker-js/src/source-parser.service.ts",
           "apps/stryker-js/src/Project.schema.ts",
           "apps/stryker-js/src/import-closure.schema.ts"

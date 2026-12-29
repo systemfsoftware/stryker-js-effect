@@ -1,5 +1,3 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 
 const MUTANT_ID_HEX_LENGTH = 16
@@ -26,11 +24,8 @@ const tupleFields = (tuple: MutantTuple): readonly string[] => [
 
 export const mutantTupleKey = (tuple: MutantTuple): string => tupleFields(tuple).map(lengthPrefixed).join('')
 
-export const mutantIdOf = (identity: MutantIdentity): Mutant.MutantId =>
-  Mutant.MutantId.make(
-    bytesToHex(sha256(utf8ToBytes([...tupleFields(identity), `${identity.ordinal}`].map(lengthPrefixed).join(''))))
-      .slice(
-        0,
-        MUTANT_ID_HEX_LENGTH,
-      ),
-  )
+export const mutantIdentityInputOf = (identity: MutantIdentity): string =>
+  [...tupleFields(identity), `${identity.ordinal}`].map(lengthPrefixed).join('')
+
+export const mutantIdFromHex = (hex: string): Mutant.MutantId =>
+  Mutant.MutantId.make(hex.slice(0, MUTANT_ID_HEX_LENGTH))
