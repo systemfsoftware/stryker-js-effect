@@ -430,7 +430,10 @@ Feature('Streaming a run to machine readers')
                 const logFile = path.join(directory, 'run.log')
                 const run = yield* Effect.scoped(
                   Effect.gen(function*() {
-                    const fileLogger = yield* Logger.toFile(Logger.formatSimple, logFile)
+                    const fileLogger = yield* Logger.batched(Logger.formatSimple, {
+                      window: '1 second',
+                      flush: (messages) => fs.writeFileString(logFile, messages.join(''), { flag: 'a' }),
+                    })
                     const sink = Sink.mapInput(fs.sink(directory), (chunk: string | Uint8Array) =>
                       typeof chunk === 'string' ? new TextEncoder().encode(chunk) : chunk)
                     const failingStdio = Stdio.layerTest({
