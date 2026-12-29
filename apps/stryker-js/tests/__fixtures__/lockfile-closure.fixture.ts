@@ -312,7 +312,7 @@ export type LockfileBakedGroup = keyof typeof LOCKFILE_GROUPS
 
 export const LOCKFILE_TEST_FILE = 'lockfile-closure-digest.integration.test.ts' as const
 
-export const LOCKFILE_SHARED_GROUPS = ['base-ab'] as const satisfies ReadonlyArray<LockfileBakedGroup>
+export const LOCKFILE_SHARED_GROUPS = ['base-ab', 'frozen-real'] as const satisfies ReadonlyArray<LockfileBakedGroup>
 
 export type SharedLockfileGroup = (typeof LOCKFILE_SHARED_GROUPS)[number]
 
