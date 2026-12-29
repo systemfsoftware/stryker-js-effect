@@ -1,5 +1,6 @@
 {
   stdenvNoCC,
+  runCommand,
   fetchurl,
 }:
 let
@@ -18,7 +19,7 @@ let
     inherit (asset) hash;
   };
 in
-stdenvNoCC.runCommand "fallow-3.59.1" {
+runCommand "fallow-3.59.1" {
   meta = {
     mainProgram = "fallow";
     platforms = [ "x86_64-linux" "aarch64-linux" ];
