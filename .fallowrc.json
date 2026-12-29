@@ -119,8 +119,7 @@
           "apps/stryker-js/src/mutant-cost-model.ts",
           "apps/stryker-js/src/mutant-cost.ts",
           "apps/stryker-js/src/stryker-error.schema.ts",
-          "apps/stryker-js/src/stryker-outputs.ts",
-          "apps/stryker-js/src/stryker-package.schema.ts"
+          "apps/stryker-js/src/stryker-outputs.ts"
         ],
         "publicFiles": [
           "apps/stryker-js/src/modules/core.ts"
