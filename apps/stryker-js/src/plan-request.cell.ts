@@ -217,11 +217,10 @@ const programDigestAtPlanTime = ({
           onNone: () => Effect.as(Effect.void, undefined),
           onSome: (present) =>
             programDigestOf(makeCheckerPoolHandle(present), project).pipe(
-              Effect.catch((error) =>
-                Effect.logWarning(`Program digest unavailable during planning: ${error.message}`).pipe(
-                  Effect.as(undefined),
-                )
+              Effect.tapError((error) =>
+                Effect.logWarning(`Program digest unavailable during planning: ${error.message}`)
               ),
+              Effect.catch(() => Effect.succeed(undefined)),
             ),
         })
       }).pipe(Effect.provide(context), Effect.scoped),
