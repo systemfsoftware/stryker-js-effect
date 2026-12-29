@@ -220,7 +220,7 @@ const programDigestAtPlanTime = ({
               Effect.tapError((error) =>
                 Effect.logWarning(`Program digest unavailable during planning: ${error.message}`)
               ),
-              Effect.catch(() => Effect.succeed(undefined)),
+              Effect.orElseSucceed(() => undefined),
             ),
         })
       }).pipe(Effect.provide(context), Effect.scoped),
