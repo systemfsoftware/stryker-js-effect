@@ -1,0 +1,128 @@
+{
+  "name": "@systemfsoftware/stryker-process-coverage",
+  "private": true,
+  "license": "Apache-2.0",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@systemfsoftware/source": "./src/mod.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./global-setup": {
+      "@systemfsoftware/source": "./src/global-setup.ts",
+      "types": "./dist/global-setup.d.mts",
+      "default": "./dist/global-setup.mjs"
+    },
+    "./loader": {
+      "@systemfsoftware/source": "./src/loader.ts",
+      "types": "./dist/loader.d.mts",
+      "default": "./dist/loader.mjs"
+    },
+    "./preload": {
+      "@systemfsoftware/source": "./src/preload.ts",
+      "types": "./dist/preload.d.mts",
+      "default": "./dist/preload.mjs"
+    },
+    "./setup": {
+      "@systemfsoftware/source": "./src/setup.ts",
+      "types": "./dist/setup.d.mts",
+      "default": "./dist/setup.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "tsdown",
+    "test": "vitest run",
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "@systemfsoftware/tsconfig": "catalog:",
+    "@systemfsoftware/tsdown-config": "workspace:^",
+    "@systemfsoftware/vitest": "catalog:",
+    "@systemfsoftware/vitest-config": "workspace:^",
+    "@types/node": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "@vitest/istanbul-lib-coverage": "catalog:",
+    "@vitest/istanbul-lib-instrument": "catalog:",
+    "effect": "catalog:",
+    "fast-check": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/systemfsoftware/stryker-js-effect.git",
+    "directory": "test/process-coverage"
+  },
+  "homepage": "https://github.com/systemfsoftware/stryker-js-effect/tree/main/test/process-coverage#readme",
+  "inlinedDependencies": {
+    "@babel/code-frame": "8.1.8",
+    "@babel/compat-data": "8.1.7",
+    "@babel/core": "8.1.9",
+    "@babel/generator": "8.1.9",
+    "@babel/helper-compilation-targets": "8.1.5",
+    "@babel/helper-globals": "8.1.7",
+    "@babel/helper-string-parser": "8.1.8",
+    "@babel/helper-validator-identifier": "8.1.8",
+    "@babel/helper-validator-option": "8.1.5",
+    "@babel/helpers": "8.1.8",
+    "@babel/parser": "8.1.9",
+    "@babel/template": "8.1.5",
+    "@babel/traverse": "8.1.8",
+    "@babel/types": "8.1.8",
+    "@istanbuljs/schema": "0.1.6",
+    "@jridgewell/gen-mapping": "0.4.0-beta.0",
+    "@jridgewell/resolve-uri": "3.1.2",
+    "@jridgewell/sourcemap-codec": "1.6.0",
+    "@jridgewell/trace-mapping": "0.3.31",
+    "@vitest/istanbul-lib-coverage": "1.0.2",
+    "@vitest/istanbul-lib-instrument": "1.0.2",
+    "baseline-browser-mapping": "2.11.46",
+    "browserslist": "4.30.0",
+    "caniuse-lite": "1.0.30001835",
+    "convert-source-map": "2.0.0",
+    "electron-to-chromium": "1.5.515",
+    "empathic": "2.0.1",
+    "flru": "1.0.2",
+    "gensync": "1.0.0-beta.2",
+    "import-meta-resolve": "4.2.0",
+    "js-tokens": "10.0.3",
+    "jsesc": "3.1.0",
+    "json5": "2.2.3",
+    "node-releases": "2.0.71",
+    "obug": "3.0.0",
+    "verkit": "0.5.0"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./global-setup": {
+        "types": "./dist/global-setup.d.mts",
+        "default": "./dist/global-setup.mjs"
+      },
+      "./loader": {
+        "types": "./dist/loader.d.mts",
+        "default": "./dist/loader.mjs"
+      },
+      "./preload": {
+        "types": "./dist/preload.d.mts",
+        "default": "./dist/preload.mjs"
+      },
+      "./setup": {
+        "types": "./dist/setup.d.mts",
+        "default": "./dist/setup.mjs"
+      },
+      "./package.json": "./package.json"
+    }
+  }
+}

@@ -16,5 +16,5 @@ This file holds this repository's review policy: what each severity means here a
 
 - It reproduces on the pull request's current head, and the diff introduced it.
 - The rule it cites covers this surface by the rule's own stated scope.
-- An end-to-end or mutation failure is diagnosed from the run's exported traces (the `e2e-telemetry-*` artifact, or Tempo from `pnpm lgtm:up`) and names the trace and span, not from added print statements or speculative retries.
+- An integration or mutation failure is diagnosed from the run's exported traces (for the integration suite, the spans it captures under `test/integration/artifacts/traces/`) and names the trace and span, not from added print statements or speculative retries.
 - A claim about a tool's behavior (Stryker, Vitest, tsc, tsgo, Node, pnpm, turbo) cites a run of that tool or its source, not documentation alone.
