@@ -37,14 +37,14 @@ export type CheckerSlot = { readonly checkerName: string; readonly checker: Chec
 
 export type CheckerPool = Pool.Pool<CheckerSlot, StageError | CheckerCrash>
 
-export const makeCheckerPool = <R>(
-  size: number,
-  acquire: Effect.Effect<CheckerSlot, StageError | CheckerCrash, R>,
-): Effect.Effect<CheckerPool, never, R | Scope.Scope> =>
+export const makeCheckerPool = <R>(input: {
+  readonly size: number
+  readonly acquire: Effect.Effect<CheckerSlot, StageError | CheckerCrash, R>
+}): Effect.Effect<CheckerPool, never, R | Scope.Scope> =>
   Pool.makeWithStrategy({
-    acquire,
+    acquire: input.acquire,
     min: 0,
-    max: size,
+    max: input.size,
     strategy: {
       run: () => Effect.void,
       onAcquire: () => Effect.void,

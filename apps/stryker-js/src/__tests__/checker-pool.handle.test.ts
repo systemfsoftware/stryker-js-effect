@@ -79,7 +79,7 @@ const checkerSlotOf = (checkerName: string, checker: CheckerResourceService): Ch
 const checkerSlotPoolOf = <R>(
   size: number,
   acquire: Effect.Effect<CheckerSlot, StageError | CheckerCrash, R>,
-): Effect.Effect<CheckerPool, never, R | Scope.Scope> => makeCheckerPool(size, acquire)
+): Effect.Effect<CheckerPool, never, R | Scope.Scope> => makeCheckerPool({ size, acquire })
 
 const fanOutOf = (poolSize: number, plans: readonly Mutant.MutantRunPlan[]) =>
   Effect.gen(function*() {
