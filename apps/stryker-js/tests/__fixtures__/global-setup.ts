@@ -2,6 +2,7 @@ import { NodeServices } from '@effect/platform-node'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 
+import { bakeFirstRuns } from './first-runs.js'
 import { BUILT_CLI, FIXTURE_ROOT_ENV } from './fixture-store.js'
 import { buildTemplates } from './templates.js'
 
@@ -19,7 +20,12 @@ const makeRoot: Effect.Effect<string, never, FileSystem.FileSystem> = Effect.gen
 export default async function setup(): Promise<() => Promise<void>> {
   const root = await Effect.runPromise(makeRoot.pipe(Effect.provide(nodeLayer)))
   globalThis.process.env[FIXTURE_ROOT_ENV] = root
-  await Effect.runPromise(buildTemplates.pipe(Effect.provide(nodeLayer)))
+  await Effect.runPromise(
+    Effect.gen(function*() {
+      yield* buildTemplates
+      yield* bakeFirstRuns(root)
+    }).pipe(Effect.provide(nodeLayer)),
+  )
   return async () => {
     await Effect.runPromise(
       Effect.gen(function*() {

@@ -15,7 +15,7 @@ import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
-import { copyTemplate, writeFilesTo } from './__fixtures__/fixture-store.js'
+import { copyFirstRunProject, copyTemplate, firstRunMetaPath, writeFilesTo } from './__fixtures__/fixture-store.js'
 
 const Feature = makeFeature({ it })
 
@@ -88,6 +88,7 @@ const VITEST_CONFIG_SOURCE = 'export default { test: { testTimeout: 600_000, hoo
 
 interface Workspace {
   readonly directory: string
+  readonly firstRun?: boolean
 }
 
 const REPORT_FILE = 'reports/main.json'
@@ -167,8 +168,12 @@ const writeWorkspace = (
   files: Readonly<Record<string, string>> = DEFAULT_FILES,
 ): Effect.Effect<Workspace, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
+    if (files === DEFAULT_FILES) {
+      const directory = yield* copyFirstRunProject('compile-error-reuse-default')
+      return { directory, firstRun: true }
+    }
     const directory = yield* copyTemplate('compile-error-reuse/base')
-    if (files !== DEFAULT_FILES) yield* writeFilesTo(directory, Object.entries(files))
+    yield* writeFilesTo(directory, Object.entries(files))
     return { directory }
   })
 
@@ -387,12 +392,42 @@ interface TwoRuns {
   readonly second: ReuseObservation
 }
 
+const BakedFirstRunMeta = S.Struct({
+  exitSuccess: S.Boolean,
+  reuseJson: S.NullOr(S.String),
+  testRunnerStartups: S.Number,
+  dryRunTestRunners: S.Number,
+})
+
+const bakedFirstObservation = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const metaText = yield* fs.readFileString(firstRunMetaPath('compile-error-reuse-default'))
+    const meta = yield* S.decodeEffect(S.fromJsonString(BakedFirstRunMeta))(metaText).pipe(Effect.orDie)
+    const reuse = meta.reuseJson === null
+      ? undefined
+      : Option.getOrUndefined(S.decodeOption(S.fromJsonString(RunEvent.ReuseReported))(meta.reuseJson))
+    const incrementalText = yield* fs.readFileString(incrementalFileOf(workspace.directory)).pipe(
+      Effect.orElseSucceed(() => ''),
+    )
+    return {
+      exit: meta.exitSuccess
+        ? Exit.succeed(undefined as unknown as Engine.MutationTestDone)
+        : Exit.fail(undefined as unknown as Engine.StageError),
+      reuse,
+      mutants: rowsOf(incrementalText),
+      incrementalText,
+      testRunnerStartups: meta.testRunnerStartups,
+      dryRunTestRunners: meta.dryRunTestRunners,
+    }
+  }).pipe(Effect.orDie, Effect.provide(filePorts))
+
 const runTwice = (
   workspace: Workspace,
   between: (workspace: Workspace) => Effect.Effect<void, never, never>,
 ): Effect.Effect<TwoRuns, never, never> =>
   Effect.gen(function*() {
-    const first = yield* executeRun(workspace)
+    const first = workspace.firstRun === true ? yield* bakedFirstObservation(workspace) : yield* executeRun(workspace)
     yield* between(workspace)
     const second = yield* executeRun(workspace)
     return { first, second }

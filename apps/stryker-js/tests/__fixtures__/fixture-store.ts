@@ -58,6 +58,16 @@ export const firstRunRootPath = (): string => {
   return path.join(fixtureRootPath(), 'first-runs')
 }
 
+export const firstRunProjectPath = (name: string): string => {
+  const path = globalThis.process.getBuiltinModule('node:path')
+  return path.join(firstRunRootPath(), name, 'project')
+}
+
+export const firstRunMetaPath = (name: string): string => {
+  const path = globalThis.process.getBuiltinModule('node:path')
+  return path.join(firstRunRootPath(), name, 'meta.json')
+}
+
 interface CopyRewrite {
   readonly from: string
   readonly to: string
@@ -142,6 +152,16 @@ export const copySavedDirectory = (
   from: string,
   to: string,
 ): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> => copyDirectory(from, to, { from, to })
+
+export const copyFirstRunProject = (
+  name: string,
+): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.realPath(yield* fs.makeTempDirectory({ prefix: `stryker-first-${name}-` }))
+    yield* copySavedDirectory(firstRunProjectPath(name), root)
+    return root
+  }).pipe(Effect.orDie)
 
 export const writeFilesTo = (
   root: string,
