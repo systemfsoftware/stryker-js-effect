@@ -1,4 +1,4 @@
-import { NodeCrypto, NodeFileSystem } from '@effect/platform-node'
+import { NodeFileSystem } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
@@ -1485,7 +1485,7 @@ const buildHarness = Effect.gen(function*() {
 
 beforeAll(() =>
   Effect.runPromise(
-    Effect.map(Effect.provide(buildHarness, Layer.mergeAll(NodeFileSystem.layer, NodeCrypto.layerDigest)), (built) => {
+    Effect.map(Effect.provide(buildHarness, NodeFileSystem.layer), (built) => {
       harness = built
     }),
   )
@@ -1497,7 +1497,7 @@ const Feature = makeFeature({ it })
 
 Feature('Keeping single-fiber behaviour while exposing races in Effect concurrency')
   .live('the harness writes real instrumented modules to disk and loads them at run time')
-  .withLayer(NodeCrypto.layerDigest)
+  .withLayer(Layer.empty)
   .body(({ scenario }) => {
     scenario(
       'Every shape with scenarios maps to exactly the mutants its entry promises',

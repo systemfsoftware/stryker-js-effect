@@ -1,5 +1,4 @@
-import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
-import type { Report } from '@systemfsoftware/stryker-js-plugin-interface'
+import { Mutant, Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import { describe, it } from '@systemfsoftware/vitest'
 import * as Arbitrary from 'effect/Arbitrary'
 import * as Arr from 'effect/Array'
@@ -210,7 +209,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [reportWithSurvivorsArb],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
+      },
     },
     (subject, [report]) => {
       const rejection = rejectionOf(subject(commandWithoutPriorReport(report)))
@@ -262,7 +263,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [reportWithSurvivorsArb],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
+      },
     },
     (subject, [report]) => {
       const rejection = rejectionOf(subject(driftedCommand(report)))
@@ -279,7 +282,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [reportWithSurvivorsArb],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
+      },
     },
     (subject, [report]) => {
       const admission = subject(matchingCommand(report))
@@ -303,7 +308,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [reportWithSurvivorsArb],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
+      },
     },
     (subject, [report]) => {
       const admission = subject(matchingCommand(report))
@@ -325,7 +332,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [reportWithSurvivorsArb, cleanConfigArb, shortKeyArb],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
+      },
     },
     (subject, [report, config, key]) => {
       const prior = { ...report, config: { ...config, [key]: { alpha: 1, beta: 2 } } }
@@ -357,7 +366,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [reportWithSurvivorsArb, cleanConfigArb, shortKeyArb],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
+      },
     },
     (subject, [report, config, key]) => {
       const prior = { ...report, config: { ...config, [key]: null } }
@@ -379,7 +390,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [oneOf2<Report.MutationTestResult>(reportWithSurvivorsArb, survivorsProducedReportArb)],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
+      },
     },
     (subject, [report]) => {
       const rejections = [
@@ -415,7 +428,9 @@ describe('admitSurvivorsRun', () => {
     {
       of: [reportWithSurvivorsArb],
       subject: admitSurvivorsRun,
-      cover: { withSurvivors: [(report) => survivorsOf(report).length > 0, 0.05] },
+      cover: {
+        withSurvivors: [(report) => S.is(Report.MutationTestResult)(report) && survivorsOf(report).length > 0, 0.05],
+      },
     },
     (subject, [report]) =>
       (() => {
