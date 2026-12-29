@@ -383,4 +383,35 @@ if (import.meta.vitest !== void 0) {
         (value) => subject.policy(value) === (namesAPolicy(value) ? value : 'mutator.mutantSetPolicy'),
       ) && bothOmissionsDefault(subject),
   )
+
+  const decodeIncremental = (
+    input: { readonly incremental?: boolean; readonly force?: boolean },
+  ): { readonly incremental: boolean; readonly incrementalFile: string } | string => {
+    const decoded = S.decodeResult(StrykerOptionsSchema)(input)
+    return Result.isSuccess(decoded)
+      ? { incremental: decoded.success.incremental, incrementalFile: decoded.success.incrementalFile }
+      : `refused: ${decoded.failure.message}`
+  }
+
+  const incrementalRows = [
+    {
+      name: 'an empty configuration opts in and names the default file',
+      input: {},
+      expected: { incremental: true, incrementalFile: 'reports/stryker-incremental.json' },
+    },
+    {
+      name: 'an explicit opt-out stays off',
+      input: { incremental: false },
+      expected: { incremental: false, incrementalFile: 'reports/stryker-incremental.json' },
+    },
+    {
+      name: 'a forced run keeps incremental on',
+      input: { incremental: true, force: true },
+      expected: { incremental: true, incrementalFile: 'reports/stryker-incremental.json' },
+    },
+  ] as const
+
+  it.each(incrementalRows)('$name', function*(row, { expect }) {
+    yield* expect(decodeIncremental(row.input)).toEqual(row.expected)
+  })
 }
