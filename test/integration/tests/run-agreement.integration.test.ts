@@ -40,9 +40,12 @@ copy_if_exists() {
 
 rm -rf reports plan.json executions.log
 : > .hold-release
-node node_modules/.bin/stryker run > "$ART/clean.stdout" 2> "$ART/clean.stderr"
+node node_modules/.bin/stryker run --concurrency 2 > "$ART/clean.stdout" 2> "$ART/clean.stderr"
 echo $? > "$ART/clean.exit"
 copy_if_exists reports/mutation/mutation.json "$ART/clean-report.json"
+node node_modules/.bin/stryker run --concurrency 2 > "$ART/warm.stdout" 2> "$ART/warm.stderr"
+echo $? > "$ART/warm.exit"
+copy_if_exists reports/mutation/mutation.json "$ART/warm-report.json"
 
 rm -rf reports plan.json executions.log
 : > .hold-release
@@ -56,7 +59,7 @@ echo 1 > "$ART/merge.exit"
 if [ "$PLAN_EXIT" -eq 0 ] && [ "$SHARDS" -gt 0 ]; then
   i=1
   while [ "$i" -le "$SHARDS" ]; do
-    node node_modules/.bin/stryker run --plan plan.json --shard "$i/$SHARDS" --out "reports/shard-$i" > "$ART/shard-$i.stdout" 2> "$ART/shard-$i.stderr"
+    node node_modules/.bin/stryker run --plan plan.json --shard "$i/$SHARDS" --out "reports/shard-$i" --concurrency 2 > "$ART/shard-$i.stdout" 2> "$ART/shard-$i.stderr"
     echo $? >> "$ART/shard-exits.txt"
     i=$((i + 1))
   done
@@ -73,22 +76,60 @@ fi
 
 rm -rf reports plan.json executions.log
 rm -f .hold-release
-node node_modules/.bin/stryker run > "$ART/resumed-killed.stdout" 2> "$ART/resumed-killed.stderr" &
+node node_modules/.bin/stryker run --concurrency 2 > "$ART/resumed-killed.stdout" 2> "$ART/resumed-killed.stderr" &
 PID=$!
-SAW=no
-i=0
-while [ "$i" -lt 720 ]; do
-  if node -e 'const fs = require("node:fs"); let settled = false; try { const report = JSON.parse(fs.readFileSync("reports/main.json", "utf8")); settled = Object.values(report.files ?? {}).some((file) => (file.mutants ?? []).some((mutant) => mutant.status !== "Pending" && (mutant.subsumption === undefined || mutant.subsumption === null))) } catch {} process.exit(settled ? 0 : 1)'; then
-    SAW=yes
-    break
-  fi
-  if ! kill -0 "$PID" 2>/dev/null; then
-    break
-  fi
-  sleep 0.25
-  i=$((i + 1))
-done
-echo "$SAW" > "$ART/resumed-kill-settled.txt"
+if ! node <<'WAIT_FOR_SETTLED'
+const fs = require('node:fs')
+const path = require('node:path')
+const checkpoint = path.join(process.cwd(), 'reports', 'main.json')
+const settled = () => {
+  try {
+    const report = JSON.parse(fs.readFileSync(checkpoint, 'utf8'))
+    return Object.values(report.files ?? {}).some((file) =>
+      (file.mutants ?? []).some((mutant) =>
+        mutant.status !== 'Pending' && (mutant.subsumption === undefined || mutant.subsumption === null)
+      )
+    )
+  } catch {
+    return false
+  }
+}
+let finished = false
+let rootWatcher
+let reportsWatcher
+let guard
+const finish = (code) => {
+  if (finished) return
+  finished = true
+  clearTimeout(guard)
+  rootWatcher?.close()
+  reportsWatcher?.close()
+  process.exit(code)
+}
+const check = () => {
+  if (!finished && settled()) finish(0)
+}
+const watchReports = () => {
+  if (reportsWatcher !== undefined) return
+  try {
+    reportsWatcher = fs.watch(path.dirname(checkpoint), check)
+  } catch {
+    return
+  }
+  check()
+}
+rootWatcher = fs.watch(process.cwd(), (_event, name) => {
+  if (name == null || String(name) === 'reports') watchReports()
+})
+guard = setTimeout(() => finish(1), 180000)
+watchReports()
+check()
+WAIT_FOR_SETTLED
+then
+  echo no > "$ART/resumed-kill-settled.txt"
+else
+  echo yes > "$ART/resumed-kill-settled.txt"
+fi
 copy_if_exists reports/main.json "$ART/resumed-checkpoint.json"
 BEFORE=absent
 if [ -e reports/mutation/mutation.json ]; then
@@ -98,17 +139,9 @@ echo "$BEFORE" > "$ART/resumed-report-before-kill.txt"
 kill -9 "$PID" 2>/dev/null || true
 wait "$PID" 2>/dev/null || true
 : > .hold-release
-node node_modules/.bin/stryker run > "$ART/resumed.stdout" 2> "$ART/resumed.stderr"
+node node_modules/.bin/stryker run --concurrency 2 > "$ART/resumed.stdout" 2> "$ART/resumed.stderr"
 echo $? > "$ART/resumed.exit"
 copy_if_exists reports/mutation/mutation.json "$ART/resumed-report.json"
-
-rm -rf reports plan.json executions.log
-: > .hold-release
-node node_modules/.bin/stryker run > "$ART/warm-first.stdout" 2> "$ART/warm-first.stderr"
-echo $? > "$ART/warm-first.exit"
-node node_modules/.bin/stryker run > "$ART/warm.stdout" 2> "$ART/warm.stderr"
-echo $? > "$ART/warm.exit"
-copy_if_exists reports/mutation/mutation.json "$ART/warm-report.json"
 exit 0
 `
 
@@ -245,17 +278,9 @@ const observeAllModes = (output: StrykerGuestOutput): Effect.Effect<AgreementObs
     const resumedReuse = reuseOf(resumedStdout)
     const resumedRefusals = refusalEntriesOf(resumedReuse)
 
-    const warmFirstStdout = yield* readArtifact(output, 'warm-first.stdout')
-    const warmFirstStderr = yield* readArtifact(output, 'warm-first.stderr')
-    yield* requireExitText(
-      'warm first run',
-      yield* readArtifact(output, 'warm-first.exit'),
-      warmFirstStdout,
-      warmFirstStderr,
-    )
     const warmStdout = yield* readArtifact(output, 'warm.stdout')
     const warmStderr = yield* readArtifact(output, 'warm.stderr')
-    yield* requireExitText('warm second run', yield* readArtifact(output, 'warm.exit'), warmStdout, warmStderr)
+    yield* requireExitText('warm run', yield* readArtifact(output, 'warm.exit'), warmStdout, warmStderr)
     const warm = checkMode('warm', cleanText, yield* readArtifact(output, 'warm-report.json'))
     const warmReuse = reuseOf(warmStdout)
     const warmRefusals = refusalEntriesOf(warmReuse)
