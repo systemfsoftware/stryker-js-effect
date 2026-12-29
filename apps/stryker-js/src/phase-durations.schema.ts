@@ -74,6 +74,15 @@ if (import.meta.vitest !== void 0) {
 
   const scaledMsOf = (magnitude: number): number => (magnitude / (1 + magnitude)) * SPAN_WINDOW_MS
 
+  const unionMsOf = (intervals: readonly CheckerBusyInterval[]): number => {
+    const endpoints = [...new Set(intervals.flatMap(({ startMs, endMs }) => [startMs, endMs]))].sort((a, b) => a - b)
+    return endpoints.slice(1).reduce((total, end, index) => {
+      const start = endpoints[index] ?? end
+      const covered = intervals.some((interval) => interval.startMs <= start && interval.endMs >= end)
+      return covered ? total + (end - start) : total
+    }, 0)
+  }
+
   const laidOutOf = (segments: ReadonlyArray<readonly [number, number]>): ReadonlyArray<CheckerBusyInterval> => {
     let cursor = 0
     return segments.map(([gap, length]) => {
@@ -110,13 +119,13 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀intervals_CheckerBusyMs_⊆LongestAndSum',
-    { of: [S.Array(CheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
+    { of: [S.Array(ExactCheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
     (subject, [intervals]) => {
       const spans = intervals.map((interval) => interval.endMs - interval.startMs)
       const longest = Math.max(0, ...spans)
       const sum = spans.reduce((total, span) => total + span, 0)
       const busyMs = subject(intervals)
-      return holds([busyMs >= longest, busyMs <= sum])
+      return holds([busyMs === unionMsOf(intervals), busyMs >= longest, busyMs <= sum])
     },
   )
 
@@ -136,7 +145,9 @@ if (import.meta.vitest !== void 0) {
   it.prop(
     '∀intervals_CheckerBusyMs_≡Reordered',
     { of: [S.Array(ExactCheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
-    (subject, [intervals]) => subject(intervals) === subject([...intervals].reverse()),
+    (subject, [intervals]) =>
+      subject(intervals) === unionMsOf(intervals) &&
+      subject([...intervals].reverse()) === unionMsOf(intervals),
   )
 
   it.prop(
@@ -158,7 +169,9 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀intervals_CheckerBusyMs_≡Duplicated',
-    { of: [S.Array(CheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
-    (subject, [intervals]) => subject(intervals) === subject([...intervals, ...intervals]),
+    { of: [S.Array(ExactCheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
+    (subject, [intervals]) =>
+      subject(intervals) === unionMsOf(intervals) &&
+      subject([...intervals, ...intervals]) === unionMsOf(intervals),
   )
 }
