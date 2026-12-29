@@ -116,7 +116,9 @@ export const layer = (
     CheckerRuntime,
     Effect.gen(function*() {
       const compiler = yield* TypeScriptCompiler
+      const digest = yield* Digest.Digest
       const checker = yield* make(compiler).pipe(
+        Effect.provideService(Digest.Digest, digest),
         Effect.catchCause((cause) => Effect.fail(cause)),
         Effect.cached,
       )
