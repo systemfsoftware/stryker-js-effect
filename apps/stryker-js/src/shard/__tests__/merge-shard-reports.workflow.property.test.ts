@@ -8,7 +8,7 @@ import {
   MergeShardReportsCommand,
   type ShardMutantVerdict,
   ShardReportOverlap,
-} from '../../modules/shard.js'
+} from '../merge-shard-reports.workflow.js'
 
 const OVERLAPPED_ID = 'abc0123456789def'
 

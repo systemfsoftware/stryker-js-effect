@@ -2,7 +2,7 @@ import { describe, it } from '@systemfsoftware/vitest'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { classifyShardChildExit, ClassifyShardChildExitCommand } from '../../modules/shard.js'
+import { classifyShardChildExit, ClassifyShardChildExitCommand } from '../classify-shard-child-exit.workflow.js'
 
 const CONFIG_ERROR_CODE = 2
 

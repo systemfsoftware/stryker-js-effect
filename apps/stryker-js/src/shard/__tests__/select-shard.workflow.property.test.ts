@@ -5,7 +5,7 @@ import * as Equal from 'effect/Equal'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { selectShard, SelectShardCommand, ShardUnknown } from '../../modules/shard.js'
+import { selectShard, SelectShardCommand, ShardUnknown } from '../select-shard.workflow.js'
 
 const labelOf = (shard: { readonly index: number; readonly count: number }): string => `${shard.index}/${shard.count}`
 

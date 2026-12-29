@@ -6,7 +6,7 @@ import * as Match from 'effect/Match'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { admitPlanHead, AdmitPlanHeadCommand } from '../../modules/shard.js'
+import { admitPlanHead, AdmitPlanHeadCommand } from '../admit-plan-head.workflow.js'
 
 const differing = (planned: string, drawn: string): string => planned === drawn ? `${drawn}\u0000` : drawn
 
