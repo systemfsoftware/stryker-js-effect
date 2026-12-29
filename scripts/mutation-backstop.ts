@@ -2,8 +2,10 @@
 import { parseArgs } from '@std/cli/parse-args'
 import { join, resolve } from '@std/path'
 
-const DEFAULT_PACKAGE = 'packages/stryker-js'
-const DEFAULT_CLI = 'packages/stryker-js/dist/main.mjs'
+import { applicationDirectoryOf } from './workspace-config.ts'
+
+const DEFAULT_PACKAGE = applicationDirectoryOf('@systemfsoftware/stryker-js')
+const DEFAULT_CLI = `${DEFAULT_PACKAGE}/dist/main.mjs`
 const FIRST_RUN = 'run-1.stryker-incremental.json'
 const SECOND_RUN = 'run-2.stryker-incremental.json'
 const NOISE_FILE = 'noise.json'

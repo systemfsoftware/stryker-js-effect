@@ -1,0 +1,876 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/v3.59.1/schema.json",
+  "minimumVersion": "3.59.1",
+  "ignorePatterns": [
+    "repos/**",
+    "docs/**",
+    "scripts/**",
+    "**/src/generated/**"
+  ],
+  "rules": {
+    "boundary-violation": "error",
+    "circular-dependencies": "error",
+    "unresolved-imports": "error",
+    "unlisted-dependencies": "error",
+    "dev-dependencies-in-production": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "apps/stryker-js/src/**/__tests__/**/*.test.ts",
+        "apps/stryker-js/tests/**/*.test.ts"
+      ],
+      "rules": {
+        "boundary-violation": "off"
+      }
+    },
+    {
+      "files": [
+        "**/stryker.config.ts"
+      ],
+      "rules": {
+        "package-cycle": "off"
+      }
+    }
+  ],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "app/stryker-js",
+        "patterns": [
+          "apps/stryker-js/src/Configuration/mod.ts",
+          "apps/stryker-js/src/Engine/mod.ts",
+          "apps/stryker-js/src/Plugin/mod.ts",
+          "apps/stryker-js/src/RunEvent/mod.ts",
+          "apps/stryker-js/src/Survivors/mod.ts",
+          "apps/stryker-js/src/bin/*.ts",
+          "apps/stryker-js/src/cli-route-fields.ts",
+          "apps/stryker-js/src/config/mod.ts",
+          "apps/stryker-js/src/events/mod.ts",
+          "apps/stryker-js/src/mod.ts",
+          "apps/stryker-js/src/node-platform.ts",
+          "apps/stryker-js/src/oxc-source-parser.ts",
+          "apps/stryker-js/src/promises/mod.ts",
+          "apps/stryker-js/src/promises/run.ts",
+          "apps/stryker-js/src/route-cli-request.workflow.ts",
+          "apps/stryker-js/src/run-request.cell.ts"
+        ]
+      },
+      {
+        "name": "engine/audit",
+        "patterns": [
+          "apps/stryker-js/src/audit/**",
+          "apps/stryker-js/src/audit-request.cell.ts",
+          "apps/stryker-js/src/audit.schema.ts",
+          "apps/stryker-js/src/count-runs.workflow.ts",
+          "apps/stryker-js/src/modules/audit.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/audit.ts"
+        ]
+      },
+      {
+        "name": "engine/checker",
+        "patterns": [
+          "apps/stryker-js/src/Checker/*.ts",
+          "apps/stryker-js/src/admit-checker-answer.workflow.ts",
+          "apps/stryker-js/src/modules/checker.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/checker.ts",
+          "apps/stryker-js/src/Checker/mod.ts"
+        ]
+      },
+      {
+        "name": "engine/configuration",
+        "patterns": [
+          "apps/stryker-js/src/Cli.schema.ts",
+          "apps/stryker-js/src/Config.schema.ts",
+          "apps/stryker-js/src/ConfigError.schema.ts",
+          "apps/stryker-js/src/MutationRange.schema.ts",
+          "apps/stryker-js/src/config/*.ts",
+          "apps/stryker-js/src/modules/configuration.ts",
+          "apps/stryker-js/src/run/classify-config-import-failure.workflow.ts",
+          "apps/stryker-js/src/run/config-error-text.ts",
+          "apps/stryker-js/src/run/config-import-failure-text.ts",
+          "apps/stryker-js/src/run/discover-config-file.workflow.ts",
+          "apps/stryker-js/src/run/extends-step.workflow.ts",
+          "apps/stryker-js/src/run/read-config-document.ts",
+          "apps/stryker-js/src/run/resolve-config.workflow.ts",
+          "apps/stryker-js/src/run/validate-options-admission.workflow.ts",
+          "apps/stryker-js/src/run/validate-options.cell.ts",
+          "apps/stryker-js/src/run/validate-options.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/configuration.ts",
+          "apps/stryker-js/src/Cli.schema.ts",
+          "apps/stryker-js/src/MutationRange.schema.ts"
+        ]
+      },
+      {
+        "name": "engine/core",
+        "patterns": [
+          "apps/stryker-js/src/IncrementalDiff.schema.ts",
+          "apps/stryker-js/src/IncrementalReport.schema.ts",
+          "apps/stryker-js/src/MutantCost.schema.ts",
+          "apps/stryker-js/src/Run.schema.ts",
+          "apps/stryker-js/src/RunOutcomeCommand.schema.ts",
+          "apps/stryker-js/src/core/**",
+          "apps/stryker-js/src/engine-identity.schema.ts",
+          "apps/stryker-js/src/modules/core.ts",
+          "apps/stryker-js/src/mutant-cost-model.ts",
+          "apps/stryker-js/src/mutant-cost.ts",
+          "apps/stryker-js/src/stryker-error.schema.ts",
+          "apps/stryker-js/src/stryker-outputs.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/core.ts",
+          "apps/stryker-js/src/IncrementalDiff.schema.ts",
+          "apps/stryker-js/src/IncrementalReport.schema.ts",
+          "apps/stryker-js/src/RunOutcomeCommand.schema.ts",
+          "apps/stryker-js/src/stryker-error.schema.ts"
+        ]
+      },
+      {
+        "name": "engine/feedback",
+        "patterns": [
+          "apps/stryker-js/src/Feedback/*.ts",
+          "apps/stryker-js/src/modules/feedback.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/feedback.ts",
+          "apps/stryker-js/src/Feedback/Feedback.schema.ts"
+        ]
+      },
+      {
+        "name": "engine/files",
+        "patterns": [
+          "apps/stryker-js/src/FileMatcher.ts",
+          "apps/stryker-js/src/Project.schema.ts",
+          "apps/stryker-js/src/admit-case-probe.workflow.ts",
+          "apps/stryker-js/src/admit-case-sensitivity.workflow.ts",
+          "apps/stryker-js/src/admit-discovered-entry.workflow.ts",
+          "apps/stryker-js/src/admit-file-identity.workflow.ts",
+          "apps/stryker-js/src/admit-file-match.workflow.ts",
+          "apps/stryker-js/src/compile-glob.workflow.ts",
+          "apps/stryker-js/src/files/**",
+          "apps/stryker-js/src/git-diff.schema.ts",
+          "apps/stryker-js/src/git-diff.service.ts",
+          "apps/stryker-js/src/git-diff.ts",
+          "apps/stryker-js/src/git-diff.workflow.ts",
+          "apps/stryker-js/src/import-closure.schema.ts",
+          "apps/stryker-js/src/matching.schema.ts",
+          "apps/stryker-js/src/modules/files.ts",
+          "apps/stryker-js/src/project-directory.ts",
+          "apps/stryker-js/src/project-files.service.ts",
+          "apps/stryker-js/src/project-ignores.ts",
+          "apps/stryker-js/src/source-parser.service.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/files.ts",
+          "apps/stryker-js/src/git-diff.schema.ts",
+          "apps/stryker-js/src/git-diff.service.ts",
+          "apps/stryker-js/src/source-parser.service.ts",
+          "apps/stryker-js/src/Project.schema.ts",
+          "apps/stryker-js/src/import-closure.schema.ts"
+        ]
+      },
+      {
+        "name": "engine/lifecycle",
+        "patterns": [
+          "apps/stryker-js/src/Rerun/rerun-selection.ts",
+          "apps/stryker-js/src/concurrency.cell.ts",
+          "apps/stryker-js/src/lifecycle/**",
+          "apps/stryker-js/src/modules/lifecycle.ts",
+          "apps/stryker-js/src/plan-request.cell.ts",
+          "apps/stryker-js/src/refuse-local-mutation.cell.ts",
+          "apps/stryker-js/src/resolve-concurrency.workflow.ts",
+          "apps/stryker-js/src/run/RunEnvironment.service.ts",
+          "apps/stryker-js/src/run/StageServices.service.ts",
+          "apps/stryker-js/src/run/admit-non-empty-project.workflow.ts",
+          "apps/stryker-js/src/run/deferrable-dry-run.cell.ts",
+          "apps/stryker-js/src/run/dry-run-choice.ts",
+          "apps/stryker-js/src/run/dry-run.cell.ts",
+          "apps/stryker-js/src/run/host.service.ts",
+          "apps/stryker-js/src/run/instrument.cell.ts",
+          "apps/stryker-js/src/run/instrument.ts",
+          "apps/stryker-js/src/run/load-config.cell.ts",
+          "apps/stryker-js/src/run/load-config.ts",
+          "apps/stryker-js/src/run/mutant-run.cell.ts",
+          "apps/stryker-js/src/run/mutant-run.ts",
+          "apps/stryker-js/src/run/mutant-settlement.ts",
+          "apps/stryker-js/src/run/mutation-test-plan.cell.ts",
+          "apps/stryker-js/src/run/mutation-test-plan.ts",
+          "apps/stryker-js/src/run/mutation-test.cell.ts",
+          "apps/stryker-js/src/run/plan-instrument.cell.ts",
+          "apps/stryker-js/src/run/plan-prepare.cell.ts",
+          "apps/stryker-js/src/run/plan-prepare.workflow.ts",
+          "apps/stryker-js/src/run/prepare.cell.ts",
+          "apps/stryker-js/src/run/prepare.ts",
+          "apps/stryker-js/src/run/run-stages.cell.ts",
+          "apps/stryker-js/src/run/run-stages.ts",
+          "apps/stryker-js/src/run/test-runner-pool.blueprint.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/lifecycle.ts"
+        ]
+      },
+      {
+        "name": "engine/mcp",
+        "patterns": [
+          "apps/stryker-js/src/Mcp/*.ts",
+          "apps/stryker-js/src/modules/mcp.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/mcp.ts",
+          "apps/stryker-js/src/Mcp/mod.ts"
+        ]
+      },
+      {
+        "name": "engine/planning",
+        "patterns": [
+          "apps/stryker-js/src/MutantTestPlan.schema.ts",
+          "apps/stryker-js/src/MutantTestPlanCommand.schema.ts",
+          "apps/stryker-js/src/MutationTest.schema.ts",
+          "apps/stryker-js/src/admit-incremental-report.workflow.ts",
+          "apps/stryker-js/src/admit-mutation-test.workflow.ts",
+          "apps/stryker-js/src/admit-reuse-source.workflow.ts",
+          "apps/stryker-js/src/classify-module-specifier.workflow.ts",
+          "apps/stryker-js/src/decode-mutator-selection.workflow.ts",
+          "apps/stryker-js/src/detect-dry-run-flakes.workflow.ts",
+          "apps/stryker-js/src/dry-run-candidates.workflow.ts",
+          "apps/stryker-js/src/dry-run-coverage.schema.ts",
+          "apps/stryker-js/src/dry-run-reuse.workflow.ts",
+          "apps/stryker-js/src/dry-run.workflow.ts",
+          "apps/stryker-js/src/extract-module-specifiers.workflow.ts",
+          "apps/stryker-js/src/import-closure.cell.ts",
+          "apps/stryker-js/src/import-closure.workflow.ts",
+          "apps/stryker-js/src/incremental-diff.workflow.ts",
+          "apps/stryker-js/src/interpret-dry-run-observation.workflow.ts",
+          "apps/stryker-js/src/interpret-mutant-run.workflow.ts",
+          "apps/stryker-js/src/lockfile-closure.workflow.ts",
+          "apps/stryker-js/src/materialize-mutant-plans.workflow.ts",
+          "apps/stryker-js/src/modules/planning.ts",
+          "apps/stryker-js/src/plan-instrumentation.workflow.ts",
+          "apps/stryker-js/src/plan-mutant-tests.workflow.ts",
+          "apps/stryker-js/src/plan-mutator-catalogs.workflow.ts",
+          "apps/stryker-js/src/plan-shards.workflow.ts",
+          "apps/stryker-js/src/planning/**",
+          "apps/stryker-js/src/pnpm-lock.schema.ts",
+          "apps/stryker-js/src/read-project.cell.ts",
+          "apps/stryker-js/src/readmit-subsumed.workflow.ts",
+          "apps/stryker-js/src/report-test-ids.workflow.ts",
+          "apps/stryker-js/src/require-dry-run.workflow.ts",
+          "apps/stryker-js/src/run/dry-run-coverage.ts",
+          "apps/stryker-js/src/run/incremental-reuse.cell.ts",
+          "apps/stryker-js/src/run/incremental-reuse.ts",
+          "apps/stryker-js/src/scheduled-mutants.ts",
+          "apps/stryker-js/src/select-manifest-target.workflow.ts",
+          "apps/stryker-js/src/select-project-files.workflow.ts",
+          "apps/stryker-js/src/sort-run-plans.workflow.ts",
+          "apps/stryker-js/src/test-coverage.schema.ts",
+          "apps/stryker-js/src/verdict-semantics.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/planning.ts",
+          "apps/stryker-js/src/import-closure.cell.ts"
+        ]
+      },
+      {
+        "name": "engine/plugins",
+        "patterns": [
+          "apps/stryker-js/src/Plugins.schema.ts",
+          "apps/stryker-js/src/PluginsError.schema.ts",
+          "apps/stryker-js/src/modules/plugins.ts",
+          "apps/stryker-js/src/plugins/**",
+          "apps/stryker-js/src/plan-plugin-load.workflow.ts",
+          "apps/stryker-js/src/plugin-load-report.service.ts",
+          "apps/stryker-js/src/plugin-loader.service.ts",
+          "apps/stryker-js/src/run/explain-file-skip.workflow.ts",
+          "apps/stryker-js/src/run/package-manifest.schema.ts",
+          "apps/stryker-js/src/run/resolve-configured-plugin.workflow.ts",
+          "apps/stryker-js/src/run/select-package-entry.workflow.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/plugins.ts"
+        ]
+      },
+      {
+        "name": "engine/reporting",
+        "patterns": [
+          "apps/stryker-js/src/Reporter/*.ts",
+          "apps/stryker-js/src/admit-stream-overwrite.workflow.ts",
+          "apps/stryker-js/src/admit-survivors-run.workflow.ts",
+          "apps/stryker-js/src/budget.ts",
+          "apps/stryker-js/src/build-reproducers.workflow.ts",
+          "apps/stryker-js/src/cap-survivors.workflow.ts",
+          "apps/stryker-js/src/checkpoint-mutants.workflow.ts",
+          "apps/stryker-js/src/classify-exit.workflow.ts",
+          "apps/stryker-js/src/classify-run-outcome.workflow.ts",
+          "apps/stryker-js/src/conclude-run.cell.ts",
+          "apps/stryker-js/src/conclude-run.ts",
+          "apps/stryker-js/src/format-annotations.ts",
+          "apps/stryker-js/src/format-run-event-line.ts",
+          "apps/stryker-js/src/frame-run-event.workflow.ts",
+          "apps/stryker-js/src/judge-mutation-score.workflow.ts",
+          "apps/stryker-js/src/modules/reporting.ts",
+          "apps/stryker-js/src/mutant-run-span.ts",
+          "apps/stryker-js/src/mutation-reporting.schema.ts",
+          "apps/stryker-js/src/mutation-reporting.service.ts",
+          "apps/stryker-js/src/mutation-verdict.cell.ts",
+          "apps/stryker-js/src/output-mode-probe.service.ts",
+          "apps/stryker-js/src/output-mode.schema.ts",
+          "apps/stryker-js/src/phase-durations.schema.ts",
+          "apps/stryker-js/src/phase-durations.workflow.ts",
+          "apps/stryker-js/src/plan-run-conclusion.workflow.ts",
+          "apps/stryker-js/src/refuse-local-mutation.workflow.ts",
+          "apps/stryker-js/src/report-from-stream.workflow.ts",
+          "apps/stryker-js/src/reporter-stream.service.ts",
+          "apps/stryker-js/src/reporter-wiring.service.ts",
+          "apps/stryker-js/src/reporting/*.ts",
+          "apps/stryker-js/src/resolve-output-mode.workflow.ts",
+          "apps/stryker-js/src/run-event-stream.service.ts",
+          "apps/stryker-js/src/run-events.service.ts",
+          "apps/stryker-js/src/run/phase-clock.service.ts",
+          "apps/stryker-js/src/select-annotations.workflow.ts",
+          "apps/stryker-js/src/stream-file-head.schema.ts",
+          "apps/stryker-js/src/surfacing.schema.ts",
+          "apps/stryker-js/src/surfacing.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/reporting.ts"
+        ]
+      },
+      {
+        "name": "engine/rerun",
+        "patterns": [
+          "apps/stryker-js/src/Rerun/*.ts",
+          "apps/stryker-js/src/modules/rerun.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/rerun.ts",
+          "apps/stryker-js/src/Rerun/mod.ts"
+        ]
+      },
+      {
+        "name": "engine/sandbox",
+        "patterns": [
+          "apps/stryker-js/src/Sandbox.blueprint.ts",
+          "apps/stryker-js/src/Sandbox.handle.ts",
+          "apps/stryker-js/src/Sandbox.schema.ts",
+          "apps/stryker-js/src/Sandbox.service.ts",
+          "apps/stryker-js/src/classify-empty-directory-removal.workflow.ts",
+          "apps/stryker-js/src/classify-sandbox-directory.workflow.ts",
+          "apps/stryker-js/src/empty-directory.service.ts",
+          "apps/stryker-js/src/judge-sandbox-build.workflow.ts",
+          "apps/stryker-js/src/keep-temp-dir.workflow.ts",
+          "apps/stryker-js/src/link-node-modules.cell.ts",
+          "apps/stryker-js/src/modules/sandbox.ts",
+          "apps/stryker-js/src/plan-node-modules-links.workflow.ts",
+          "apps/stryker-js/src/plan-sandbox-acquisition.workflow.ts",
+          "apps/stryker-js/src/prepare-sandbox.cell.ts",
+          "apps/stryker-js/src/rewrite-sandbox-tsconfig.workflow.ts",
+          "apps/stryker-js/src/sandbox-build.cell.ts",
+          "apps/stryker-js/src/sandbox-tsconfig.cell.ts",
+          "apps/stryker-js/src/sandbox/**"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/sandbox.ts"
+        ]
+      },
+      {
+        "name": "engine/serve",
+        "patterns": [
+          "apps/stryker-js/src/Serve/*.ts",
+          "apps/stryker-js/src/modules/serve.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/serve.ts",
+          "apps/stryker-js/src/Serve/mod.ts"
+        ]
+      },
+      {
+        "name": "engine/shard",
+        "patterns": [
+          "apps/stryker-js/src/modules/shard.ts",
+          "apps/stryker-js/src/shard/*.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/shard.ts",
+          "apps/stryker-js/src/shard/shard-merge.schema.ts"
+        ]
+      },
+      {
+        "name": "engine/survivors",
+        "patterns": [
+          "apps/stryker-js/src/Survivors/*.ts",
+          "apps/stryker-js/src/modules/survivors.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/survivors.ts",
+          "apps/stryker-js/src/Survivors/Survivors.schema.ts"
+        ]
+      },
+      {
+        "name": "engine/verdicts",
+        "patterns": [
+          "apps/stryker-js/src/Baseline.schema.ts",
+          "apps/stryker-js/src/BudgetBaseline.schema.ts",
+          "apps/stryker-js/src/budget-gate.workflow.ts",
+          "apps/stryker-js/src/gate-new-survivors.workflow.ts",
+          "apps/stryker-js/src/gate-report.schema.ts",
+          "apps/stryker-js/src/gate-score-break.workflow.ts",
+          "apps/stryker-js/src/modules/verdicts.ts",
+          "apps/stryker-js/src/verdicts/**"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/verdicts.ts"
+        ]
+      },
+      {
+        "name": "engine/workers",
+        "patterns": [
+          "apps/stryker-js/src/TestRunner.blueprint.ts",
+          "apps/stryker-js/src/TestRunner.schema.ts",
+          "apps/stryker-js/src/Worker.schema.ts",
+          "apps/stryker-js/src/Worker.service.ts",
+          "apps/stryker-js/src/Worker/*.ts",
+          "apps/stryker-js/src/WorkerLauncher.service.ts",
+          "apps/stryker-js/src/classify-worker-exit.workflow.ts",
+          "apps/stryker-js/src/command-runner.blueprint.ts",
+          "apps/stryker-js/src/interpret-dry-run-result.workflow.ts",
+          "apps/stryker-js/src/modules/workers.ts",
+          "apps/stryker-js/src/pooled-test-runner.handle.ts",
+          "apps/stryker-js/src/spawned-socket-worker.handle.ts",
+          "apps/stryker-js/src/vm-runner.ts",
+          "apps/stryker-js/src/worker-client.blueprint.ts",
+          "apps/stryker-js/src/worker-protocol.blueprint.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/modules/workers.ts",
+          "apps/stryker-js/src/Worker/mod.ts"
+        ]
+      },
+      {
+        "name": "test-integration",
+        "patterns": [
+          "test/integration/**"
+        ]
+      },
+      {
+        "name": "test",
+        "patterns": [
+          "apps/stryker-js/src/__tests__/**",
+          "apps/stryker-js/tests/**",
+          "apps/stryker-js/testResources/**",
+          "packages/**/__tests__/**",
+          "packages/**/tests/**",
+          "packages/**/testResources/**",
+          "apps/stryker-package/testResources/**",
+          "**/*.test.ts",
+          "**/*.spec.ts",
+          "**/*.tst.ts",
+          "test/**"
+        ]
+      },
+      {
+        "name": "tool-settings",
+        "patterns": [
+          ".dependency-cruiser.cjs",
+          ".lintstagedrc.js",
+          "commitlint.config.ts",
+          "packages/toolchain/**",
+          "**/stryker.config.ts",
+          "**/vitest.config.ts",
+          "**/vitest.mutation.config.ts",
+          "**/oxlint.config.ts",
+          "**/tsdown.config.ts"
+        ]
+      },
+      {
+        "name": "contract/stryker-js-cli-contract",
+        "patterns": [
+          "packages/stryker-js-cli-contract/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-cli-contract/src/mod.ts",
+          "packages/stryker-js-cli-contract/scripts/contract-documents.ts"
+        ]
+      },
+      {
+        "name": "contract/stryker-js-plugin-interface",
+        "patterns": [
+          "packages/stryker-js-plugin-interface/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-plugin-interface/src/mod.ts",
+          "packages/stryker-js-plugin-interface/scripts/report-contract.ts"
+        ]
+      },
+      {
+        "name": "contract/stryker-framework-interface",
+        "patterns": [
+          "packages/frameworks/interface/**"
+        ],
+        "publicFiles": [
+          "packages/frameworks/interface/src/mod.ts"
+        ]
+      },
+      {
+        "name": "contract/stryker-ignorer-interface",
+        "patterns": [
+          "packages/ignorers/interface/**"
+        ],
+        "publicFiles": [
+          "packages/ignorers/interface/src/mod.ts"
+        ]
+      },
+      {
+        "name": "libraries",
+        "patterns": [
+          "packages/**"
+        ]
+      }
+    ],
+    "coverage": {
+      "requireAllFiles": true
+    },
+    "rules": [
+      {
+        "from": "app/stryker-js",
+        "allow": [
+          "engine/configuration",
+          "engine/files",
+          "engine/lifecycle",
+          "engine/core",
+          "engine/sandbox",
+          "engine/planning",
+          "engine/workers",
+          "engine/reporting",
+          "engine/survivors",
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract",
+          "libraries",
+          "engine/checker",
+          "engine/mcp",
+          "engine/serve",
+          "engine/audit",
+          "engine/verdicts",
+          "engine/feedback",
+          "engine/rerun",
+          "engine/shard"
+        ],
+        "allowTypeOnly": [
+          "contract/stryker-framework-interface",
+          "contract/stryker-ignorer-interface",
+          "engine/plugins"
+        ]
+      },
+      {
+        "from": "engine/audit",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "engine/files",
+          "engine/planning",
+          "engine/lifecycle"
+        ]
+      },
+      {
+        "from": "engine/checker",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "engine/workers",
+          "contract/stryker-js-cli-contract",
+          "engine/plugins",
+          "engine/reporting",
+          "engine/core",
+          "engine/planning"
+        ]
+      },
+      {
+        "from": "engine/configuration",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract",
+          "libraries",
+          "engine/core"
+        ]
+      },
+      {
+        "from": "engine/core",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract"
+        ]
+      },
+      {
+        "from": "engine/feedback",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "contract/stryker-js-plugin-interface",
+          "engine/reporting"
+        ]
+      },
+      {
+        "from": "engine/files",
+        "allow": [
+          "libraries",
+          "engine/core",
+          "contract/stryker-js-cli-contract"
+        ]
+      },
+      {
+        "from": "engine/lifecycle",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "contract/stryker-js-plugin-interface",
+          "engine/checker",
+          "engine/planning",
+          "engine/files",
+          "engine/plugins",
+          "engine/reporting",
+          "engine/core",
+          "engine/workers",
+          "engine/sandbox",
+          "engine/shard",
+          "libraries",
+          "engine/configuration"
+        ],
+        "allowTypeOnly": [
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "engine/mcp",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "contract/stryker-js-plugin-interface",
+          "engine/reporting",
+          "engine/feedback",
+          "engine/rerun",
+          "engine/lifecycle",
+          "engine/core",
+          "engine/sandbox",
+          "engine/files",
+          "engine/workers"
+        ],
+        "allowTypeOnly": [
+          "engine/configuration"
+        ]
+      },
+      {
+        "from": "engine/planning",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "engine/core",
+          "engine/files",
+          "contract/stryker-js-cli-contract",
+          "engine/configuration"
+        ],
+        "allowTypeOnly": [
+          "libraries"
+        ]
+      },
+      {
+        "from": "engine/plugins",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract",
+          "libraries",
+          "engine/configuration",
+          "engine/workers",
+          "engine/files"
+        ],
+        "allowTypeOnly": [
+          "contract/stryker-framework-interface",
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "engine/reporting",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract",
+          "libraries",
+          "engine/core",
+          "engine/files",
+          "engine/planning",
+          "engine/configuration",
+          "engine/workers",
+          "engine/plugins"
+        ]
+      },
+      {
+        "from": "engine/rerun",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "contract/stryker-js-plugin-interface",
+          "engine/files",
+          "engine/lifecycle",
+          "engine/survivors"
+        ]
+      },
+      {
+        "from": "engine/sandbox",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "engine/files",
+          "engine/core",
+          "libraries"
+        ],
+        "allowTypeOnly": [
+          "contract/stryker-js-plugin-interface"
+        ]
+      },
+      {
+        "from": "engine/serve",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "libraries",
+          "contract/stryker-js-plugin-interface",
+          "engine/lifecycle",
+          "engine/planning",
+          "engine/reporting"
+        ]
+      },
+      {
+        "from": "engine/shard",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "contract/stryker-js-plugin-interface",
+          "engine/core",
+          "engine/files",
+          "engine/reporting"
+        ]
+      },
+      {
+        "from": "engine/survivors",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "contract/stryker-js-plugin-interface",
+          "engine/reporting",
+          "engine/configuration",
+          "engine/files",
+          "engine/lifecycle",
+          "engine/core"
+        ]
+      },
+      {
+        "from": "engine/verdicts",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "engine/shard",
+          "engine/survivors"
+        ]
+      },
+      {
+        "from": "engine/workers",
+        "allow": [
+          "libraries",
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract"
+        ]
+      },
+      {
+        "from": "test-integration",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "contract/stryker-js-plugin-interface",
+          "test",
+          "tool-settings"
+        ]
+      },
+      {
+        "from": "test",
+        "allow": [
+          "engine/files",
+          "contract/stryker-js-plugin-interface",
+          "engine/checker",
+          "engine/core",
+          "engine/planning",
+          "engine/rerun",
+          "engine/lifecycle",
+          "contract/stryker-js-cli-contract",
+          "engine/reporting",
+          "engine/audit",
+          "engine/verdicts",
+          "engine/workers",
+          "engine/configuration",
+          "engine/sandbox",
+          "engine/plugins",
+          "engine/feedback",
+          "app/stryker-js",
+          "engine/shard",
+          "libraries",
+          "tool-settings"
+        ],
+        "allowTypeOnly": [
+          "engine/serve",
+          "contract/stryker-framework-interface",
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "tool-settings",
+        "allow": [
+          "app/stryker-js"
+        ]
+      },
+      {
+        "from": "contract/stryker-js-cli-contract",
+        "allow": [
+          "contract/stryker-js-plugin-interface"
+        ]
+      },
+      {
+        "from": "contract/stryker-js-plugin-interface",
+        "allow": [],
+        "allowTypeOnly": [
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "contract/stryker-framework-interface",
+        "allow": [],
+        "allowTypeOnly": [
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "contract/stryker-ignorer-interface",
+        "allow": []
+      },
+      {
+        "from": "libraries",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract"
+        ],
+        "allowTypeOnly": [
+          "contract/stryker-framework-interface",
+          "contract/stryker-ignorer-interface"
+        ]
+      }
+    ]
+  },
+  "resolve": {
+    "conditions": [
+      "@systemfsoftware/source"
+    ]
+  },
+  "ignoreUnresolvedImports": [
+    "./stryker-setup.mjs"
+  ],
+  "ignoreDependencies": [
+    "dependency-cruiser"
+  ],
+  "workspaces": {
+    "settings": {
+      "test/fixtures": {
+        "ignoreDependencies": [
+          "@systemfsoftware/stryker-js"
+        ]
+      }
+    }
+  }
+}

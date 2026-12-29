@@ -25,6 +25,7 @@
       devShells = forEachSystem (pkgs:
         let
           system = pkgs.stdenv.hostPlatform.system;
+          fallow = pkgs.callPackage ./fallow.nix { };
         in
         {
           default = pkgs.mkShell {
@@ -33,6 +34,7 @@
               comment-checker.packages.${system}.comment-checker
               gritlint.packages.${system}.gritlint-unwrapped
               dependency-cruiser.packages.${system}.dependency-cruiser
+              fallow
               pkgs.nodejs_26
               pkgs.deno
               pkgs.pnpm_12

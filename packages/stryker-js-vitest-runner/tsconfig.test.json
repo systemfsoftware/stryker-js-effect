@@ -39,8 +39,7 @@
   },
   "include": [
     "src/**/*.test.ts",
-    "src/**/__tests__",
-    "tests/**/*.integration.test.ts"
+    "src/**/__tests__"
   ],
   "exclude": [
     "testResources"

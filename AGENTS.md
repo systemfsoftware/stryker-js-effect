@@ -12,7 +12,8 @@ An Effect-based fork of StrykerJS: mutation testing for TypeScript, shipped as t
 
 | Path                                               | What it holds                                                                                          |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `packages/stryker-js`                              | The engine and the `stryker` CLI: plan, run, gate, merge, audit                                        |
+| `apps/stryker-js`                                  | The engine and the `stryker` CLI: plan, run, gate, merge, audit                                        |
+| `apps/stryker-package`                             | What the flake's `stryker` package installs: the CLI and its plugins, deployed together                |
 | `packages/stryker-js-instrumenter`                 | Parsing, mutators and mutant placement                                                                 |
 | `packages/stryker-js-vitest-runner`                | The Vitest test runner plugin (worker process)                                                         |
 | `packages/stryker-js-typescript-checker`           | The TypeScript checker plugin (worker process)                                                         |

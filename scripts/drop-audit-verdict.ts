@@ -1,6 +1,10 @@
-#!/usr/bin/env -S deno run --allow-env --allow-read --allow-write
+#!/usr/bin/env -S deno run --allow-env --allow-read --allow-write --allow-run=pnpm
 import { access, appendFile, readFile } from 'node:fs/promises'
 import process from 'node:process'
+
+import { applicationDirectoryOf } from './workspace-config.ts'
+
+const APPLICATION_DIRECTORY = applicationDirectoryOf('@systemfsoftware/stryker-js')
 
 export interface StepResult {
   readonly outcome: string
@@ -104,11 +108,11 @@ export const firstFailedStep = (steps: Steps): { readonly id: string; readonly o
 
 export const verdictOf = (steps: Steps, run: Run): Verdict => {
   const fetch = `gh run download ${run.runId} -R ${run.repository} -n ${run.matrixArtifact} -D ${run.matrixDir}`
-  const filters = [...new Set(['packages/stryker-js', ...run.projects])].sort().map((project) =>
+  const filters = [...new Set([APPLICATION_DIRECTORY, ...run.projects])].sort().map((project) =>
     `--filter=./${project}`
   )
   const build = `pnpm install --frozen-lockfile && pnpm exec turbo run build ${filters.join(' ')}`
-  const audit = `node packages/stryker-js/dist/main.mjs audit --matrix ${run.matrixDir} --projects ${
+  const audit = `node ${APPLICATION_DIRECTORY}/dist/main.mjs audit --matrix ${run.matrixDir} --projects ${
     run.projects.join(',')
   } --out ${run.auditOut}`
   const rerun = `gh run rerun ${run.runId} -R ${run.repository} --failed`

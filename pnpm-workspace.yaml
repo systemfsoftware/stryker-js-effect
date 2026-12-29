@@ -86,6 +86,7 @@ minimumReleaseAgeExclude:
   - effect
   - "@effect/*"
 packages:
+  - apps/*
   - test/*
   - packages/*
   - packages/toolchain/*
