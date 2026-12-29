@@ -8,8 +8,10 @@ import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Logger from 'effect/Logger'
+import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as Queue from 'effect/Queue'
 import * as S from 'effect/Schema'
 
@@ -86,8 +88,23 @@ export interface RunObservation {
   readonly reuse: RunEvent.ReuseReported | undefined
   readonly verdict: RunEvent.VerdictReached | undefined
   readonly mutants: readonly RecordedMutant[]
-  readonly incrementalText: string
+  readonly incrementalText: Option.Option<string>
 }
+
+const readIncrementalText = (
+  file: string,
+): Effect.Effect<Option.Option<string>, PlatformError, FileSystem.FileSystem> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    return yield* fs.readFileString(file).pipe(
+      Effect.asSome,
+      Effect.catchTag('PlatformError', (error) =>
+        Match.value(error.reason).pipe(
+          Match.tag('NotFound', () => Effect.succeedNone),
+          Match.orElse(() => Effect.fail(error)),
+        )),
+    )
+  })
 
 export const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
@@ -120,7 +137,6 @@ const runOnce = (
   options: Options.PartialStrykerOptions,
 ): Effect.Effect<RunObservation, never, never> =>
   Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
     const ports = Engine.nodePlatformLayer
@@ -137,9 +153,7 @@ const runOnce = (
         Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
       )),
     ]
-    const incrementalText = yield* fs.readFileString(path.join(root, 'reports', 'main.json')).pipe(
-      Effect.orDie,
-    )
+    const incrementalText = yield* readIncrementalText(path.join(root, 'reports', 'main.json'))
     const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
     const verdict = events.find((event): event is RunEvent.VerdictReached => S.is(RunEvent.VerdictReached)(event))
     return {
@@ -147,10 +161,10 @@ const runOnce = (
       events,
       reuse,
       verdict,
-      mutants: mutantsOf(incrementalText),
+      mutants: Option.match(incrementalText, { onNone: (): readonly RecordedMutant[] => [], onSome: mutantsOf }),
       incrementalText,
     }
-  }).pipe(Effect.provide(filePorts))
+  }).pipe(Effect.provide(filePorts), Effect.orDie)
 
 const optionsOf = (
   root: string,
@@ -514,9 +528,15 @@ export const NEW_TEST_MEASURED = {
   noVerdictRegressed: true,
 }
 
+const requiredIncrementalText = (observation: RunObservation, what: string): string =>
+  Option.getOrThrowWith(
+    observation.incrementalText,
+    () => new Error(`the ${what} run produced no incremental report`),
+  )
+
 export const newTestOutcomeOf = (variation: ReuseVariation) => {
-  const report = reusableReportOf(variation.second.incrementalText)
-  const firstReport = reusableReportOf(variation.first.incrementalText)
+  const report = reusableReportOf(requiredIncrementalText(variation.second, 'second'))
+  const firstReport = reusableReportOf(requiredIncrementalText(variation.first, 'first'))
   const coverageFiles = reportKeysOf(report?.dryRunCoverage?.mutantCoverage?.perTest).map(fileOfCoverageKey)
   const firstStatuses = statusMapOf(variation.first.mutants)
   const secondStatuses = statusMapOf(variation.second.mutants)
@@ -698,9 +718,7 @@ export const readBakedIncrementalFirstRun = (
     const root = yield* copyFirstRunProject(name)
     const metaText = yield* fs.readFileString(firstRunMetaPath(name)).pipe(Effect.orDie)
     const meta = yield* S.decodeEffect(S.fromJsonString(BakedIncrementalMeta))(metaText).pipe(Effect.orDie)
-    const incrementalText = yield* fs.readFileString(path.join(root, 'reports', 'main.json')).pipe(
-      Effect.orDie,
-    )
+    const incrementalText = yield* readIncrementalText(path.join(root, 'reports', 'main.json'))
     const events = yield* S.decodeEffect(RunEventsJson)(meta.eventsJson).pipe(Effect.orDie)
     const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
     const verdict = events.find((event): event is RunEvent.VerdictReached => S.is(RunEvent.VerdictReached)(event))
@@ -711,7 +729,7 @@ export const readBakedIncrementalFirstRun = (
         events,
         reuse,
         verdict,
-        mutants: mutantsOf(incrementalText),
+        mutants: Option.match(incrementalText, { onNone: (): readonly RecordedMutant[] => [], onSome: mutantsOf }),
         incrementalText,
       },
     }

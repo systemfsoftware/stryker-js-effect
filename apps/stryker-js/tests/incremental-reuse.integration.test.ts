@@ -4,6 +4,7 @@ import { type Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 import * as S from 'effect/Schema'
@@ -87,6 +88,12 @@ const vmOptionsOf = (root: string, extras?: Partial<Options.PartialStrykerOption
 
 const runOnce = (root: string, options: Options.PartialStrykerOptions) => runIncrementalProject({ root, options })
 
+const incrementalTextOf = (observation: RunObservation, what: string): string =>
+  Option.getOrThrowWith(
+    observation.incrementalText,
+    () => new Error(`the ${what} run produced no incremental report`),
+  )
+
 const withBaked = <A>(
   key: IncrementalVariantKey,
   use: (root: string, first: RunObservation) => Effect.Effect<A, PlatformError, FileSystem.FileSystem | Path.Path>,
@@ -136,8 +143,8 @@ Feature('Content-keyed reuse across incremental reports')
             },
             statusesStable: statusesOf(s.fixture.first.mutants).join(',') ===
               statusesOf(s.fixture.second.mutants).join(','),
-            everyMutantCarriesAClosureDigest: s.fixture.first.incrementalText.split('"closureDigest"').length - 1 ===
-              planned,
+            everyMutantCarriesAClosureDigest:
+              incrementalTextOf(s.fixture.first, 'first').split('"closureDigest"').length - 1 === planned,
           }).toEqual({
             runSucceeded: true,
             plannedNonZero: true,
@@ -575,7 +582,10 @@ Feature('Content-keyed reuse across incremental reports')
           )
           const statusesOfKilled = (mutants: readonly RecordedMutant[]) =>
             statusesOf(mutants.filter((mutant) => killedIds.has(mutant.id)))
-          const killerNames = killerNamesOf(s.fixture.afterAddedTest.incrementalText, killedIds)
+          const killerNames = killerNamesOf(
+            incrementalTextOf(s.fixture.afterAddedTest, 'after-added-test'),
+            killedIds,
+          )
           return expect({
             thirdRunSucceeded: s.fixture.afterAddedTest.exitSuccess,
             plannedNonZero: planned > 0,
@@ -616,8 +626,8 @@ Feature('Content-keyed reuse across incremental reports')
               })),
         ),
         Then('only mutants whose covering tests reach the changed helper are refused')((s, expect) => {
-          const firstReport = reusableReportOf(s.fixture.first.incrementalText)
-          const secondReport = reusableReportOf(s.fixture.second.incrementalText)
+          const firstReport = reusableReportOf(incrementalTextOf(s.fixture.first, 'first'))
+          const secondReport = reusableReportOf(incrementalTextOf(s.fixture.second, 'second'))
           const secondMutants = secondReport === undefined
             ? []
             : Object.values(secondReport.files).flatMap((file) => file.mutants)
@@ -742,7 +752,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the module-level mutants survive the unreached edit and re-run when their reaching closure changes')(
           (s, expect) => {
-            const firstReport = reusableReportOf(s.fixture.first.incrementalText)
+            const firstReport = reusableReportOf(incrementalTextOf(s.fixture.first, 'first'))
             const staticIds = firstReport === undefined ? new Set<string>() : staticIdsOf(firstReport)
             const leftStaticIds = firstReport === undefined
               ? []
@@ -802,7 +812,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the module-level mutants re-run because the untraceable test could load their file')(
           (s, expect) => {
-            const firstReport = reusableReportOf(s.fixture.first.incrementalText)
+            const firstReport = reusableReportOf(incrementalTextOf(s.fixture.first, 'first'))
             const staticIds = firstReport === undefined ? new Set<string>() : staticIdsOf(firstReport)
             const leftStaticIds = firstReport === undefined
               ? []
@@ -860,7 +870,7 @@ Feature('Content-keyed reuse across incremental reports')
         }))
 
     const leftMutantVerdictOf = (variation: ReuseVariation) => {
-      const firstReport = reusableReportOf(variation.first.incrementalText)
+      const firstReport = reusableReportOf(incrementalTextOf(variation.first, 'first'))
       const leftIds = firstReport === undefined ? [] : mutantIdsInOf(firstReport, 'src/left.mjs')
       const reusedIds = new Set(
         variation.second.mutants
