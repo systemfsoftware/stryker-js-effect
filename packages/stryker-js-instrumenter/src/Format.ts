@@ -1,5 +1,6 @@
 import type { Ignorer } from '@systemfsoftware/stryker-ignorer-interface'
 import type { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import { dual } from 'effect/Function'
 import * as Match from 'effect/Match'
@@ -269,7 +270,7 @@ export const transformInto = (request: {
   readonly file: InstrumentedFile
   readonly ast: Ast
   readonly options: InstrumenterOptions
-}): Effect.Effect<void, InstrumentError> =>
+}): Effect.Effect<void, InstrumentError, Digest.Digest> =>
   transform(request.ast, request.collector, {
     options: toTransformerOptions(request.options),
     mutateDescription: request.file.mutate,

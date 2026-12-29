@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -54,7 +53,7 @@ export const mergeRawCoverage = (
 
 export const writeCoverageFile = (directory: string, coverage: RawCoverageMap): string => {
   mkdirSync(directory, { recursive: true })
-  const id = randomUUID()
+  const id = globalThis.crypto.randomUUID()
   const final = join(directory, `${process.pid}-${id}.json`)
   const pending = join(directory, `.${process.pid}-${id}.tmp`)
   writeFileSync(pending, JSON.stringify(coverage), { encoding: 'utf8', mode: 0o600 })

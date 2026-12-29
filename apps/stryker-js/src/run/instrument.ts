@@ -2,6 +2,7 @@ import { RunEvent, SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
 import { Boolean } from 'effect'
 import * as Array from 'effect/Array'
+import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import { absurd, dual } from 'effect/Function'
 import * as Option from 'effect/Option'
@@ -84,7 +85,7 @@ const withInstrumentedFiles = (
 const instrumentWith = (
   command: PrepareForInstrument,
   filesToMutate: ReadonlyArray<Instrument.File>,
-): Effect.Effect<Instrument.InstrumentResult, StageError> =>
+): Effect.Effect<Instrument.InstrumentResult, StageError, Digest.Digest> =>
   Instrument.instrument([...filesToMutate], {
     ignorers: [...command.ignorers],
     excludedMutations: [...command.mutatorSelection.excludedMutations],
@@ -103,11 +104,11 @@ const instrumentWith = (
 export const instrumentSources: {
   (
     filesToMutate: ReadonlyArray<Instrument.File>,
-  ): (command: PrepareForInstrument) => Effect.Effect<Instrument.InstrumentResult, StageError>
+  ): (command: PrepareForInstrument) => Effect.Effect<Instrument.InstrumentResult, StageError, Digest.Digest>
   (
     command: PrepareForInstrument,
     filesToMutate: ReadonlyArray<Instrument.File>,
-  ): Effect.Effect<Instrument.InstrumentResult, StageError>
+  ): Effect.Effect<Instrument.InstrumentResult, StageError, Digest.Digest>
 } = dual(2, instrumentWith)
 
 export const instrumentFiles = Effect.fnUntraced(function*(
@@ -119,7 +120,7 @@ export const instrumentFiles = Effect.fnUntraced(function*(
     readonly instrumentedProject: Project
   },
   StageError,
-  ProjectFiles
+  Digest.Digest | ProjectFiles
 > {
   const files = yield* ProjectFiles
   const filesToMutate = yield* Effect.map(

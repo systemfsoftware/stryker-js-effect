@@ -1,6 +1,7 @@
+import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 
 import { stockOptions } from './__fixtures__/instrument.js'
 
@@ -157,7 +158,7 @@ const Feature = makeFeature({ it })
 
 Feature('Regex mutation characterization')
   .live('parses real source with the oxc parser loaded at run time')
-  .withLayer(Layer.empty)
+  .withLayer(NodeCrypto.layerDigest)
   .body(({ scenario }) => {
     scenario(
       'The full corpus yields exactly its recorded replacements in order',
@@ -186,21 +187,33 @@ Feature('Regex mutation characterization')
     )
 
     scenario(
-      'Every recorded replacement compiles as a regular expression',
+      'Every emitted replacement compiles as a regular expression',
       Gherkin.Do.pipe(
-        Given('the recorded replacements')('rows', () => Effect.succeed(CORPUS)),
-        Then('each one compiles as a regular expression')(({ rows }: { rows: typeof CORPUS }, expect) => {
-          const uncompilable = rows.flatMap(([pattern, flags, replacements]) =>
-            replacements.filter((replacement) => {
-              const body = replacement.slice(1, replacement.lastIndexOf('/'))
-              try {
-                new RegExp(body, flags)
-                return false
-              } catch {
-                return true
-              }
-            }).map((replacement) => `/${pattern}/${flags} -> ${replacement}`)
-          )
+        Given('a module declaring every corpus pattern as a literal')('source', () => Effect.succeed(SOURCE)),
+        When('it is instrumented')(
+          'result',
+          ({ source }: { source: string }) =>
+            Instrument.instrument(
+              [{ name: '/tmp/regex-corpus.ts', content: source, mutate: true }],
+              stockOptions({ ignorers: [], excludedMutations: [] }),
+            ),
+        ),
+        Then('every replacement the instrumenter emits compiles as a regular expression')((
+          { result }: { result: { mutants: readonly RegexMutant[] } },
+          expect,
+        ) => {
+          const uncompilable = result.mutants.filter((mutant) => {
+            if (mutant.mutatorName !== 'Regex') {
+              return false
+            }
+            const last = mutant.replacement.lastIndexOf('/')
+            try {
+              new RegExp(mutant.replacement.slice(1, last), mutant.replacement.slice(last + 1))
+              return false
+            } catch {
+              return true
+            }
+          }).map((mutant) => mutant.replacement)
           return expect(uncompilable).toStrictEqual([])
         }),
       ),

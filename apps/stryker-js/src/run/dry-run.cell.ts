@@ -4,6 +4,7 @@ import { Options, type Plugin, Reporter, type TestRunner } from '@systemfsoftwar
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Clock from 'effect/Clock'
+import type * as Digest from 'effect/crypto/Digest'
 import * as EffectDuration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -44,6 +45,7 @@ import { buildTestRunner, makeChildProcessTestRunner } from '../modules/workers.
 import { testRunnerConfigOf } from '../modules/workers.js'
 import { IdGenerator, type IdGeneratorShape } from '../modules/workers.js'
 import { WorkerLauncher } from '../modules/workers.js'
+import type { NodeHost } from '../node-host.service.js'
 import { type DryRunChoice, dryRunChoiceOf, testClosureDigestOf } from './dry-run-choice.js'
 import type { InstrumentDone } from './instrument.cell.js'
 import { RunEnvironment } from './RunEnvironment.service.js'
@@ -627,7 +629,9 @@ const readDryRun: (command: InstrumentDone) => Effect.Effect<
   | Scope.Scope
   | IdGenerator
   | ChildProcessSpawner.ChildProcessSpawner
+  | Digest.Digest
   | FileSystem.FileSystem
+  | NodeHost
   | Path.Path
   | SourceParser
   | WorkerLauncher
