@@ -19,9 +19,25 @@ import {
   checkPlansStream,
   makeCheckerPoolHandle,
 } from '../Checker/checker-pool.handle.js'
-import type { CheckerCrash, CheckerResourceService } from '../Checker/Checker.handle.js'
 import { StageError } from '../Run.schema.js'
 import { PhaseClock } from '../run/phase-clock.service.js'
+import { ChildProcessCrashedError, OutOfMemoryError } from '../Worker.schema.js'
+
+type CheckerCrash = ChildProcessCrashedError | OutOfMemoryError
+
+interface CheckerResourceService {
+  readonly check: (
+    checkerName: string,
+    mutants: readonly Checker.CheckerMutantWire[],
+  ) => Effect.Effect<Record<string, Checker.CheckAnswer>, CheckerCrash | Checker.CheckerFailed>
+  readonly group: (
+    checkerName: string,
+    mutants: readonly Checker.CheckerMutantWire[],
+  ) => Effect.Effect<readonly (readonly string[])[], CheckerCrash | Checker.CheckerFailed>
+  readonly digest: (
+    checkerName: string,
+  ) => Effect.Effect<Checker.ProgramDigest, CheckerCrash | Checker.CheckerFailed>
+}
 
 const holds = (conditions: readonly boolean[]) => conditions.every((condition) => condition)
 
