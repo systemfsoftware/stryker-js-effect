@@ -9,6 +9,7 @@ export interface RunWorkspace {
   readonly directory: string
   readonly homeDirectory: string
   readonly tmpDirectory: string
+  readonly coverageDirectory: string
   readonly readFile: (relativePath: string) => Effect.Effect<string, WorkspaceReadFailure>
 }
 
@@ -27,10 +28,12 @@ export const makeRunWorkspace = (
   directory: string,
   homeDirectory: string,
   tmpDirectory: string,
+  coverageDirectory: string,
 ): RunWorkspace => ({
   directory,
   homeDirectory,
   tmpDirectory,
+  coverageDirectory,
   readFile: (relativePath: string) =>
     Effect.tryPromise({
       try: async () => await readFile(withinWorkspace(directory, relativePath), 'utf8'),

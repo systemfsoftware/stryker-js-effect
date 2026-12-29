@@ -1,21 +1,12 @@
-import { join } from 'node:path'
-
 import { Cause, Exit, ManagedRuntime } from 'effect'
 
-import { setupCoverageDirectory } from '@systemfsoftware/stryker-process-coverage'
-
 import { HarnessPlatformLive } from '../harness/harness-layers.js'
-import { harnessPackageDirectory } from '../harness/workspace-paths.js'
 import { BakedFixtureCache } from './fixture-cache.service.js'
 
-const coverageParent = join(harnessPackageDirectory, 'node_modules', '.cache', 'stryker-integration', 'coverage')
-
 export default async function setup(): Promise<() => Promise<void>> {
-  const disposeCoverage = setupCoverageDirectory({ rootDirectory: coverageParent })
   const runtime = ManagedRuntime.make(HarnessPlatformLive)
   const outcome = await runtime.runPromiseExit(BakedFixtureCache.bakeProgram)
   if (Exit.isFailure(outcome)) {
-    disposeCoverage()
     await runtime.dispose()
     throw new Error(Cause.pretty(outcome.cause))
   }
@@ -27,7 +18,6 @@ export default async function setup(): Promise<() => Promise<void>> {
       await runtime.runPromise(BakedFixtureCache.teardownProgram(outcome.value))
     } finally {
       await runtime.dispose()
-      disposeCoverage()
     }
   }
 }

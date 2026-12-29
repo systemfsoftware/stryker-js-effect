@@ -10,13 +10,16 @@ export default defineConfig({
     environment: 'node',
     globals: false,
     globalSetup: ['@systemfsoftware/stryker-test-harness/global-setup'],
-    setupFiles: ['@systemfsoftware/stryker-process-coverage/setup'],
     include: ['tests/**/*.integration.test.ts'],
     passWithNoTests: false,
     testTimeout: TEST_TIMEOUT_MS,
     hookTimeout: SETUP_TIMEOUT_MS,
     teardownTimeout: 30_000,
-    fileParallelism: false,
+    fileParallelism: true,
+    // Two Vitest workers, each running its CLI with --concurrency 2, keep the
+    // suite's process product at about four on a four-core CI runner.
+    minWorkers: 2,
+    maxWorkers: 2,
     coverage: {
       enabled: true,
       provider: 'istanbul',

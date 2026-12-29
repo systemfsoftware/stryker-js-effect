@@ -46,7 +46,7 @@ node node_modules/.bin/stryker plan --since "$BASE" --max-shards 3 --target-seco
 N=$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync("plan-3.json","utf8")).shards.length))')
 k=1
 while [ "$k" -le "$N" ]; do
-  node node_modules/.bin/stryker run --plan plan-3.json --shard "$k/$N"
+  node node_modules/.bin/stryker run --plan plan-3.json --shard "$k/$N" --concurrency 2
   k=$((k+1))
 done
 DIRS=""
