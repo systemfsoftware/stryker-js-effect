@@ -1,4 +1,4 @@
-import { sourceExports } from '@systemfsoftware/tsdown-config'
+import { sourceExports, tsgoDts } from '@systemfsoftware/tsdown-config'
 import { defineConfig } from 'tsdown'
 
 const internalArtifacts = ['main']
@@ -7,7 +7,7 @@ const exports = { ...sourceExports({ dtsExt: '.d.mts' }), exclude: internalArtif
 const shared = {
   format: 'esm' as const,
   sourcemap: true,
-  dts: true,
+  dts: tsgoDts,
   tsconfig: './tsconfig.build.json',
   exports,
   define: { 'import.meta.vitest': 'undefined' },
