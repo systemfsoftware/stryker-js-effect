@@ -70,7 +70,6 @@ export const workflowPropertyRuleExemptions = [
   'apps/stryker-js/src/__tests__/warn-skipped-mutants.workflow.property.test.ts',
   'apps/stryker-js/src/__tests__/warning-enabled.workflow.property.test.ts',
   'apps/stryker-js/src/shard/__tests__/admit-plan-head.workflow.property.test.ts',
-  'apps/stryker-js/src/shard/__tests__/classify-shard-child-exit.workflow.property.test.ts',
   'apps/stryker-js/src/shard/__tests__/merge-shard-reports.workflow.property.test.ts',
   'apps/stryker-js/src/shard/__tests__/select-shard.workflow.property.test.ts',
   'packages/stryker-js-instrumenter/src/__tests__/arid-code.workflow.property.test.ts',
