@@ -1,5 +1,18 @@
 # @systemfsoftware/stryker-js-instrumenter
 
+## 17.1.0
+
+### Minor Changes
+
+- Require `effect` 4.2.1 or newer.
+
+### Patch Changes
+
+- Update `@systemfsoftware/effect-cell-types` to 12.2.7.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@0.0.6
+
 ## 17.0.1
 
 ### Patch Changes

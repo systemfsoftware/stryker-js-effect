@@ -1,5 +1,19 @@
 # @systemfsoftware/stryker-js-plugin-runtime
 
+## 10.0.0
+
+### Major Changes
+
+- `RuntimeTrace.TraceContextPartsFromEffectSpan` now decodes only: encoding through it fails, because an Effect span keeps just the sampled flag and could not give the same parts back.
+
+### Minor Changes
+
+- Require `effect` 4.2.1 or newer.
+
+### Patch Changes
+
+- Update `@systemfsoftware/effect-cell-types` to 12.2.7.
+
 ## 9.0.5
 
 ### Patch Changes
