@@ -15,7 +15,7 @@
       }
     ]
   },
-  "include": ["tests", "src/**/__tests__", "src/**/*.test.ts", "src/**/*.spec.ts"],
+  "include": ["test-types", "src/**/__tests__", "src/**/*.test.ts", "src/**/*.spec.ts"],
   "references": [
     {
       "path": "./tsconfig.app.json"
