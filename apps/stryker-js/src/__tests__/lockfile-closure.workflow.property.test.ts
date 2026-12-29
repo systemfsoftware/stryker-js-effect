@@ -134,10 +134,7 @@ const readOf = (
   })
 
 const decisionOf = (subject: Subject, command: LockfileClosureCommand): LockfileClosureDecision =>
-  Result.match(subject(command), {
-    onFailure: () => undefined as never,
-    onSuccess: (decision) => decision,
-  })
+  Result.getOrElse(subject(command), (neverError) => neverError)
 
 const closureOf = (decision: LockfileClosureDecision): Option.Option<LockfileClosure> =>
   Option.liftPredicate(decision, S.is(LockfileClosure))

@@ -81,10 +81,7 @@ const pairCommandOf = (scenario: PairScenario): AuditDropsCommand =>
   commandOf(pairProjectOf(scenario), [dropOf(MUTANT, DOMINATOR)])
 
 const reportOf = (subject: typeof auditDrops, command: AuditDropsCommand): DropAuditReport =>
-  Result.match(subject(command), {
-    onFailure: () => undefined as never,
-    onSuccess: (report) => report,
-  })
+  Result.getOrElse(subject(command), (neverError) => neverError)
 
 const verdictOf = (pair: AuditedPair): Option.Option<PairVerdict> =>
   Match.valueTags(pair, {

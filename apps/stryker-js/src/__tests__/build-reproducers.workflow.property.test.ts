@@ -49,10 +49,7 @@ const applyDiff = (source: string, diff: string): string => {
 }
 
 const decisionOf = (subject: Subject, command: BuildReproducersCommand) =>
-  Result.match(subject(command), {
-    onFailure: () => undefined as never,
-    onSuccess: (decision) => decision,
-  })
+  Result.getOrElse(subject(command), (neverError) => neverError)
 
 const reproducersOf = (subject: Subject, command: BuildReproducersCommand): ReadonlyArray<Reproducer> =>
   Match.value(decisionOf(subject, command)).pipe(

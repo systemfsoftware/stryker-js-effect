@@ -8,10 +8,7 @@ import { capSurvivors, CapSurvivorsCommand, type CapSurvivorsDecision } from '..
 import { SurfacingCaps, SurvivorRef } from '../surfacing.schema.js'
 
 const decidedOf = (result: Result.Result<CapSurvivorsDecision, never>): CapSurvivorsDecision =>
-  Result.match(result, {
-    onFailure: () => undefined as never,
-    onSuccess: (decision) => decision,
-  })
+  Result.getOrElse(result, (neverError) => neverError)
 
 const partsOf = (
   decision: CapSurvivorsDecision,
