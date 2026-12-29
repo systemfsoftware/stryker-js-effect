@@ -672,7 +672,6 @@ Feature('Content-keyed reuse across incremental reports')
             reuse?.refused.timeoutUnreproduced,
           ].reduce<number>((total, count) => total + (count ?? 0), 0)
           return expect({
-            runSucceeded: s.fixture.second.exitSuccess,
             secondRunSucceeded: s.fixture.second.exitSuccess,
             plannedNonZero: mutantIds.length > 0,
             bothOutcomesPresent: expectedReused.length > 0 && expectedRefused.length > 0,
@@ -682,7 +681,6 @@ Feature('Content-keyed reuse across incremental reports')
             statusesStable: mutantIds.length === secondById.size &&
               mutantIds.every((mutantId) => firstById.get(mutantId) === secondById.get(mutantId)),
           }).toEqual({
-            runSucceeded: true,
             secondRunSucceeded: true,
             plannedNonZero: true,
             bothOutcomesPresent: true,
@@ -713,9 +711,9 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the second run measures the discovered test and reaches its verdicts')((s, expect) =>
           expect({
-            runSucceeded: s.fixture.second.exitSuccess,
+            secondRunSucceeded: s.fixture.second.exitSuccess,
             measured: newTestOutcomeOf(s.fixture),
-          }).toEqual({ runSucceeded: true, measured: NEW_TEST_MEASURED })
+          }).toEqual({ secondRunSucceeded: true, measured: NEW_TEST_MEASURED })
         ),
       ),
     )
@@ -738,9 +736,9 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the second run measures the discovered test and reaches its verdicts')((s, expect) =>
           expect({
-            runSucceeded: s.fixture.second.exitSuccess,
+            secondRunSucceeded: s.fixture.second.exitSuccess,
             measured: newTestOutcomeOf(s.fixture),
-          }).toEqual({ runSucceeded: true, measured: NEW_TEST_MEASURED })
+          }).toEqual({ secondRunSucceeded: true, measured: NEW_TEST_MEASURED })
         ),
       ),
     )
@@ -788,7 +786,7 @@ Feature('Content-keyed reuse across incremental reports')
             const reachingReused = reusedIdsOf(s.fixture.afterReachingEdit)
             const reachingStatuses = statusMapOf(s.fixture.afterReachingEdit.mutants)
             return expect({
-              runSucceeded: [s.fixture.afterUnrelatedEdit, s.fixture.afterReachingEdit]
+              laterRunsSucceeded: [s.fixture.afterUnrelatedEdit, s.fixture.afterReachingEdit]
                 .every((observation) => observation.exitSuccess),
               leftStaticMutantsPositive: leftStaticIds.length > 0,
               keptOnUnreachedEdit: leftStaticIds.length > 0 &&
@@ -800,7 +798,7 @@ Feature('Content-keyed reuse across incremental reports')
                   !reachingReused.has(id) && reachingStatuses.get(id) === firstStatuses.get(id)
                 ),
             }).toEqual({
-              runSucceeded: true,
+              laterRunsSucceeded: true,
               leftStaticMutantsPositive: true,
               keptOnUnreachedEdit: true,
               reranOnReachingEdit: true,
@@ -846,7 +844,7 @@ Feature('Content-keyed reuse across incremental reports')
             const reusedAfterUnrelatedEdit = reusedIdsOf(s.fixture.afterUnrelatedEdit)
             const statusesAfterUnrelatedEdit = statusMapOf(s.fixture.afterUnrelatedEdit.mutants)
             return expect({
-              runSucceeded: s.fixture.afterUnrelatedEdit.exitSuccess,
+              secondRunSucceeded: s.fixture.afterUnrelatedEdit.exitSuccess,
               leftStaticMutantsPositive: leftStaticIds.length > 0,
               reranOnUnrelatedEdit: leftStaticIds.length > 0 &&
                 leftStaticIds.every((id) =>
@@ -854,7 +852,7 @@ Feature('Content-keyed reuse across incremental reports')
                   statusesAfterUnrelatedEdit.get(id) === firstStatuses.get(id)
                 ),
             }).toEqual({
-              runSucceeded: true,
+              secondRunSucceeded: true,
               leftStaticMutantsPositive: true,
               reranOnUnrelatedEdit: true,
             })
@@ -898,7 +896,7 @@ Feature('Content-keyed reuse across incremental reports')
       const firstStatuses = statusMapOf(variation.first.mutants)
       const secondStatuses = statusMapOf(variation.second.mutants)
       return {
-        runSucceeded: variation.second.exitSuccess,
+        secondRunSucceeded: variation.second.exitSuccess,
         leftMutantsPositive: leftIds.length > 0,
         kept: leftIds.length > 0 &&
           leftIds.every((id) => reusedIds.has(id) && secondStatuses.get(id) === firstStatuses.get(id)),
@@ -916,7 +914,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the mutants covered by that test file are remembered across the unreached edit')((s, expect) =>
           expect(leftMutantVerdictOf(s.variation)).toEqual({
-            runSucceeded: true,
+            secondRunSucceeded: true,
             leftMutantsPositive: true,
             kept: true,
             reran: false,
@@ -934,7 +932,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the mutants covered by that test file re-run when its runtime target changes')((s, expect) =>
           expect(leftMutantVerdictOf(s.variation)).toEqual({
-            runSucceeded: true,
+            secondRunSucceeded: true,
             leftMutantsPositive: true,
             kept: false,
             reran: true,
@@ -952,7 +950,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the mutants covered by that test file re-run because the closure stayed open')((s, expect) =>
           expect(leftMutantVerdictOf(s.variation)).toEqual({
-            runSucceeded: true,
+            secondRunSucceeded: true,
             leftMutantsPositive: true,
             kept: false,
             reran: true,
