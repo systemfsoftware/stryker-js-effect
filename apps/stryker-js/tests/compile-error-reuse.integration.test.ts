@@ -295,19 +295,8 @@ const executeRunWith = (
 const executeRun = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
   executeRunWith(workspace, runCliOptionsOf(workspace))
 
-const withChdir = <A, E, R>(directory: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const previous = globalThis.process.cwd()
-      globalThis.process.chdir(directory)
-      return previous
-    }),
-    () => effect,
-    (previous) => Effect.sync(() => globalThis.process.chdir(previous)),
-  )
-
 const executeConfiguredRun = (workspace: Workspace): Effect.Effect<ReuseObservation, never, never> =>
-  withChdir(workspace.directory, executeRunWith(workspace, {}))
+  executeRunWith(workspace, {})
 
 interface PlanObservation {
   readonly total: number
@@ -326,52 +315,49 @@ const PLAN_REQUEST = {
 } satisfies Engine.PlanRequestInput['request']
 
 const executePlan = (workspace: Workspace): Effect.Effect<PlanObservation, never, never> =>
-  withChdir(
-    workspace.directory,
-    Effect.gen(function*() {
-      const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
-      const consoleService = yield* Console.Console
-      yield* Engine.planRequest({
-        request: PLAN_REQUEST,
-        channel: {
-          environment: {
-            basePath: workspace.directory,
-            host: { env: environmentFor(workspace.directory), events: queue },
-            console: consoleService,
-          },
+  Effect.gen(function*() {
+    const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
+    const consoleService = yield* Console.Console
+    yield* Engine.planRequest({
+      request: PLAN_REQUEST,
+      channel: {
+        environment: {
+          basePath: workspace.directory,
+          host: { env: environmentFor(workspace.directory), events: queue },
+          console: consoleService,
         },
-      }).pipe(Effect.provide(Engine.nodePlatformLayer), Effect.orDie)
-      const events = [
-        ...(yield* Queue.takeAll(queue).pipe(
-          Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
-        )),
-      ]
-      const plan = Option.getOrThrowWith(
-        Option.fromUndefinedOr(events.find((event): event is RunEvent.PlanKnown => S.is(RunEvent.PlanKnown)(event))),
-        () => new Error('the plan emitted no PlanKnown event'),
-      )
-      const projects = Option.getOrElse(
-        Option.fromUndefinedOr(plan.projects),
-        (): ReadonlyArray<RunEvent.PlanProjectReuse> => [],
-      )
-      return {
-        total: plan.total,
-        reused: projects.reduce((sum, project) => sum + project.reused, 0),
-        ran: projects.reduce((sum, project) => sum + project.ran, 0),
-        programChanged: projects.reduce((sum, project) => sum + (project.refused.programChanged ?? 0), 0),
-        checkerStartups: events.flatMap((event) =>
-          Option.match(Option.liftPredicate(event, S.is(RunEvent.WorkerReported)), {
-            onNone: (): readonly number[] => [],
-            onSome: (reported) =>
-              Boolean.match(reported.role === 'checker', {
-                onTrue: (): readonly number[] => [reported.startupMs],
-                onFalse: (): readonly number[] => [],
-              }),
-          })
-        ),
-      }
-    }).pipe(Effect.provide(filePorts)),
-  )
+      },
+    }).pipe(Effect.provide(Engine.nodePlatformLayer), Effect.orDie)
+    const events = [
+      ...(yield* Queue.takeAll(queue).pipe(
+        Effect.orElseSucceed((): ReadonlyArray<RunEvent.RunEvent> => []),
+      )),
+    ]
+    const plan = Option.getOrThrowWith(
+      Option.fromUndefinedOr(events.find((event): event is RunEvent.PlanKnown => S.is(RunEvent.PlanKnown)(event))),
+      () => new Error('the plan emitted no PlanKnown event'),
+    )
+    const projects = Option.getOrElse(
+      Option.fromUndefinedOr(plan.projects),
+      (): ReadonlyArray<RunEvent.PlanProjectReuse> => [],
+    )
+    return {
+      total: plan.total,
+      reused: projects.reduce((sum, project) => sum + project.reused, 0),
+      ran: projects.reduce((sum, project) => sum + project.ran, 0),
+      programChanged: projects.reduce((sum, project) => sum + (project.refused.programChanged ?? 0), 0),
+      checkerStartups: events.flatMap((event) =>
+        Option.match(Option.liftPredicate(event, S.is(RunEvent.WorkerReported)), {
+          onNone: (): readonly number[] => [],
+          onSome: (reported) =>
+            Boolean.match(reported.role === 'checker', {
+              onTrue: (): readonly number[] => [reported.startupMs],
+              onFalse: (): readonly number[] => [],
+            }),
+        })
+      ),
+    }
+  }).pipe(Effect.provide(filePorts))
 
 interface TwoRuns {
   readonly first: Omit<ReuseObservation, 'exitSuccess'>
@@ -485,8 +471,7 @@ const DISABLED_DOUBLED_SUBJECT_SOURCE = SUBJECT_SOURCE.replace(
 const executeConfiguredRunWith = (
   workspace: Workspace,
   cliOptions: Options.PartialStrykerOptions & { readonly mutantIds?: ReadonlyArray<string> },
-): Effect.Effect<ReuseObservation, never, never> =>
-  withChdir(workspace.directory, executeRunWith(workspace, cliOptions))
+): Effect.Effect<ReuseObservation, never, never> => executeRunWith(workspace, cliOptions)
 
 const idsOf = (rows: readonly MutantRow[]): readonly string[] => rows.map((row) => row.id)
 

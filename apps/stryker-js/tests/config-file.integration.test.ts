@@ -83,7 +83,11 @@ interface ReadOutcome<E = ConfigFileReadError> {
 
 type ReadEffect<A> = Effect.Effect<A, never, ReadRecorder | FileSystem.FileSystem | Path.Path>
 
-const DEFAULT_INVOCATION: Configuration.ConfigInvocation = { command: 'run', mode: 'human' }
+const DEFAULT_INVOCATION: Configuration.ConfigInvocation = {
+  command: 'run',
+  mode: 'human',
+  basePath: CONFIG_FIXTURES,
+}
 
 const outcomeOf = (
   cliOptions: Options.PartialStrykerOptions,
@@ -98,18 +102,7 @@ const outcomeOf = (
 const readExplicit = (configFile: string): ReadEffect<ReadOutcome> => outcomeOf({ configFile }, DEFAULT_INVOCATION)
 
 const readDiscovered = (project: string): ReadEffect<ReadOutcome> =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const previous = globalThis.process.cwd()
-      globalThis.process.chdir(fixtureProject(project))
-      return previous
-    }),
-    () => outcomeOf({}, DEFAULT_INVOCATION),
-    (previous) =>
-      Effect.sync(() => {
-        globalThis.process.chdir(previous)
-      }),
-  )
+  outcomeOf({}, { ...DEFAULT_INVOCATION, basePath: fixtureProject(project) })
 
 const optionsOrThrow = (outcome: ReadOutcome): Options.StrykerOptions => {
   if (Result.isFailure(outcome.result)) {
@@ -177,6 +170,39 @@ Feature('Configuring a Stryker run from a module config file')
           ),
           Then('the run takes its settings from that module')((s, expect) => expect(s.seen.high).toEqual(row.high)),
         ),
+    )
+
+    scenario(
+      'A run reads configuration from its base path rather than the process folder',
+      Gherkin.Do.pipe(
+        Given(
+          'a configured project, a relative config path in it, and a project with no config beside a process folder with one',
+        )(
+          'read',
+          () =>
+            Effect.map(
+              Effect.zipWith(
+                Effect.zip(
+                  outcomeOf({}, { ...DEFAULT_INVOCATION, basePath: fixtureProject('ts-project') }),
+                  outcomeOf(
+                    { configFile: 'stryker.config.ts' },
+                    { ...DEFAULT_INVOCATION, basePath: fixtureProject('ts-project') },
+                  ),
+                ),
+                outcomeOf({}, { ...DEFAULT_INVOCATION, basePath: fixtureProject('not-a-config') }),
+                (configured, unconfigured) => ({ configured, unconfigured }),
+              ),
+              ({ configured: [discovered, explicit], unconfigured }) => ({
+                discoveredHigh: optionsOrThrow(discovered).thresholds.high,
+                explicitHigh: optionsOrThrow(explicit).thresholds.high,
+                unconfiguredHigh: optionsOrThrow(unconfigured).thresholds.high,
+              }),
+            ),
+        ),
+        Then('each run uses only its base path')((s, expect) =>
+          expect(s.read).toEqual({ discoveredHigh: 91, explicitHigh: 91, unconfiguredHigh: 80 })
+        ),
+      ),
     )
 
     scenario(
@@ -532,6 +558,7 @@ Feature('Configuring a Stryker run from a module config file')
             outcomeOf({ configFile: fixtureFile('factory-config', 'stryker.config.ts') }, {
               command: 'run',
               mode: 'machine',
+              basePath: CONFIG_FIXTURES,
             }),
         ),
         When('the run reads its configuration for machine-readable output')(

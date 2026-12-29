@@ -9,6 +9,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import * as Predicate from 'effect/Predicate'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
@@ -115,8 +116,13 @@ const resolveSurvivorsRunOptions = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissi
   function*(input: {
     readonly cliOptions: Options.PartialStrykerOptions
     readonly mode: OutputMode.OutputMode
+    readonly basePath: string
   }) {
-    return yield* readConfig(input.cliOptions, { command: 'run', mode: input.mode })
+    return yield* readConfig(input.cliOptions, {
+      command: 'run',
+      mode: input.mode,
+      basePath: input.basePath,
+    })
   },
 )
 
@@ -162,10 +168,15 @@ const readSourceFile = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissionReadSource
 const SOURCE_HASH_CONCURRENCY = 24
 
 const currentSourceHashesFor = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissionHashSources.name)(
-  function*(files: readonly string[]) {
+  function*(basePath: string, files: readonly string[]) {
+    const path = yield* Path.Path
     const pairs = yield* Effect.forEach(
       files,
-      (file) => Effect.map(readSourceFile(file), (content): readonly [string, string] => [file, hashContent(content)]),
+      (file) =>
+        Effect.map(
+          readSourceFile(path.resolve(basePath, file)),
+          (content): readonly [string, string] => [file, hashContent(content)],
+        ),
       { concurrency: SOURCE_HASH_CONCURRENCY },
     )
     return Object.fromEntries(pairs)
@@ -227,10 +238,15 @@ const survivorsRawOf = (input: {
 
 const readSurvivorsAdmission = Effect.fn(SpanTaxonomy.Spans.survivorsAdmissionGather.name)(
   function*(input: SurvivorsAdmissionInput) {
-    const resolvedOptions = yield* resolveSurvivorsRunOptions({ cliOptions: input.cliOptions, mode: input.mode })
-    const priorReportPath = priorReportPathOf(resolvedOptions)
+    const path = yield* Path.Path
+    const resolvedOptions = yield* resolveSurvivorsRunOptions({
+      cliOptions: input.cliOptions,
+      mode: input.mode,
+      basePath: input.basePath,
+    })
+    const priorReportPath = path.resolve(input.basePath, priorReportPathOf(resolvedOptions))
     const read = yield* readPriorReport(priorReportPath)
-    const sourceContentHashes = yield* currentSourceHashesFor(priorReportFileKeys(read.raw))
+    const sourceContentHashes = yield* currentSourceHashesFor(input.basePath, priorReportFileKeys(read.raw))
     const raw = yield* survivorsRawOf({
       read,
       resolvedOptions,

@@ -6,20 +6,9 @@ import * as Option from 'effect/Option'
 export const projectsOf = (projects: ReadonlyArray<string> | undefined): ReadonlyArray<string> =>
   Option.getOrElse(Option.filter(Option.fromUndefinedOr(projects), Arr.isReadonlyArrayNonEmpty), () => ['.'])
 
-const inProjectDirectory = <A, E, R>(directory: string, body: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-  Effect.suspend(() => {
-    const previous = globalThis.process.cwd()
-    return Effect.acquireUseRelease(
-      Effect.sync(() => globalThis.process.chdir(directory)),
-      () => body,
-      () => Effect.sync(() => globalThis.process.chdir(previous)),
-    )
-  })
-
 /**
- * Runs `body` once per `--projects` entry, one at a time, with the process
- * working directory switched to that entry, because config discovery reads
- * the working directory. No entries means the working directory alone.
+ * Runs `body` once per `--projects` entry, one at a time. No entries means the
+ * project root alone.
  */
 export const forEachProjectDirectory: {
   <A, E, R>(
@@ -33,6 +22,6 @@ export const forEachProjectDirectory: {
   projects: ReadonlyArray<string> | undefined,
   body: (directory: string) => Effect.Effect<A, E, R>,
 ): Effect.Effect<ReadonlyArray<A>, E, R> =>
-  Effect.forEach(projectsOf(projects), (directory) => inProjectDirectory(directory, body(directory)), {
+  Effect.forEach(projectsOf(projects), (directory) => body(directory), {
     concurrency: 1,
   }))

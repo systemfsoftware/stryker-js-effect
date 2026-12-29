@@ -5,6 +5,7 @@ import type { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import * as S from 'effect/Schema'
 
 import { relativeNormalizedFileName } from '../modules/files.js'
@@ -39,8 +40,9 @@ const DEFAULT_PRIOR_REPORT = 'reports/mutation/mutation.json'
 const resolveRerunOptions = Effect.fnUntraced(function*(input: {
   readonly cliOptions: Options.PartialStrykerOptions
   readonly mode: OutputMode.OutputMode
+  readonly basePath: string
 }) {
-  return yield* readConfig(input.cliOptions, { command: 'run', mode: input.mode })
+  return yield* readConfig(input.cliOptions, { command: 'run', mode: input.mode, basePath: input.basePath })
 })
 
 const priorReportText = Effect.fnUntraced(function*(priorReportPath: string) {
@@ -72,8 +74,13 @@ const priorMutantsOf = (text: string, basePath: string): ReadonlyArray<typeof Pr
   })
 
 const readMutantRerun = Effect.fnUntraced(function*(input: MutantRerunInput) {
-  const resolvedOptions = yield* resolveRerunOptions({ cliOptions: input.cliOptions, mode: input.mode })
-  const priorReportPath = DEFAULT_PRIOR_REPORT
+  const path = yield* Path.Path
+  const resolvedOptions = yield* resolveRerunOptions({
+    cliOptions: input.cliOptions,
+    mode: input.mode,
+    basePath: input.basePath,
+  })
+  const priorReportPath = path.resolve(input.basePath, DEFAULT_PRIOR_REPORT)
   const text = yield* priorReportText(priorReportPath)
   return {
     ids: [...input.ids],

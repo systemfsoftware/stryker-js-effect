@@ -22,6 +22,7 @@ export type { ValidationSchemaDocument } from '../modules/configuration.js'
 export interface ConfigInvocation {
   readonly command: 'run' | 'merge'
   readonly mode: OutputMode.OutputMode
+  readonly basePath: string
 }
 
 export interface LoadedConfig {
@@ -67,7 +68,11 @@ export const readLoadConfig = Effect.fn(SpanTaxonomy.Spans.configLoad.name)(func
     mode: input.invocation.mode,
     isDryRun: input.cliOptions['dryRunOnly'] === true,
   })
-  const loaded = yield* readConfigDocument({ cliOptions: input.cliOptions, configEnv })
+  const loaded = yield* readConfigDocument({
+    cliOptions: input.cliOptions,
+    configEnv,
+    basePath: input.invocation.basePath,
+  })
   const command: typeof LoadConfigCommand.Encoded = {
     _tag: 'LoadConfigCommand',
     document: loaded.document,

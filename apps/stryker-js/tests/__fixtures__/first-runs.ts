@@ -47,22 +47,10 @@ const beforeMutationTesting = (events: ReadonlyArray<RunEvent.RunEvent>): Readon
   return entered === -1 ? events : events.slice(0, entered)
 }
 
-const withChdir = <A, E, R>(directory: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const previous = globalThis.process.cwd()
-      globalThis.process.chdir(directory)
-      return previous
-    }),
-    () => effect,
-    (previous) => Effect.sync(() => globalThis.process.chdir(previous)),
-  )
-
 const runCompileProject = (
   name: string,
   project: string,
   cliOptions: Options.PartialStrykerOptions,
-  configured: boolean,
 ): Effect.Effect<typeof BakedCompileFirstRunMeta.Type, never, never> =>
   Effect.gen(function*() {
     const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
@@ -70,10 +58,9 @@ const runCompileProject = (
       Layer.provide(Engine.RunEnvironment.layerStage(compileEnvironment(project), queue), Engine.nodePlatformLayer),
       Engine.nodePlatformLayer,
     )
-    const run = Engine.mutationTestCell
+    const exit = yield* Engine.mutationTestCell
       .run({ cliOptions, targetMutatePatterns: undefined })
       .pipe(Effect.provide(runLayer), Effect.scoped, Effect.exit)
-    const exit = yield* configured ? withChdir(project, run) : run
     const failure = Exit.match(exit, {
       onFailure: (cause) => cause,
       onSuccess: () => undefined,
@@ -102,7 +89,6 @@ const bakeCompileProject = (
   name: string,
   build: (project: string) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>,
   cliOptions: (project: string) => Options.PartialStrykerOptions,
-  configured: boolean,
 ): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
@@ -111,7 +97,7 @@ const bakeCompileProject = (
     yield* fs.remove(project, { recursive: true, force: true })
     yield* copyTemplateInto('compile-error-reuse/base', project)
     yield* build(project)
-    const meta = yield* runCompileProject(name, project, cliOptions(project), configured)
+    const meta = yield* runCompileProject(name, project, cliOptions(project))
     const reportPath = path.join(project, 'reports', 'main.json')
     if (!(yield* fs.exists(reportPath))) {
       return yield* Effect.die(
@@ -138,7 +124,7 @@ const defaultRunCliOptions = (project: string): Options.PartialStrykerOptions =>
 const bakeCompileErrorFirstRuns = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  yield* bakeCompileProject(COMPILE_BAKED_NAMES.default, () => Effect.void, defaultRunCliOptions, false)
+  yield* bakeCompileProject(COMPILE_BAKED_NAMES.default, () => Effect.void, defaultRunCliOptions)
   yield* bakeCompileProject(
     COMPILE_BAKED_NAMES.extends,
     (project) =>
@@ -147,14 +133,12 @@ const bakeCompileErrorFirstRuns = Effect.gen(function*() {
         ['tsconfig.json', COMPILE_EXTENDS_TSCONFIG_SOURCE],
       ]),
     defaultRunCliOptions,
-    false,
   )
   yield* bakeCompileProject(
     COMPILE_BAKED_NAMES.configured,
     (project) =>
       fs.writeFileString(path.join(project, 'stryker.config.mjs'), compileConfigSourceOf(project)).pipe(Effect.orDie),
     () => ({}),
-    true,
   )
   yield* bakeCompileProject(
     COMPILE_BAKED_NAMES.twoModule,
@@ -170,7 +154,6 @@ const bakeCompileErrorFirstRuns = Effect.gen(function*() {
           )
       }),
     () => ({}),
-    true,
   )
 }).pipe(Effect.orDie)
 
