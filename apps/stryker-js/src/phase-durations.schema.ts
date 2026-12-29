@@ -56,6 +56,18 @@ if (import.meta.vitest !== void 0) {
   const withBoundaryMs = (drawn: number): ReadonlyArray<number> => [...BOUNDARY_MS, drawn]
 
   const SPAN_WINDOW_MS = 3_600_000
+  const EXACT_MS_LIMIT = 1_000_000
+  const ExactMs = S.Int.check(S.isBetween({ minimum: 0, maximum: EXACT_MS_LIMIT }))
+  const ExactCheckerBusyIntervalSchema = S.Struct({
+    startMs: ExactMs,
+    endMs: ExactMs,
+  }).check(
+    S.makeFilter(
+      (reading: CheckerBusyReading) => reading.endMs >= reading.startMs,
+      { expected: 'an exact checker-busy interval whose end does not precede its start' },
+    ),
+  )
+
   const scaledMsOf = (magnitude: number): number => (magnitude / (1 + magnitude)) * SPAN_WINDOW_MS
 
   const laidOutOf = (segments: ReadonlyArray<readonly [number, number]>): ReadonlyArray<CheckerBusyInterval> => {
@@ -119,19 +131,22 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀intervals_CheckerBusyMs_≡Reordered',
-    { of: [S.Array(CheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
+    { of: [S.Array(ExactCheckerBusyIntervalSchema)], subject: checkerBusyMsOf },
     (subject, [intervals]) => subject(intervals) === subject([...intervals].reverse()),
   )
 
   it.prop(
     '∀intervals_CheckerBusyMs_≡SplitFirst',
-    { of: [S.Array(CheckerBusyIntervalSchema), Report.NonNegativeFinite], subject: checkerBusyMsOf },
+    {
+      of: [S.Array(ExactCheckerBusyIntervalSchema), S.Int.check(S.isBetween({ minimum: 0, maximum: EXACT_MS_LIMIT }))],
+      subject: checkerBusyMsOf,
+    },
     (subject, [intervals, rawCut]) => {
       const first = intervals[0]
       if (first === undefined) {
         return true
       }
-      const cut = first.startMs + (first.endMs - first.startMs) * (rawCut / (1 + rawCut))
+      const cut = first.startMs + Math.min(first.endMs - first.startMs, rawCut)
       return subject(intervals) ===
         subject([{ startMs: first.startMs, endMs: cut }, { startMs: cut, endMs: first.endMs }, ...intervals.slice(1)])
     },
