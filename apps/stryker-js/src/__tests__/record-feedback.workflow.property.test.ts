@@ -11,7 +11,10 @@ import { FeedbackRecorded, recordFeedback, RecordFeedbackCommand } from '../Feed
 const commandArb = Arbitrary.schema(RecordFeedbackCommand)
 
 const decidedOf = (subject: typeof recordFeedback, command: RecordFeedbackCommand) =>
-  Result.getOrThrow(subject(command))
+  Result.match(subject(command), {
+    onFailure: () => undefined as never,
+    onSuccess: (decision) => decision,
+  })
 
 describe('recordFeedback', () => {
   it.prop(

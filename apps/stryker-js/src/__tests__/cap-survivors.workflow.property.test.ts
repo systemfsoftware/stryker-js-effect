@@ -7,6 +7,12 @@ import * as Result from 'effect/Result'
 import { capSurvivors, CapSurvivorsCommand, type CapSurvivorsDecision } from '../cap-survivors.workflow.js'
 import { SurfacingCaps, SurvivorRef } from '../surfacing.schema.js'
 
+const decidedOf = (result: Result.Result<CapSurvivorsDecision, never>): CapSurvivorsDecision =>
+  Result.match(result, {
+    onFailure: () => undefined as never,
+    onSuccess: (decision) => decision,
+  })
+
 const partsOf = (
   decision: CapSurvivorsDecision,
 ): { readonly surfaced: ReadonlyArray<SurvivorRef>; readonly capped: ReadonlyArray<SurvivorRef> } =>
@@ -42,7 +48,7 @@ describe('capSurvivors', () => {
       },
     },
     (subject, [command]) => {
-      const parts = partsOf(subject(command).pipe(Result.getOrThrow))
+      const parts = partsOf(decidedOf(subject(command)))
       const kept = Arr.appendAll(parts.surfaced, parts.capped)
       const keptIds = Arr.dedupe(sortedIdsOf(kept))
       return (
@@ -65,8 +71,8 @@ describe('capSurvivors', () => {
     },
     (subject, [command]) => {
       const reversed = CapSurvivorsCommand.make({ caps: command.caps, survivors: Arr.reverse(command.survivors) })
-      const left = partsOf(subject(command).pipe(Result.getOrThrow))
-      const right = partsOf(subject(reversed).pipe(Result.getOrThrow))
+      const left = partsOf(decidedOf(subject(command)))
+      const right = partsOf(decidedOf(subject(reversed)))
       return idTextOf(left.surfaced) === idTextOf(right.surfaced) && idTextOf(left.capped) === idTextOf(right.capped)
     },
   )
@@ -88,7 +94,7 @@ describe('capSurvivors', () => {
         ),
         caps: command.caps,
       })
-      const parts = partsOf(subject(collapsed).pipe(Result.getOrThrow))
+      const parts = partsOf(decidedOf(subject(collapsed)))
       const distinct = Arr.length(Arr.dedupe(sortedIdsOf(collapsed.survivors)))
       const expected = Math.min(distinct, collapsed.caps.perLine, collapsed.caps.perFile)
       return (

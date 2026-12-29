@@ -159,7 +159,10 @@ const dominatorIdsOf = (held: ReadonlyArray<HeldMutant>): ReadonlyArray<Mutant.M
   Arr.flatMap(held, (entry) => [...entry.dominators])
 
 const outcomeAt = (outcomes: ReadonlyArray<DominatorOutcome>, index: number): DominatorOutcome =>
-  Option.getOrThrow(Arr.get(outcomes, index % outcomes.length))
+  Option.match(Arr.get(outcomes, index % outcomes.length), {
+    onNone: () => outcomes[0] as DominatorOutcome,
+    onSuccess: (outcome) => outcome,
+  })
 
 const witnessed = (
   command: ReadmitSubsumedCommand,

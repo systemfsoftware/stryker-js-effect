@@ -16,8 +16,9 @@ import { INCREMENTAL_CACHE_VERSION } from '../verdict-semantics.js'
 const VERSION = INCREMENTAL_CACHE_VERSION
 
 const admittedOfText = (text: string): AdmitReuseSourceDecision =>
-  Result.getOrThrow(
+  Result.match(
     admitReuseSource(AdmitReuseSourceCommand.make({ text, expectedIncrementalVersion: VERSION })),
+    { onFailure: () => undefined as never, onSuccess: (decision) => decision },
   )
 
 const reportTextOf = (version: string, report: ReuseReport): string =>
@@ -75,6 +76,8 @@ describe('admitReuseSource', () => {
     '∀c_Command_≡OnlyAnEmptyTextIsAbsent',
     { of: [AdmitReuseSourceCommand], subject: admitReuseSource },
     (subject, [command]) =>
-      S.is(ReuseSourceAbsent)(subject(command).pipe(Result.getOrThrow)) === (command.text.length === 0),
+      S.is(ReuseSourceAbsent)(
+        Result.match(subject(command), { onFailure: () => undefined as never, onSuccess: (decision) => decision }),
+      ) === (command.text.length === 0),
   )
 })

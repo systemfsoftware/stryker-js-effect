@@ -91,7 +91,11 @@ const withBaseline = (
 ): SelectAnnotationsCommand =>
   SelectAnnotationsCommand.make({ report: command.report, survivors: command.survivors, baseline })
 
-const decisionOf = (subject: Subject, command: SelectAnnotationsCommand) => subject(command).pipe(Result.getOrThrow)
+const decisionOf = (subject: Subject, command: SelectAnnotationsCommand) =>
+  Result.match(subject(command), {
+    onFailure: () => undefined as never,
+    onSuccess: (decision) => decision,
+  })
 
 const annotationsOf = (subject: Subject, command: SelectAnnotationsCommand): ReadonlyArray<SurvivorAnnotation> =>
   Match.value(decisionOf(subject, command)).pipe(

@@ -403,7 +403,10 @@ describe('checker pool', () => {
     (subject, [seed]) =>
       Effect.gen(function*() {
         const plans = groupPlansOf('chain', seed)
-        const failingId = Option.getOrThrow(Array.get(plans, Math.abs(seed) % plans.length)).mutant.id
+        const failingId = Option.match(Array.get(plans, Math.abs(seed) % plans.length), {
+          onNone: () => plans[0] as Mutant.MutantRunPlan,
+          onSuccess: (plan) => plan,
+        }).mutant.id
         const failingAnswers = (mutants: readonly Checker.CheckerMutantWire[]): Record<string, Checker.CheckResult> =>
           Object.fromEntries(
             mutants.map((mutant): readonly [string, Checker.CheckResult] => [

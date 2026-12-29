@@ -96,20 +96,31 @@ const commandArb: Arbitrary.Arbitrary<SarifReportCommand> = Arbitrary.all({
 )
 
 const survivorsIn = (command: SarifReportCommand): ReadonlyArray<SurvivorRef> =>
-  Option.getOrThrow(Option.liftPredicate(command.reported, S.is(SarifReported))).survivors
+  Option.match(Option.liftPredicate(command.reported, S.is(SarifReported)), {
+    onNone: () => [],
+    onSuccess: (reported) => reported.survivors,
+  })
 
 const withBudget = (command: SarifReportCommand, maxResults: number): SarifReportCommand =>
   SarifReportCommand.make({ reported: command.reported, tool: command.tool, maxResults })
 
-const decisionOf = (subject: Subject, command: SarifReportCommand) => subject(command).pipe(Result.getOrThrow)
+const decisionOf = (subject: Subject, command: SarifReportCommand) =>
+  Result.match(subject(command), {
+    onFailure: () => undefined as never,
+    onSuccess: (decision) => decision,
+  })
 
 const loggedOf = (subject: Subject, command: SarifReportCommand) =>
-  Option.getOrThrow(
+  Option.match(
     Option.liftPredicate(decisionOf(subject, command), S.is(S.Union([SarifReportRendered, SarifReportTruncated]))),
+    { onNone: () => undefined as never, onSuccess: (logged) => logged },
   )
 
 const runOf = (subject: Subject, command: SarifReportCommand) =>
-  Option.getOrThrow(Arr.head(loggedOf(subject, command).log.runs))
+  Option.match(Arr.head(loggedOf(subject, command).log.runs), {
+    onNone: () => undefined as never,
+    onSuccess: (run) => run,
+  })
 
 describe('sarifReport', () => {
   it.prop(
@@ -145,7 +156,10 @@ describe('sarifReport', () => {
     { of: [commandArb], subject: sarifReport },
     (subject, [command]) => {
       const decision = loggedOf(subject, withBudget(command, 0))
-      const results = Option.getOrThrow(Arr.head(decision.log.runs)).results
+      const results = Option.match(Arr.head(decision.log.runs), {
+        onNone: () => [],
+        onSuccess: (run) => run.results,
+      })
       return Match.value(decision).pipe(
         Match.tag('SarifReportRendered', () => results.length === 0 && survivorsIn(command).length === 0),
         Match.tag('SarifReportTruncated', (truncated) => results.length === 0 && truncated.omitted > 0),

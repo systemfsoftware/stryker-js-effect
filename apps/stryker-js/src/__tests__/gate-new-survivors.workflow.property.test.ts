@@ -37,8 +37,12 @@ describe('gateNewSurvivors', () => {
         baselineFile: command.baselineFile,
         updateBaseline: true,
       })
-      const cleared = Result.getOrThrow(subject(updating))
+      const cleared = Result.match(subject(updating), {
+        onFailure: () => undefined,
+        onSuccess: (value) => value,
+      })
       return (
+        cleared !== undefined &&
         cleared.baseline !== null &&
         idTextOf(cleared.baseline.survivors) === idTextOf(survivorIdsOf(command.entries))
       )
