@@ -1169,14 +1169,15 @@ layer(platformLayer)('the released contract documents bound what the workspace m
       package: failure.package,
       version: failure.version,
       next: failure.next,
-    }).toEqual({
+      reason: failure.reason,
+    }).toMatchObject({
       tag: row.tag,
       code: row.code,
       package: CLI_CONTRACT,
       version: row.version,
       next: row.next,
+      reason: expect.stringMatching(row.reason),
     })
-    yield* expect(failure.reason).toMatch(row.reason)
   })
 
   it('Should_KeepEveryReleasedGround_When_ContractDocumentsAreCommitted', function*({ expect }) {
@@ -1226,8 +1227,10 @@ layer(platformLayer)('the released contract documents bound what the workspace m
         }),
       }
     }).pipe(Effect.ensuring(removeRepository(root)))
-    yield* expect(picked.baseline).toEqual(picked.rootCommit)
-    yield* expect(picked.rootCommit).toMatch(/^[0-9a-f]{40}$/)
+    yield* expect(picked).toEqual({
+      baseline: picked.rootCommit,
+      rootCommit: expect.stringMatching(/^[0-9a-f]{40}$/),
+    })
   })
 
   it.each(roundTripRows)('$name', function*(row, { expect }) {
@@ -1266,15 +1269,15 @@ layer(platformLayer)('the released contract documents bound what the workspace m
         onFailure: (failures) => failures.flatMap((failure) => renderFailure(failure).split('\n')),
         onSuccess: () => [],
       })).pipe(Effect.ensuring(removeRepository(root)))
-    yield* expect(rendered.slice(0, 3)).toEqual([
+    yield* expect(rendered).toEqual([
       'error[CONTRACT-VERSION]: the version main declares is unavailable',
       '  code: main-baseline-unavailable',
       `  ref: ${MAIN_REF}`,
+      expect.stringMatching(
+        /^ {2}reason: git merge-base origin\/main HEAD failed \(.+\), so the version main declares cannot be read$/,
+      ),
+      '  next: git fetch origin main',
     ])
-    yield* expect(rendered[3]).toMatch(
-      /^ {2}reason: git merge-base origin\/main HEAD failed \(.+\), so the version main declares cannot be read$/,
-    )
-    yield* expect(rendered.slice(4)).toEqual(['  next: git fetch origin main'])
   })
 
   it('Should_IgnoreListedChangeset_When_ComputingPendingIntents', function*({ expect }) {

@@ -82,21 +82,63 @@ const failures: string[] = []
 
 const WORKFLOW_EXEMPTIONS_FILE = 'oxlint-workflow-property-exemptions.ts'
 
-const mainWorkflowExemptions = async (): Promise<ReadonlyArray<string> | undefined> => {
-  const out = await new Deno.Command('git', {
-    args: ['show', `origin/main:${WORKFLOW_EXEMPTIONS_FILE}`],
+type MainWorkflowExemptions =
+  | { readonly kind: 'present'; readonly paths: ReadonlyArray<string> }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'error'; readonly message: string }
+
+const mainWorkflowExemptions = async (): Promise<MainWorkflowExemptions> => {
+  const fetch = await new Deno.Command('git', {
+    args: ['fetch', '--depth=1', 'origin', 'main'],
     cwd: root,
     stdout: 'piped',
     stderr: 'piped',
   }).output()
-  if (out.code !== 0) return undefined
+  if (fetch.code !== 0) {
+    return {
+      kind: 'error',
+      message: `could not fetch main to check ${WORKFLOW_EXEMPTIONS_FILE}; run git fetch --depth=1 origin main (${
+        decoder.decode(fetch.stderr).trim()
+      })`,
+    }
+  }
+  const tree = await new Deno.Command('git', {
+    args: ['ls-tree', '--name-only', 'FETCH_HEAD', '--', WORKFLOW_EXEMPTIONS_FILE],
+    cwd: root,
+    stdout: 'piped',
+    stderr: 'piped',
+  }).output()
+  if (tree.code !== 0) {
+    return {
+      kind: 'error',
+      message: `could not inspect main for ${WORKFLOW_EXEMPTIONS_FILE}; run git fetch --depth=1 origin main (${
+        decoder.decode(tree.stderr).trim()
+      })`,
+    }
+  }
+  if (decoder.decode(tree.stdout).trim() === '') return { kind: 'missing' }
+  const out = await new Deno.Command('git', {
+    args: ['show', `FETCH_HEAD:${WORKFLOW_EXEMPTIONS_FILE}`],
+    cwd: root,
+    stdout: 'piped',
+    stderr: 'piped',
+  }).output()
+  if (out.code !== 0) {
+    return {
+      kind: 'error',
+      message: `could not read ${WORKFLOW_EXEMPTIONS_FILE} from main; run git fetch --depth=1 origin main (${
+        decoder.decode(out.stderr).trim()
+      })`,
+    }
+  }
   const source = decoder.decode(out.stdout)
-  return [...source.matchAll(/'([^']+\.test\.ts)'/g)].map((match) => match[1]!)
+  return { kind: 'present', paths: [...source.matchAll(/'([^']+\.test\.ts)'/g)].map((match) => match[1]!) }
 }
 
 const checkWorkflowExemptions = async (): Promise<readonly string[]> => {
   const main = await mainWorkflowExemptions()
   const found: string[] = []
+  if (main.kind === 'error') found.push(main.message)
   for (const path of workflowPropertyRuleExemptions) {
     const exists = await Deno.stat(`${root}/${path}`).then(() => true, () => false)
     if (!exists) {
@@ -104,9 +146,9 @@ const checkWorkflowExemptions = async (): Promise<readonly string[]> => {
         `${path} is on the workflow rule exemption list but no longer exists; delete its line from ${WORKFLOW_EXEMPTIONS_FILE}`,
       )
     }
-    if (main !== undefined && !main.includes(path)) {
+    if (main.kind === 'present' && !main.paths.includes(path)) {
       found.push(
-        `${path} is on the workflow rule exemption list but not on origin/main's copy; draw only the workflow's command, or make it a plain unit test`,
+        `${path} is on the workflow rule exemption list but not on main's copy; draw only the workflow's command, or make it a plain unit test`,
       )
     }
   }
