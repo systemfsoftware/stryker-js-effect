@@ -3,32 +3,118 @@ import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { describe, it } from '@systemfsoftware/vitest'
 import * as Array from 'effect/Array'
 import * as Effect from 'effect/Effect'
+import * as Hex from 'effect/encoding/Hex'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
+import * as Pool from 'effect/Pool'
 import * as S from 'effect/Schema'
+import type * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
 import {
+  type CheckerPool,
   type CheckerPoolHandle,
   type CheckerSlot,
   checkPlans,
   checkPlansStream,
   makeCheckerPoolHandle,
 } from '../Checker/checker-pool.handle.js'
-import {
-  breachVerdictOf,
-  checkerServiceOf,
-  checkerSlotOf,
-  checkerSlotPoolOf,
-  groupPlansOf,
-  holds,
-  idOf,
-  passedAnswers,
-  runPlanOf,
-  singletonGroups,
-  stageErrorShapeOf,
-  withPhaseClock,
-} from './checker-pool.helpers.js'
+import type { CheckerCrash, CheckerResourceService } from '../Checker/Checker.handle.js'
+import { StageError } from '../Run.schema.js'
+import { PhaseClock } from '../run/phase-clock.service.js'
+
+const holds = (conditions: readonly boolean[]) => conditions.every((condition) => condition)
+
+const withPhaseClock = <A, E>(effect: Effect.Effect<A, E, PhaseClock>): Effect.Effect<A, E> =>
+  effect.pipe(Effect.provide(PhaseClock.layer(0)))
+
+const idOf = (seed: string): Mutant.MutantId => Mutant.MutantId.make(Hex.encode(seed).padEnd(16, '0').slice(0, 16))
+
+const runPlanOf = (id: string, line: number): Mutant.MutantRunPlan => {
+  const mutant = Mutant.Mutant.make({
+    id: idOf(id),
+    fileName: Mutant.CanonicalFileName.make(`src/${id}.ts`),
+    mutatorName: Mutant.MutatorName.make(`Mutator${id}`),
+    replacement: '',
+    location: { start: { line, column: 1 }, end: { line, column: 2 } },
+  })
+  return {
+    plan: 'Run',
+    mutant,
+    netTime: 0,
+    runOptions: {
+      timeout: 0,
+      disableBail: false,
+      activeMutant: mutant,
+      sandboxFileName: `src/${id}.ts`,
+      mutantActivation: 'runtime',
+      reloadEnvironment: false,
+    },
+  }
+}
+
+const passedAnswers = (mutants: readonly Checker.CheckerMutantWire[]): Record<string, Checker.CheckResult> =>
+  Object.fromEntries(
+    mutants.map((mutant): readonly [string, Checker.CheckResult] => [mutant.id, { status: 'passed' }]),
+  )
+
+const singletonGroups = (mutants: readonly Checker.CheckerMutantWire[]): readonly (readonly string[])[] =>
+  mutants.map((mutant) => [mutant.id])
+
+const UNUSED_DIGEST = Checker.ProgramDigest.make('0'.repeat(64))
+
+const checkerServiceOf = (handlers: {
+  readonly group: CheckerResourceService['group']
+  readonly check: CheckerResourceService['check']
+}): CheckerResourceService => ({
+  group: handlers.group,
+  check: handlers.check,
+  digest: () => Effect.succeed(UNUSED_DIGEST),
+})
+
+const checkerSlotOf = (checkerName: string, checker: CheckerResourceService): CheckerSlot => [{
+  checkerName,
+  checker,
+}]
+
+const checkerSlotPoolOf = <R>(
+  size: number,
+  acquire: Effect.Effect<CheckerSlot, StageError | CheckerCrash, R>,
+): Effect.Effect<CheckerPool, never, R | Scope.Scope> =>
+  Pool.make<CheckerSlot, StageError | CheckerCrash, R>({
+    acquire,
+    size,
+  })
+
+const causeTagOf = (stageError: StageError): string =>
+  Option.match(
+    Option.flatMap(Option.fromNullishOr(stageError.cause), S.decodeUnknownOption(S.Struct({ _tag: S.String }))),
+    { onNone: () => 'none', onSome: (decoded) => decoded._tag },
+  )
+
+const stageErrorShapeOf = (error: StageError | CheckerCrash) =>
+  Match.value(error).pipe(
+    Match.tag('StageError', (stageError) => ({
+      tag: stageError._tag,
+      stage: stageError.stage,
+      cause: causeTagOf(stageError),
+    })),
+    Match.orElse((crash) => ({ tag: crash._tag, stage: 'none', cause: 'none' })),
+  )
+
+const breachVerdictOf = (
+  observed: { readonly tag: string; readonly stage: string; readonly cause: string },
+  breachTag: string,
+) => holds([observed.tag === 'StageError', observed.stage === 'mutationTest', observed.cause === breachTag])
+
+function groupPlansOf(prefix: string, seed: number): readonly Mutant.MutantRunPlan[] {
+  const count = 2 + Math.abs(seed) % 4
+  const plans: Mutant.MutantRunPlan[] = []
+  for (let index = 0; index < count; index += 1) {
+    plans.push(runPlanOf(`${prefix}${index}`, index + 1))
+  }
+  return plans
+}
 
 describe('checker pool verdicts', () => {
   it.effect.prop(
