@@ -16,9 +16,8 @@ export default defineConfig({
     hookTimeout: SETUP_TIMEOUT_MS,
     teardownTimeout: 30_000,
     fileParallelism: true,
-    // Two Vitest workers, each running its CLI with --concurrency 2, keep the
-    // suite's process product at about four on a four-core CI runner.
-    minWorkers: 2,
+    // At most two Vitest workers, each running its CLI with --concurrency 2,
+    // keep the suite's process product at about four on a four-core CI runner.
     maxWorkers: 2,
     coverage: {
       enabled: true,
