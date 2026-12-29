@@ -17,11 +17,19 @@
   "overrides": [
     {
       "files": [
-        "apps/stryker-js/src/__tests__/**/*.test.ts",
+        "apps/stryker-js/src/**/__tests__/**/*.test.ts",
         "apps/stryker-js/tests/**/*.test.ts"
       ],
       "rules": {
         "boundary-violation": "off"
+      }
+    },
+    {
+      "files": [
+        "**/stryker.config.ts"
+      ],
+      "rules": {
+        "package-cycle": "off"
       }
     }
   ],
