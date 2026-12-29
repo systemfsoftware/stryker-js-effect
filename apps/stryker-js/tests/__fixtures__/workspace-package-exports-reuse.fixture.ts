@@ -89,7 +89,9 @@ export const reuseOf = (stdout: string): Option.Option<RunEvent.ReuseReported> =
     Arr.findFirst((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event)),
   )
 
-export const spawnRun = (root: string): Effect.Effect<RunOutcome, never, ChildProcessSpawner.ChildProcessSpawner> =>
+const spawnRunWithStderr = (
+  root: string,
+): Effect.Effect<RunOutcome & { readonly stderr: string }, never, ChildProcessSpawner.ChildProcessSpawner> =>
   Effect.scoped(
     Effect.gen(function*() {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -104,11 +106,20 @@ export const spawnRun = (root: string): Effect.Effect<RunOutcome, never, ChildPr
         }),
       )
       const stdout = yield* Effect.forkScoped(handle.stdout.pipe(Stream.decodeText, Stream.mkString))
-      yield* Effect.forkScoped(handle.stderr.pipe(Stream.runDrain))
+      const stderr = yield* Effect.forkScoped(handle.stderr.pipe(Stream.decodeText, Stream.mkString))
       const exitCode = yield* handle.exitCode
-      return { exitCode: Number(exitCode), reuse: reuseOf(yield* Fiber.join(stdout)) }
+      return {
+        exitCode: Number(exitCode),
+        reuse: reuseOf(yield* Fiber.join(stdout)),
+        stderr: yield* Fiber.join(stderr),
+      }
     }),
   ).pipe(Effect.orDie)
+
+export const spawnRun = (root: string): Effect.Effect<RunOutcome, never, ChildProcessSpawner.ChildProcessSpawner> =>
+  spawnRunWithStderr(root).pipe(
+    Effect.map(({ exitCode, reuse }) => ({ exitCode, reuse })),
+  )
 
 export const countsOf = (reuse: Option.Option<RunEvent.ReuseReported>): ReuseCounts =>
   Option.match(reuse, {
@@ -309,6 +320,7 @@ export const readBakedWorkspaceFirst = (
 
 export const bakeWorkspaceFirstRuns = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   yield* Effect.forEach(
     WORKSPACE_BAKED_KEYS,
     (key) =>
@@ -317,7 +329,20 @@ export const bakeWorkspaceFirstRuns = Effect.gen(function*() {
         const project = firstRunProjectPath(name)
         yield* copyTemplateInto('workspace-package-exports-reuse/base', project)
         yield* writeWorkspaceVariant(project, key)
-        const first = yield* spawnRun(project)
+        const first = yield* spawnRunWithStderr(project)
+        if (first.exitCode !== 0) {
+          return yield* Effect.die(
+            new Error(
+              `prepared workspace variant ${key} failed with exit code ${first.exitCode}: ${first.stderr}`,
+            ),
+          )
+        }
+        const reportPath = path.join(project, 'reports', 'stryker-incremental.json')
+        if (!(yield* fs.exists(reportPath))) {
+          return yield* Effect.die(
+            new Error(`prepared workspace variant ${key} wrote no incremental report at ${reportPath}`),
+          )
+        }
         const meta = {
           exitCode: first.exitCode,
           reuseJson: Option.match(first.reuse, {

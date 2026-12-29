@@ -2,7 +2,7 @@ import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { type Options } from '@systemfsoftware/stryker-js-plugin-interface'
-import type * as Cause from 'effect/Cause'
+import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
@@ -82,12 +82,27 @@ const coveringFilesOf = (report: ReusableReport, mutantId: string): ReadonlySet<
       .map(([testId]) => fileOfCoverageKey(testId)),
   )
 
-export interface RunObservation {
-  readonly exitSuccess: boolean
+interface ObservationBase {
   readonly events: ReadonlyArray<RunEvent.RunEvent>
   readonly reuse: RunEvent.ReuseReported | undefined
   readonly verdict: RunEvent.VerdictReached | undefined
   readonly mutants: readonly RecordedMutant[]
+}
+
+export interface PreparedRunObservation extends ObservationBase {
+  readonly incrementalText: string
+}
+
+export interface RunObservation extends ObservationBase {
+  readonly exitSuccess: boolean
+  readonly incrementalText: Option.Option<string>
+}
+
+interface RunAttempt {
+  readonly exit: Exit.Exit<Engine.MutationTestDone, Engine.StageError>
+  readonly events: ReadonlyArray<RunEvent.RunEvent>
+  readonly reuse: RunEvent.ReuseReported | undefined
+  readonly verdict: RunEvent.VerdictReached | undefined
   readonly incrementalText: Option.Option<string>
 }
 
@@ -132,10 +147,10 @@ export const removeFixture = (root: string): Effect.Effect<void, never, never> =
     filePorts,
   )
 
-const runOnce = (
+const attemptRun = (
   root: string,
   options: Options.PartialStrykerOptions,
-): Effect.Effect<RunObservation, never, never> =>
+): Effect.Effect<RunAttempt, never, never> =>
   Effect.gen(function*() {
     const path = yield* Path.Path
     const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
@@ -156,15 +171,50 @@ const runOnce = (
     const incrementalText = yield* readIncrementalText(path.join(root, 'reports', 'main.json'))
     const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
     const verdict = events.find((event): event is RunEvent.VerdictReached => S.is(RunEvent.VerdictReached)(event))
-    return {
-      exitSuccess: Exit.isSuccess(exit),
-      events,
-      reuse,
-      verdict,
-      mutants: Option.match(incrementalText, { onNone: (): readonly RecordedMutant[] => [], onSome: mutantsOf }),
-      incrementalText,
-    }
+    return { exit, events, reuse, verdict, incrementalText }
   }).pipe(Effect.provide(filePorts), Effect.orDie)
+
+const observationOf = (attempt: RunAttempt): RunObservation => ({
+  exitSuccess: Exit.isSuccess(attempt.exit),
+  events: attempt.events,
+  reuse: attempt.reuse,
+  verdict: attempt.verdict,
+  mutants: Option.match(attempt.incrementalText, { onNone: (): readonly RecordedMutant[] => [], onSome: mutantsOf }),
+  incrementalText: attempt.incrementalText,
+})
+
+const runOnce = (
+  root: string,
+  options: Options.PartialStrykerOptions,
+): Effect.Effect<RunObservation, never, never> => attemptRun(root, options).pipe(Effect.map(observationOf))
+
+const preparedRunOf = (
+  key: IncrementalVariantKey,
+  root: string,
+  options: Options.PartialStrykerOptions,
+): Effect.Effect<PreparedRunObservation, never, never> =>
+  attemptRun(root, options).pipe(
+    Effect.flatMap((attempt) => {
+      const failure = Exit.match(attempt.exit, {
+        onFailure: (cause) => cause,
+        onSuccess: () => undefined,
+      })
+      if (failure !== undefined) {
+        return Effect.die(new Error(`prepared incremental variant ${key} failed: ${Cause.pretty(failure)}`))
+      }
+      return Option.match(attempt.incrementalText, {
+        onNone: () => Effect.die(new Error(`prepared incremental variant ${key} wrote no incremental report`)),
+        onSome: (incrementalText) =>
+          Effect.succeed({
+            events: attempt.events,
+            reuse: attempt.reuse,
+            verdict: attempt.verdict,
+            mutants: mutantsOf(incrementalText),
+            incrementalText,
+          }),
+      })
+    }),
+  )
 
 const optionsOf = (
   root: string,
@@ -516,7 +566,7 @@ const survivedAfterKilled = (
 ): boolean => [...secondStatuses].some(([id, status]) => status === 'Survived' && firstStatuses.get(id) === 'Killed')
 
 export interface ReuseVariation {
-  readonly first: RunObservation
+  readonly first: PreparedRunObservation
   readonly second: RunObservation
 }
 
@@ -528,11 +578,16 @@ export const NEW_TEST_MEASURED = {
   noVerdictRegressed: true,
 }
 
-const requiredIncrementalText = (observation: RunObservation, what: string): string =>
-  Option.getOrThrowWith(
-    observation.incrementalText,
-    () => new Error(`the ${what} run produced no incremental report`),
-  )
+const requiredIncrementalText = (
+  observation: RunObservation | PreparedRunObservation,
+  what: string,
+): string =>
+  typeof observation.incrementalText === 'string'
+    ? observation.incrementalText
+    : Option.getOrThrowWith(
+      observation.incrementalText,
+      () => new Error(`the ${what} run produced no incremental report`),
+    )
 
 export const newTestOutcomeOf = (variation: ReuseVariation) => {
   const report = reusableReportOf(requiredIncrementalText(variation.second, 'second'))
@@ -698,7 +753,6 @@ export const INCREMENTAL_VARIANTS = {
 export type IncrementalVariantKey = keyof typeof INCREMENTAL_VARIANTS
 
 const BakedIncrementalMeta = S.Struct({
-  exitSuccess: S.Boolean,
   eventsJson: S.String,
 })
 
@@ -710,7 +764,7 @@ const eventsJsonOf = S.encodeEffect(RunEventsJson)
 
 export const readBakedIncrementalFirstRun = (
   key: IncrementalVariantKey,
-): Effect.Effect<{ readonly root: string; readonly first: RunObservation }, never, never> =>
+): Effect.Effect<{ readonly root: string; readonly first: PreparedRunObservation }, never, never> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -718,18 +772,17 @@ export const readBakedIncrementalFirstRun = (
     const root = yield* copyFirstRunProject(name)
     const metaText = yield* fs.readFileString(firstRunMetaPath(name)).pipe(Effect.orDie)
     const meta = yield* S.decodeEffect(S.fromJsonString(BakedIncrementalMeta))(metaText).pipe(Effect.orDie)
-    const incrementalText = yield* readIncrementalText(path.join(root, 'reports', 'main.json'))
+    const incrementalText = yield* fs.readFileString(path.join(root, 'reports', 'main.json')).pipe(Effect.orDie)
     const events = yield* S.decodeEffect(RunEventsJson)(meta.eventsJson).pipe(Effect.orDie)
     const reuse = events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event))
     const verdict = events.find((event): event is RunEvent.VerdictReached => S.is(RunEvent.VerdictReached)(event))
     return {
       root,
       first: {
-        exitSuccess: meta.exitSuccess,
         events,
         reuse,
         verdict,
-        mutants: Option.match(incrementalText, { onNone: (): readonly RecordedMutant[] => [], onSome: mutantsOf }),
+        mutants: mutantsOf(incrementalText),
         incrementalText,
       },
     }
@@ -750,12 +803,9 @@ export const bakeIncrementalFirstRuns = Effect.gen(function*() {
         yield* copyTemplateInto(variant.base, root)
         yield* writeFilesTo(root, variant.files)
         const options = variant.options(root)
-        const first = yield* runOnce(root, options)
+        const first = yield* preparedRunOf(key, root, options)
         const eventsJson = yield* eventsJsonOf(first.events)
-        const metaText = yield* S.encodeEffect(S.fromJsonString(BakedIncrementalMeta))({
-          exitSuccess: first.exitSuccess,
-          eventsJson,
-        })
+        const metaText = yield* S.encodeEffect(S.fromJsonString(BakedIncrementalMeta))({ eventsJson })
         yield* fs.writeFileString(firstRunMetaPath(name), metaText)
       }),
     { concurrency: 3, discard: true },

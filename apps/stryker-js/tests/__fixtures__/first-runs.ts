@@ -1,7 +1,7 @@
 import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import type { Options } from '@systemfsoftware/stryker-js-plugin-interface'
-import type * as Cause from 'effect/Cause'
+import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
@@ -59,6 +59,7 @@ const withChdir = <A, E, R>(directory: string, effect: Effect.Effect<A, E, R>): 
   )
 
 const runCompileProject = (
+  name: string,
   project: string,
   cliOptions: Options.PartialStrykerOptions,
   configured: boolean,
@@ -73,6 +74,13 @@ const runCompileProject = (
       .run({ cliOptions, targetMutatePatterns: undefined })
       .pipe(Effect.provide(runLayer), Effect.scoped, Effect.exit)
     const exit = yield* configured ? withChdir(project, run) : run
+    const failure = Exit.match(exit, {
+      onFailure: (cause) => cause,
+      onSuccess: () => undefined,
+    })
+    if (failure !== undefined) {
+      return yield* Effect.die(new Error(`prepared compile-error variant ${name} failed: ${Cause.pretty(failure)}`))
+    }
     const events = [
       ...(yield* Queue.end(queue).pipe(
         Effect.andThen(Queue.takeAll(queue)),
@@ -84,7 +92,6 @@ const runCompileProject = (
       ? null
       : yield* S.encodeEffect(S.fromJsonString(RunEvent.ReuseReported))(reuse)
     return {
-      exitSuccess: Exit.isSuccess(exit),
       reuseJson,
       testRunnerStartups: startupsOf(events, 'testRunner'),
       dryRunTestRunners: startupsOf(beforeMutationTesting(events), 'testRunner'),
@@ -99,11 +106,18 @@ const bakeCompileProject = (
 ): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const project = firstRunProjectPath(name)
     yield* fs.remove(project, { recursive: true, force: true })
     yield* copyTemplateInto('compile-error-reuse/base', project)
     yield* build(project)
-    const meta = yield* runCompileProject(project, cliOptions(project), configured)
+    const meta = yield* runCompileProject(name, project, cliOptions(project), configured)
+    const reportPath = path.join(project, 'reports', 'main.json')
+    if (!(yield* fs.exists(reportPath))) {
+      return yield* Effect.die(
+        new Error(`prepared compile-error variant ${name} wrote no incremental report at ${reportPath}`),
+      )
+    }
     const metaText = yield* S.encodeEffect(S.fromJsonString(BakedCompileFirstRunMeta))(meta)
     yield* fs.writeFileString(firstRunMetaPath(name), metaText)
   }).pipe(Effect.orDie)

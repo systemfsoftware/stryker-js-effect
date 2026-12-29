@@ -374,14 +374,14 @@ const executePlan = (workspace: Workspace): Effect.Effect<PlanObservation, never
   )
 
 interface TwoRuns {
-  readonly first: ReuseObservation
+  readonly first: Omit<ReuseObservation, 'exitSuccess'>
   readonly second: ReuseObservation
 }
 
 const bakedFirstObservation = (
   workspace: Workspace,
   name = workspace.bakedName ?? COMPILE_BAKED_NAMES.default,
-): Effect.Effect<ReuseObservation, never, never> =>
+): Effect.Effect<Omit<ReuseObservation, 'exitSuccess'>, never, never> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const metaText = yield* fs.readFileString(firstRunMetaPath(name))
@@ -393,7 +393,6 @@ const bakedFirstObservation = (
       Effect.orDie,
     )
     return {
-      exitSuccess: meta.exitSuccess,
       reuse,
       mutants: rowsOf(incrementalText),
       incrementalText,

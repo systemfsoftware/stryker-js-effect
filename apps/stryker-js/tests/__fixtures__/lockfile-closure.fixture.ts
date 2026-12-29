@@ -2,7 +2,7 @@ import { Engine } from '@systemfsoftware/stryker-js'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import { type Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
-import type * as Cause from 'effect/Cause'
+import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
@@ -194,7 +194,17 @@ const optionsOf = (project: string): Options.PartialStrykerOptions => ({
   incrementalFile: `${project}/reports/main.json`,
 })
 
-export const runOf = (project: string): Effect.Effect<RunOutcome, never, never> =>
+const runAttemptOf = (
+  project: string,
+): Effect.Effect<
+  {
+    readonly exit: Exit.Exit<Engine.MutationTestDone, Engine.StageError>
+    readonly reuse: RunEvent.ReuseReported | undefined
+    readonly fallbacks: ReadonlyArray<string>
+  },
+  never,
+  never
+> =>
   Effect.gen(function*() {
     const logs: Array<string> = []
     const queue = yield* Queue.bounded<RunEvent.RunEvent, Cause.Done>(RunEvent.RunEvent.QUEUE_BOUND)
@@ -213,11 +223,20 @@ export const runOf = (project: string): Effect.Effect<RunOutcome, never, never> 
       )),
     ]
     return {
-      completed: Exit.isSuccess(exit),
+      exit,
       reuse: events.find((event): event is RunEvent.ReuseReported => S.is(RunEvent.ReuseReported)(event)),
       fallbacks: fallbackReasonsOf(logs),
     }
   })
+
+export const runOf = (project: string): Effect.Effect<RunOutcome, never, never> =>
+  runAttemptOf(project).pipe(
+    Effect.map((attempt) => ({
+      completed: Exit.isSuccess(attempt.exit),
+      reuse: attempt.reuse,
+      fallbacks: attempt.fallbacks,
+    })),
+  )
 
 const stagedRunsOf = <A>(
   workspace: Workspace,
@@ -315,15 +334,19 @@ const beforeWorkspaceOf = (
 }
 
 const BakedProjectsMeta = S.Struct({
-  projects: S.Record(S.String, S.Struct({ completed: S.Boolean, fallbacks: S.Array(S.String) })),
+  projects: S.Record(S.String, S.Struct({ fallbacks: S.Array(S.String) })),
 })
+
+interface BakedFirstRun {
+  readonly fallbacks: ReadonlyArray<string>
+}
 
 const firstRunName = (group: LockfileBakedGroup): string => `lockfile-closure-${group}`
 
 export const readBakedLockfileFirst = (
   group: LockfileBakedGroup,
 ): Effect.Effect<
-  { readonly root: string; readonly first: Readonly<Record<string, FirstRun>> },
+  { readonly root: string; readonly first: Readonly<Record<string, BakedFirstRun>> },
   never,
   FileSystem.FileSystem | Path.Path
 > =>
@@ -353,7 +376,7 @@ const secondRunOutcomesOfBaked = (
         return [
           project,
           {
-            completed: (earlier?.completed ?? false) && later.completed,
+            completed: later.completed,
             second: secondRunOf(later.reuse),
             fallbacks: Arr.dedupe([...(earlier?.fallbacks ?? []), ...later.fallbacks]),
           },
@@ -395,6 +418,7 @@ export const lockfileFirstRuns = (
 
 export const bakeLockfileFirstRuns = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   yield* Effect.forEach(
     Object.entries(LOCKFILE_BAKED_GROUPS) as ReadonlyArray<
       [LockfileBakedGroup, { readonly projects: ReadonlyArray<string> }]
@@ -409,12 +433,37 @@ export const bakeLockfileFirstRuns = Effect.gen(function*() {
           ...before,
           ...Object.fromEntries(projects.map((project) => [`${project}/src/math.ts`, SOURCE])),
         })
-        const first = yield* Effect.forEach(projects, (project) => runOf(`${root}/${project}`))
+        const first = yield* Effect.forEach(projects, (project) => {
+          const projectRoot = path.join(root, project)
+          return runAttemptOf(projectRoot).pipe(
+            Effect.flatMap((attempt) => {
+              const failure = Exit.match(attempt.exit, {
+                onFailure: (cause) => cause,
+                onSuccess: () => undefined,
+              })
+              if (failure !== undefined) {
+                return Effect.die(
+                  new Error(
+                    `prepared lockfile variant ${group} project ${project} failed: ${Cause.pretty(failure)}`,
+                  ),
+                )
+              }
+              return Effect.gen(function*() {
+                const reportPath = path.join(projectRoot, 'reports', 'main.json')
+                if (!(yield* fs.exists(reportPath))) {
+                  return yield* Effect.die(
+                    new Error(
+                      `prepared lockfile variant ${group} project ${project} wrote no incremental report at ${reportPath}`,
+                    ),
+                  )
+                }
+                return { fallbacks: Arr.dedupe(attempt.fallbacks) }
+              })
+            }),
+          )
+        })
         const outcomes = Object.fromEntries(
-          Arr.zipWith(projects, first, (project, run) => [
-            project,
-            { completed: run.completed, fallbacks: Arr.dedupe(run.fallbacks) },
-          ]),
+          Arr.zipWith(projects, first, (project, run) => [project, { fallbacks: run.fallbacks }]),
         )
         const metaText = yield* S.encodeEffect(S.fromJsonString(BakedProjectsMeta))({ projects: outcomes })
         yield* fs.writeFileString(firstRunMetaPath(name), metaText)

@@ -229,6 +229,7 @@ export const readBakedStreamFirst = (
 
 export const bakeProgressStreamFirstRuns = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   yield* Effect.forEach(
     STREAM_BAKED_KEYS,
     (key) =>
@@ -239,6 +240,19 @@ export const bakeProgressStreamFirstRuns = Effect.gen(function*() {
         yield* copyTemplateInto('progress-stream-file/base', project)
         yield* writeFilesTo(project, [[CONFIG_FILE, variant.config]])
         const first = yield* invoke(project, variant.args, variant.mode)
+        if (first.exitCode !== 0) {
+          return yield* Effect.die(
+            new Error(
+              `prepared progress-stream variant ${key} failed with exit code ${first.exitCode}: ${first.stderr}`,
+            ),
+          )
+        }
+        const reportPath = path.join(project, 'out', 'incremental.json')
+        if (!(yield* fs.exists(reportPath))) {
+          return yield* Effect.die(
+            new Error(`prepared progress-stream variant ${key} wrote no incremental report at ${reportPath}`),
+          )
+        }
         const metaText = yield* S.encodeEffect(S.fromJsonString(BakedInvocationMeta))({
           exitCode: first.exitCode,
           defaultStreamPresent: first.defaultStreamPresent,

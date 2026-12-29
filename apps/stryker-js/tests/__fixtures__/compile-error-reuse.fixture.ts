@@ -69,7 +69,6 @@ export const COMPILE_BAKED_NAMES = {
 } as const
 
 export const BakedCompileFirstRunMeta = S.Struct({
-  exitSuccess: S.Boolean,
   reuseJson: S.NullOr(S.String),
   testRunnerStartups: S.Finite,
   dryRunTestRunners: S.Finite,

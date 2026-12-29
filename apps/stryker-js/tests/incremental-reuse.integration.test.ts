@@ -26,6 +26,7 @@ import {
   mutantIdsInReport,
   NEW_TEST_MEASURED,
   newTestOutcomeOf,
+  type PreparedRunObservation,
   readBakedIncrementalFirstRun,
   type RecordedMutant,
   removeFixture,
@@ -51,22 +52,22 @@ import { type ReusableReport, reusableReportOf } from './__fixtures__/reusable-r
 const Feature = makeFeature({ it })
 
 interface FirstSecond {
-  readonly first: RunObservation
+  readonly first: PreparedRunObservation
   readonly second: RunObservation
 }
 
 interface FirstAfter {
-  readonly first: RunObservation
+  readonly first: PreparedRunObservation
   readonly after: RunObservation
 }
 
 interface FirstAfterAddedTest {
-  readonly first: RunObservation
+  readonly first: PreparedRunObservation
   readonly afterAddedTest: RunObservation
 }
 
 interface FirstAfterUnrelated {
-  readonly first: RunObservation
+  readonly first: PreparedRunObservation
   readonly afterUnrelatedEdit: RunObservation
 }
 
@@ -88,15 +89,23 @@ const vmOptionsOf = (root: string, extras?: Partial<Options.PartialStrykerOption
 
 const runOnce = (root: string, options: Options.PartialStrykerOptions) => runIncrementalProject({ root, options })
 
-const incrementalTextOf = (observation: RunObservation, what: string): string =>
-  Option.getOrThrowWith(
-    observation.incrementalText,
-    () => new Error(`the ${what} run produced no incremental report`),
-  )
+const incrementalTextOf = (
+  observation: RunObservation | PreparedRunObservation,
+  what: string,
+): string =>
+  typeof observation.incrementalText === 'string'
+    ? observation.incrementalText
+    : Option.getOrThrowWith(
+      observation.incrementalText,
+      () => new Error(`the ${what} run produced no incremental report`),
+    )
 
 const withBaked = <A>(
   key: IncrementalVariantKey,
-  use: (root: string, first: RunObservation) => Effect.Effect<A, PlatformError, FileSystem.FileSystem | Path.Path>,
+  use: (
+    root: string,
+    first: PreparedRunObservation,
+  ) => Effect.Effect<A, PlatformError, FileSystem.FileSystem | Path.Path>,
 ): Effect.Effect<A, never, never> =>
   Effect.gen(function*() {
     const { root, first } = yield* readBakedIncrementalFirstRun(key)
@@ -653,7 +662,7 @@ Feature('Content-keyed reuse across incremental reports')
             reuse?.refused.timeoutUnreproduced,
           ].reduce<number>((total, count) => total + (count ?? 0), 0)
           return expect({
-            runSucceeded: s.fixture.first.exitSuccess,
+            runSucceeded: s.fixture.second.exitSuccess,
             secondRunSucceeded: s.fixture.second.exitSuccess,
             plannedNonZero: mutantIds.length > 0,
             bothOutcomesPresent: expectedReused.length > 0 && expectedRefused.length > 0,
@@ -694,7 +703,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the second run measures the discovered test and reaches its verdicts')((s, expect) =>
           expect({
-            runSucceeded: s.fixture.first.exitSuccess && s.fixture.second.exitSuccess,
+            runSucceeded: s.fixture.second.exitSuccess,
             measured: newTestOutcomeOf(s.fixture),
           }).toEqual({ runSucceeded: true, measured: NEW_TEST_MEASURED })
         ),
@@ -719,7 +728,7 @@ Feature('Content-keyed reuse across incremental reports')
         ),
         Then('the second run measures the discovered test and reaches its verdicts')((s, expect) =>
           expect({
-            runSucceeded: s.fixture.first.exitSuccess && s.fixture.second.exitSuccess,
+            runSucceeded: s.fixture.second.exitSuccess,
             measured: newTestOutcomeOf(s.fixture),
           }).toEqual({ runSucceeded: true, measured: NEW_TEST_MEASURED })
         ),
@@ -769,7 +778,7 @@ Feature('Content-keyed reuse across incremental reports')
             const reachingReused = reusedIdsOf(s.fixture.afterReachingEdit)
             const reachingStatuses = statusMapOf(s.fixture.afterReachingEdit.mutants)
             return expect({
-              runSucceeded: [s.fixture.first, s.fixture.afterUnrelatedEdit, s.fixture.afterReachingEdit]
+              runSucceeded: [s.fixture.afterUnrelatedEdit, s.fixture.afterReachingEdit]
                 .every((observation) => observation.exitSuccess),
               leftStaticMutantsPositive: leftStaticIds.length > 0,
               keptOnUnreachedEdit: leftStaticIds.length > 0 &&
@@ -827,8 +836,7 @@ Feature('Content-keyed reuse across incremental reports')
             const reusedAfterUnrelatedEdit = reusedIdsOf(s.fixture.afterUnrelatedEdit)
             const statusesAfterUnrelatedEdit = statusMapOf(s.fixture.afterUnrelatedEdit.mutants)
             return expect({
-              runSucceeded: s.fixture.first.exitSuccess &&
-                s.fixture.afterUnrelatedEdit.exitSuccess,
+              runSucceeded: s.fixture.afterUnrelatedEdit.exitSuccess,
               leftStaticMutantsPositive: leftStaticIds.length > 0,
               reranOnUnrelatedEdit: leftStaticIds.length > 0 &&
                 leftStaticIds.every((id) =>
@@ -880,7 +888,7 @@ Feature('Content-keyed reuse across incremental reports')
       const firstStatuses = statusMapOf(variation.first.mutants)
       const secondStatuses = statusMapOf(variation.second.mutants)
       return {
-        runSucceeded: variation.first.exitSuccess && variation.second.exitSuccess,
+        runSucceeded: variation.second.exitSuccess,
         leftMutantsPositive: leftIds.length > 0,
         kept: leftIds.length > 0 &&
           leftIds.every((id) => reusedIds.has(id) && secondStatuses.get(id) === firstStatuses.get(id)),
