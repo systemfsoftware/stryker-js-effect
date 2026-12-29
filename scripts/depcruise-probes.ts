@@ -73,14 +73,9 @@ const probes: readonly Probe[] = [
     specifier: '../../stryker-js-instrumenter/src/mod',
   },
   {
-    rule: 'e2e-reaches-no-stryker-implementation',
-    dir: 'test/e2e/tests',
-    specifier: '@systemfsoftware/stryker-js',
-  },
-  {
-    rule: 'e2e-reaches-no-stryker-implementation',
-    dir: 'test/e2e-core/src',
-    specifier: '@systemfsoftware/stryker-js',
+    rule: 'integration-reaches-no-stryker-implementation',
+    dir: 'test/integration/tests',
+    specifier: '../../../packages/stryker-js/src/mod',
   },
   {
     rule: 'ignorer-kit-root-reaches-no-parser',

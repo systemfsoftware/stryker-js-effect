@@ -12,5 +12,5 @@
       "repositoryUrl": "`\"git+https://github.com/systemfsoftware/stryker-js-effect.git\"`"
     }
   },
-  "ignore": ["repos/**", "**/testResources/**", "**/__fixtures__/**"]
+  "ignore": ["repos/**", "**/testResources/**", "**/__fixtures__/**", "test/fixtures/*/**"]
 }

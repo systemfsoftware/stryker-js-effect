@@ -19,6 +19,7 @@ const htmlReporterClientBundle = resolvePath('mutation-testing-elements/dist/mut
 
 const shared = {
   format: 'esm' as const,
+  sourcemap: true,
   tsconfig: './tsconfig.build.json',
   define: { 'import.meta.vitest': 'undefined' },
 }
