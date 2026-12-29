@@ -1,5 +1,5 @@
 import * as S from 'effect/Schema'
-import { SyntaxKind } from 'typescript/unstable/ast'
+import { SyntaxKind } from 'typescript/ast'
 
 export const ListedLink = S.Literals([
   'parenthesized',

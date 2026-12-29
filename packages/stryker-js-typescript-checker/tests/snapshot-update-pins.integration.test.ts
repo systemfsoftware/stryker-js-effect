@@ -4,9 +4,9 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import type * as Scope from 'effect/Scope'
-import type { SourceFile } from 'typescript/unstable/ast'
-import { API, DiagnosticCategory, type Project, type Snapshot } from 'typescript/unstable/async'
-import { createVirtualFileSystem, type FileSystem } from 'typescript/unstable/fs'
+import type { SourceFile } from 'typescript/ast'
+import { API, DiagnosticCategory, type Project, type Snapshot } from 'typescript/async'
+import { type FileSystemCallbacks, type FileSystemEntries, serverFS } from 'typescript/fs'
 
 const Feature = makeFeature({ it })
 
@@ -31,7 +31,10 @@ const FIRST_BROKEN = 'export const first: number = "one"\n'
 
 const projectOf = (snapshot: Snapshot): Effect.Effect<Project> =>
   Effect.orDie(
-    Effect.fromOption(Option.fromUndefinedOr(snapshot.getProject(TSCONFIG_FILE)), () => 'tsgo opened no project'),
+    Effect.fromOption(
+      Option.fromUndefinedOr(snapshot.getConfiguredProject(TSCONFIG_FILE)),
+      () => 'tsgo opened no project',
+    ),
   )
 
 const sourceFileOf = (snapshot: Snapshot, fileName: string): Effect.Effect<SourceFile> =>
@@ -58,15 +61,79 @@ const errorCountOf = (snapshot: Snapshot, fileName: string): Effect.Effect<numbe
 const closeApi = (api: API): Effect.Effect<void> =>
   Effect.tryPromise(() => api.close()).pipe(Effect.timeoutOption('1 second'), Effect.ignore)
 
-const withApi = <A>(fs: FileSystem, use: (api: API) => Effect.Effect<A>): Effect.Effect<A, never, Scope.Scope> =>
+const withApi = <A>(
+  fs: FileSystemCallbacks,
+  use: (api: API) => Effect.Effect<A>,
+): Effect.Effect<A, never, Scope.Scope> =>
   Effect.acquireRelease(Effect.sync(() => new API({ fs })), closeApi).pipe(Effect.flatMap(use))
 
-const virtualProject = (): FileSystem =>
-  createVirtualFileSystem({
-    [TSCONFIG_FILE]: TSCONFIG_SOURCE,
-    [FIRST_FILE]: FIRST_SOURCE,
-    [SECOND_FILE]: SECOND_SOURCE,
-  })
+const normalizeFileName = (fileName: string): string => fileName.replace(/\\/g, '/')
+
+interface VirtualProject {
+  readonly fs: FileSystemCallbacks
+  readonly writeFile: (fileName: string, content: string) => void
+}
+
+const addDirectory = (directories: Set<string>, directory: string): void => {
+  let current = directory
+  while (current.length > 0) {
+    directories.add(current)
+    const slash = current.lastIndexOf('/')
+    if (slash <= 0) break
+    current = current.slice(0, slash)
+  }
+}
+
+const virtualProject = (): VirtualProject => {
+  const files = new Map<string, string>([
+    [TSCONFIG_FILE, TSCONFIG_SOURCE],
+    [FIRST_FILE, FIRST_SOURCE],
+    [SECOND_FILE, SECOND_SOURCE],
+  ])
+  const writeFile = (fileName: string, content: string): void => {
+    files.set(normalizeFileName(fileName), content)
+  }
+  const directorySet = (): Set<string> => {
+    const found = new Set<string>(['/'])
+    for (const fileName of files.keys()) {
+      const slash = fileName.lastIndexOf('/')
+      if (slash > 0) addDirectory(found, fileName.slice(0, slash))
+    }
+    return found
+  }
+  const entriesOf = (directoryName: string): FileSystemEntries => {
+    const directory = normalizeFileName(directoryName)
+    const prefix = directory === '/' ? '/' : `${directory}/`
+    const childFiles: string[] = []
+    const childDirectories = new Set<string>()
+    for (const fileName of files.keys()) {
+      if (!fileName.startsWith(prefix)) continue
+      const rest = fileName.slice(prefix.length)
+      const slash = rest.indexOf('/')
+      if (slash === -1) childFiles.push(rest)
+      else childDirectories.add(rest.slice(0, slash))
+    }
+    return { files: childFiles, directories: [...childDirectories], symlinks: undefined }
+  }
+  return {
+    writeFile,
+    fs: {
+      readFile: (fileName) => files.get(normalizeFileName(fileName)) ?? serverFS.useOS,
+      fileExists: (fileName) => files.has(normalizeFileName(fileName)),
+      directoryExists: (directoryName) => directorySet().has(normalizeFileName(directoryName)),
+      getAccessibleEntries: (directoryName) =>
+        directorySet().has(normalizeFileName(directoryName))
+          ? entriesOf(directoryName)
+          : { files: [], directories: [], symlinks: undefined },
+      realpath: serverFS.identity,
+      stat: serverFS.fakeStat,
+      writeFile,
+      removeFile: (fileName) => {
+        files.delete(normalizeFileName(fileName))
+      },
+    },
+  }
+}
 
 Feature('Pinning the tsgo snapshot-update contract the checker rounds rest on', { timeout: 120_000 })
   .live('real tsgo API servers spawned over an in-memory file system')
@@ -79,18 +146,18 @@ Feature('Pinning the tsgo snapshot-update contract the checker rounds rest on', 
           'observed',
           () =>
             Effect.gen(function*() {
-              const fs = virtualProject()
-              return yield* withApi(fs, (api) =>
+              const project = virtualProject()
+              return yield* withApi(project.fs, (api) =>
                 Effect.gen(function*() {
-                  const opened = yield* Effect.promise(() => api.updateSnapshot({ openProjects: [TSCONFIG_FILE] }))
+                  const opened = yield* Effect.promise(() => api.createSnapshot({ openProjects: [TSCONFIG_FILE] }))
                   const beforeFirst = yield* textOf(opened, FIRST_FILE)
                   const beforeSecond = yield* textOf(opened, SECOND_FILE)
-                  fs.writeFile?.(FIRST_FILE, FIRST_EDITED)
-                  fs.writeFile?.(SECOND_FILE, SECOND_EDITED)
+                  project.writeFile(FIRST_FILE, FIRST_EDITED)
+                  project.writeFile(SECOND_FILE, SECOND_EDITED)
                   const updated = yield* Effect.promise(() =>
-                    api.updateSnapshot({
+                    opened.update({
                       openProjects: [TSCONFIG_FILE],
-                      fileChanges: { changed: [FIRST_FILE, SECOND_FILE] },
+                      fileNotifications: { changed: [FIRST_FILE, SECOND_FILE] },
                     })
                   )
                   const afterFirst = yield* textOf(updated, FIRST_FILE)
@@ -117,19 +184,25 @@ Feature('Pinning the tsgo snapshot-update contract the checker rounds rest on', 
           'observed',
           () =>
             Effect.gen(function*() {
-              const fs = virtualProject()
-              return yield* withApi(fs, (api) =>
+              const project = virtualProject()
+              return yield* withApi(project.fs, (api) =>
                 Effect.gen(function*() {
-                  const opened = yield* Effect.promise(() => api.updateSnapshot({ openProjects: [TSCONFIG_FILE] }))
+                  const opened = yield* Effect.promise(() => api.createSnapshot({ openProjects: [TSCONFIG_FILE] }))
                   const validErrors = yield* errorCountOf(opened, FIRST_FILE)
-                  fs.writeFile?.(FIRST_FILE, FIRST_BROKEN)
+                  project.writeFile(FIRST_FILE, FIRST_BROKEN)
                   const broken = yield* Effect.promise(() =>
-                    api.updateSnapshot({ openProjects: [TSCONFIG_FILE], fileChanges: { changed: [FIRST_FILE] } })
+                    opened.update({
+                      openProjects: [TSCONFIG_FILE],
+                      fileNotifications: { changed: [FIRST_FILE] },
+                    })
                   )
                   const brokenErrors = yield* errorCountOf(broken, FIRST_FILE)
-                  fs.writeFile?.(FIRST_FILE, FIRST_SOURCE)
+                  project.writeFile(FIRST_FILE, FIRST_SOURCE)
                   const restored = yield* Effect.promise(() =>
-                    api.updateSnapshot({ openProjects: [TSCONFIG_FILE], fileChanges: { changed: [FIRST_FILE] } })
+                    broken.update({
+                      openProjects: [TSCONFIG_FILE],
+                      fileNotifications: { changed: [FIRST_FILE] },
+                    })
                   )
                   const restoredErrors = yield* errorCountOf(restored, FIRST_FILE)
                   return { validErrors, brokenErrors, restoredErrors }
