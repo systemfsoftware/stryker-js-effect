@@ -5,7 +5,6 @@ import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import type * as FileSystem from 'effect/FileSystem'
 import type * as Path from 'effect/Path'
-import * as Pool from 'effect/Pool'
 import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import type * as Scope from 'effect/Scope'
 
@@ -21,7 +20,7 @@ import {
 import { WorkerReports } from '../modules/reporting.js'
 import { PhaseClock } from '../modules/reporting.js'
 import { WorkerLauncher } from '../modules/workers.js'
-import { type CheckerPool, isCheckerCrash } from './checker-pool.handle.js'
+import { type CheckerPool, isCheckerCrash, makeCheckerPool } from './checker-pool.handle.js'
 import { scoped as checkerScoped } from './Checker.blueprint.js'
 
 export const TypeId = Symbol.for('~systemfsoftware/stryker-js/CheckerPoolBlueprint')
@@ -60,8 +59,9 @@ const acquire = Effect.fnUntraced(function*(spec: CheckerPoolSpec) {
     onFalse: () =>
       Effect.andThen(
         phaseClock.markCheckersConfigured,
-        Pool.makeWithStrategy({
-          acquire: Effect.forEach(spec.options.checkers, (checker) =>
+        makeCheckerPool(
+          spec.size,
+          Effect.forEach(spec.options.checkers, (checker) =>
             Effect.gen(function*() {
               const resolved = yield* checkerWorkerSpawnOf(
                 spec.loadedPlugins,
@@ -78,14 +78,7 @@ const acquire = Effect.fnUntraced(function*(spec: CheckerPoolSpec) {
               yield* reports.report('checker', endedAt - startedAt)
               return { checkerName: resolved.name, checker: service }
             })),
-          min: 0,
-          max: spec.size,
-          strategy: {
-            run: () => Effect.void,
-            onAcquire: () => Effect.void,
-            reclaim: () => Effect.undefined,
-          },
-        }),
+        ),
       ),
   })
 })

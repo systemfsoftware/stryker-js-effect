@@ -37,6 +37,21 @@ export type CheckerSlot = { readonly checkerName: string; readonly checker: Chec
 
 export type CheckerPool = Pool.Pool<CheckerSlot, StageError | CheckerCrash>
 
+export const makeCheckerPool = <R>(
+  size: number,
+  acquire: Effect.Effect<CheckerSlot, StageError | CheckerCrash, R>,
+): Effect.Effect<CheckerPool, never, R | Scope.Scope> =>
+  Pool.makeWithStrategy({
+    acquire,
+    min: 0,
+    max: size,
+    strategy: {
+      run: () => Effect.void,
+      onAcquire: () => Effect.void,
+      reclaim: () => Effect.undefined,
+    },
+  })
+
 export interface CheckedPlans<Passed extends Mutant.MutantRunPlan = Mutant.MutantRunPlan> {
   readonly passedPlans: readonly Passed[]
   readonly failedChecks: readonly (readonly [Mutant.MutantRunPlan, Checker.FailedCheckResult])[]

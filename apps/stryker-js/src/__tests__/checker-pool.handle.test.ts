@@ -4,7 +4,6 @@ import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
-import * as Pool from 'effect/Pool'
 import * as Ref from 'effect/Ref'
 import type * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
@@ -15,6 +14,7 @@ import {
   checkPlans,
   checkPlansStream,
   inOwnScope,
+  makeCheckerPool,
   makeCheckerPoolHandle,
 } from '../Checker/checker-pool.handle.js'
 import type { CheckerCrash, CheckerResourceService } from '../Checker/Checker.handle.js'
@@ -79,11 +79,7 @@ const checkerSlotOf = (checkerName: string, checker: CheckerResourceService): Ch
 const checkerSlotPoolOf = <R>(
   size: number,
   acquire: Effect.Effect<CheckerSlot, StageError | CheckerCrash, R>,
-): Effect.Effect<CheckerPool, never, R | Scope.Scope> =>
-  Pool.make<CheckerSlot, StageError | CheckerCrash, R>({
-    acquire,
-    size,
-  })
+): Effect.Effect<CheckerPool, never, R | Scope.Scope> => makeCheckerPool(size, acquire)
 
 const fanOutOf = (poolSize: number, plans: readonly Mutant.MutantRunPlan[]) =>
   Effect.gen(function*() {
