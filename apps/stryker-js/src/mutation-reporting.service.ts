@@ -1113,6 +1113,10 @@ if (import.meta.vitest !== void 0) {
     {
       of: [Mutant, S.Literals(['equivalent-to-original: tce', 'duplicate-at-site: tce'])],
       subject: reportTceIgnoredForLaw,
+      cover: {
+        equivalent: [(_mutant, reason) => reason === 'equivalent-to-original: tce', 0.05],
+        duplicate: [(_mutant, reason) => reason === 'duplicate-at-site: tce', 0.05],
+      },
     },
     (subject, [mutant, reason]) =>
       Effect.map(

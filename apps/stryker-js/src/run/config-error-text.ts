@@ -140,7 +140,7 @@ if (import.meta.vitest !== void 0) {
   const Arbitrary = await import('effect/Arbitrary')
   const S = await import('effect/Schema')
 
-  const errorsArb = S.String.pipe(S.Array, Arbitrary.schema)
+  const errorsArb = Arbitrary.array(Arbitrary.schema(S.String), { maxLength: 2 })
 
   const issueArb = Arbitrary.schema(
     S.Struct({
@@ -177,7 +177,14 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀es_Errors_≡HeadlinedByCount',
-    { of: [errorsArb], subject: configErrorTextOf },
+    {
+      of: [errorsArb],
+      subject: configErrorTextOf,
+      cover: {
+        single: [(errors) => errors.length === 1, 0.05],
+        several: [(errors) => errors.length !== 1, 0.05],
+      },
+    },
     (subject, [errors]) => {
       const headline = errors.length === 1
         ? 'Please correct this configuration error and try again.'

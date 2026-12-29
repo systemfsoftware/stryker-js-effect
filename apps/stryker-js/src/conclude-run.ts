@@ -402,7 +402,14 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀text_RunOutcomeCommand_≡PrimitiveFailureDiagnostic',
-    { of: [S.String], subject: runOutcomeCommandOf },
+    {
+      of: [S.Union([S.Literals([UNKNOWN_FAILURE]), S.String])],
+      subject: runOutcomeCommandOf,
+      cover: {
+        unknown: [(text) => text === UNKNOWN_FAILURE, 0.05],
+        message: [(text) => text !== UNKNOWN_FAILURE, 0.05],
+      },
+    },
     (subject, [text]) => {
       const command = subject({ exit: Exit.fail(text), argv: [] })
       return genericDiagnosticOf(command) === (text === UNKNOWN_FAILURE ? null : text)
