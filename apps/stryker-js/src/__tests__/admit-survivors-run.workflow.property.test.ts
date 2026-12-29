@@ -205,26 +205,6 @@ const rejectionOf = <A = unknown>(result: Result.Result<A, SurvivorsRejection>):
 
 describe('admitSurvivorsRun', () => {
   it.prop(
-    '∀i_NoPriorReport_≡NoReportRejection',
-    {
-      of: [reportWithSurvivorsArb],
-      subject: admitSurvivorsRun,
-      cover: {
-        onlySurvivor: [(report) => Object.values(report.files).every((file) => file.mutants.length === 1), 0.05],
-        survivorAmongOthers: [(report) => Object.values(report.files).some((file) => file.mutants.length > 1), 0.05],
-      },
-    },
-    (subject, [report]) => {
-      const rejection = rejectionOf(subject(commandWithoutPriorReport(report)))
-      if (rejection === undefined) {
-        return false
-      }
-      return rejection.reason === 'no-report' &&
-        rejection.remediation.includes('No prior mutation report found')
-    },
-  )
-
-  it.prop(
     '∀r_SurvivorsProducedReport_≡RejectedAsUnusableSource',
     {
       of: [survivorsProducedReportArb],
@@ -426,11 +406,15 @@ describe('admitSurvivorsRun', () => {
       },
     },
     (subject, [report]) => {
+      const noReport = rejectionOf(subject(commandWithoutPriorReport(report)))
       const rejections = [
-        rejectionOf(subject(commandWithoutPriorReport(report))),
+        noReport,
         rejectionOf(subject(driftedCommand(report))),
       ].filter((rejection): rejection is SurvivorsRejection => rejection !== undefined)
       return rejections.length === 2 &&
+        noReport !== undefined &&
+        noReport.reason === 'no-report' &&
+        noReport.remediation.includes('No prior mutation report found') &&
         rejections.every((rejection) =>
           rejection.remediation.endsWith(` ${SURVIVORS_RUN_FIRST_REMEDIATION}`) &&
           rejection.remediation.length > SURVIVORS_RUN_FIRST_REMEDIATION.length + 1

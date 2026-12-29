@@ -4,6 +4,7 @@ import { Engine, RunEvent } from '@systemfsoftware/stryker-js'
 import { RunEvent as CliContract } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant, Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Logger from 'effect/Logger'
@@ -414,42 +415,58 @@ Feature('Streaming a run to machine readers')
     scenario(
       'A broken report sink is reported to the operator and never stops the run',
       Gherkin.Do.pipe(
-        Given('a machine run whose report sink always breaks')('fixture', () =>
-          Effect.gen(function*() {
-            const messages: Array<string> = []
-            const capturing = Logger.make((options) => {
-              messages.push(String(options.message))
-            })
-            const stdout = yield* Ref.make<ReadonlyArray<string>>([])
-            const failingStdio = Stdio.layerTest({
-              stdout: () => Sink.die(new Error('the report sink broke')),
-            })
-            const stream = yield* RunEvent.makeRunEventStream({ mode: 'machine', signal: 'tty' }).pipe(
-              Effect.provide(
-                Layer.mergeAll(
-                  failingStdio,
-                  RunEvent.RunEventDrain.layer.pipe(Layer.provide(failingStdio)),
-                  NodeCrypto.layerSecureRandom,
-                ),
-              ),
-            )
-            return { stream, stdout, messages, logging: Logger.layer([capturing]) }
-          })),
+        Given('a machine run whose report sink is a temporary directory')(
+          'fixture',
+          () => Effect.succeed({ services: Engine.nodePlatformLayer }),
+        ),
         When('the run opens, reports a failure, and closes')(
           'result',
           (s) =>
-            Effect.gen(function*() {
-              yield* s.fixture.stream.open
-              yield* offerAll(s.fixture.stream, [RUN_FAILED])
-              yield* s.fixture.stream.closeAndDrain
-              return { stdout: yield* Ref.get(s.fixture.stdout), messages: s.fixture.messages }
-            }).pipe(Effect.provide(s.fixture.logging)),
+            Effect.scoped(
+              Effect.gen(function*() {
+                const fs = yield* FileSystem.FileSystem
+                const path = yield* Path.Path
+                const directory = yield* fs.makeTempDirectoryScoped({ prefix: 'stryker-drain-' })
+                const logFile = path.join(directory, 'run.log')
+                const run = yield* Effect.scoped(
+                  Effect.gen(function*() {
+                    const fileLogger = yield* Logger.toFile(Logger.formatSimple, logFile)
+                    const sink = Sink.mapInput(fs.sink(directory), (chunk: string | Uint8Array) =>
+                      typeof chunk === 'string' ? new TextEncoder().encode(chunk) : chunk)
+                    const failingStdio = Stdio.layerTest({
+                      stdout: () =>
+                        sink,
+                    })
+                    const stream = yield* RunEvent.makeRunEventStream({ mode: 'machine', signal: 'tty' }).pipe(
+                      Effect.provide(
+                        Layer.mergeAll(
+                          failingStdio,
+                          RunEvent.RunEventDrain.layer.pipe(Layer.provide(failingStdio)),
+                        ),
+                      ),
+                    )
+                    const exit = yield* Effect.exit(
+                      Effect.gen(function*() {
+                        yield* stream.open
+                        yield* offerAll(stream, [RUN_FAILED])
+                        yield* stream.closeAndDrain
+                      }).pipe(Effect.provide(Logger.layer([fileLogger]))),
+                    )
+                    const open = yield* stream.isOpen
+                    return { exit, open }
+                  }),
+                )
+                const log = yield* fs.readFileString(logFile)
+                return { log, drainSucceeded: Exit.isSuccess(run.exit), open: run.open }
+              }),
+            ).pipe(Effect.orDie, Effect.provide(s.fixture.services)),
         ),
-        Then('the stream failure is logged without aborting or crashing the run')((s, expect) =>
+        Then('the drain failure is logged, the drain succeeds, and the stream is closed')((s, expect) =>
           expect({
-            drainFailureLogged: s.result.messages.join('\n').includes('stryker.output.drain_failed'),
-            stdout: s.result.stdout,
-          }).toEqual({ drainFailureLogged: true, stdout: [] })
+            drainFailureLogged: s.result.log.includes('stryker.output.drain_failed'),
+            drainSucceeded: s.result.drainSucceeded,
+            open: s.result.open,
+          }).toEqual({ drainFailureLogged: true, drainSucceeded: true, open: false })
         ),
       ),
     )
