@@ -4,31 +4,65 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
 import {
-  everyProject,
-  firstRunsOf,
   fixtureTextOf,
   FROZEN_LOCKFILE_PROJECTS,
   liveLockfileText,
+  lockfileFirstRuns,
+  lockfileRepositoryWorkspace,
+  lockfileSecondRunOutcomes,
+  lockfileSecondRunOutcomesBaked,
+  lockfileSingleProjectWorkspace,
   mutatedProjects,
   ORACLE_PROJECTS,
   oracleWorkspaceOf,
-  outcomeOf,
   PACKAGE_LOCK_BEFORE,
   PNPM_IMPORTER_MISSING_BEFORE,
   PNPM_UNPARSEABLE_BEFORE,
   pnpmTwoDocumentAfter,
   pnpmTwoDocumentBefore,
-  repositoryWorkspaceOf,
+  type ProjectOutcome,
   reserializedInReverseOf,
-  secondRunOutcomesOf,
-  secondRunOutcomesOfBaked,
-  singleProjectWorkspaceOf,
-  withFileEdited,
+  type SecondRun,
+  type Workspace,
 } from './__fixtures__/lockfile-closure.fixture.js'
 
 const Feature = makeFeature({ it })
 
 const filePorts = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
+
+const outcomeOf = (second: SecondRun, fallbacks: ReadonlyArray<string> = []): ProjectOutcome => ({
+  completed: true,
+  second,
+  fallbacks,
+})
+
+const everyProject = <A>(projects: ReadonlyArray<string>, outcome: A): Readonly<Record<string, A>> =>
+  Object.fromEntries(projects.map((project) => [project, outcome]))
+
+const withFileEdited = (workspace: Workspace, file: string, edit: (text: string) => string): Workspace => ({
+  ...workspace,
+  [file]: edit(workspace[file] ?? ''),
+})
+
+const repositoryWorkspaceOf = (lockfile: string, projects: ReadonlyArray<string>) =>
+  lockfileRepositoryWorkspace({ lockfile, projects })
+
+const singleProjectWorkspaceOf = (lockfileName: string, lockfile: string) =>
+  lockfileSingleProjectWorkspace({ lockfileName, lockfile })
+
+const secondRunOutcomesOf = (before: Workspace, after: Workspace, projects: ReadonlyArray<string>) =>
+  lockfileSecondRunOutcomes({ before, after, projects })
+
+const secondRunOutcomesOfBaked = (
+  group: Parameters<typeof lockfileSecondRunOutcomesBaked>[0]['group'],
+  after: Workspace,
+  projects: ReadonlyArray<string>,
+) => lockfileSecondRunOutcomesBaked({ group, after, projects })
+
+const firstRunsOf = (
+  workspace: Workspace,
+  projects: ReadonlyArray<string>,
+): ReturnType<typeof lockfileFirstRuns> => lockfileFirstRuns({ workspace, projects })
 
 Feature('Keeping saved verdicts across lockfile edits outside a project dependencies')
   .withLayer(filePorts)

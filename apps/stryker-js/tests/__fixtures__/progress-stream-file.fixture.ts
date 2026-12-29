@@ -30,7 +30,7 @@ export const JSON_REPORT = 'out/report.json'
 export const CONFIG_FILE = 'stryker.config.mjs'
 export const COUNT_TEST_RUN = 'echo run >> "$STRYKER_TEST_RUNS"'
 
-export const settingsOf = (streamFile: string, testCommand = COUNT_TEST_RUN): string =>
+const settingsOf = (streamFile: string, testCommand = COUNT_TEST_RUN): string =>
   `{
   testRunner: 'command',
   commandRunner: { command: '${testCommand}' },
@@ -111,7 +111,7 @@ export interface Invocation {
   readonly testRuns: number
 }
 
-export const invoke = (
+const invoke = (
   root: string,
   args: ReadonlyArray<string>,
   mode: 'machine' | 'human' = 'machine',
@@ -151,6 +151,15 @@ export const invoke = (
       return { exitCode, stdout: printed, stderr: logged, defaultStreamPresent, testRuns }
     }),
   ).pipe(Effect.orDie)
+
+export const invokeProject = (
+  input: {
+    readonly root: string
+    readonly args: ReadonlyArray<string>
+    readonly mode?: 'machine' | 'human'
+  },
+): Effect.Effect<Invocation, never, ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path> =>
+  invoke(input.root, input.args, input.mode ?? 'machine')
 
 interface StreamVariant {
   readonly config: string

@@ -44,8 +44,6 @@ export const configOf = (runner: string): string =>
 }
 `
 
-const SOURCE = 'export const add = (left, right) => left + right\n'
-
 const TEST = [
   "import { expect, test } from 'vitest'",
   "import { double } from '@fixture/lib'",
@@ -118,7 +116,7 @@ export const countsOf = (reuse: Option.Option<RunEvent.ReuseReported>): ReuseCou
 
 const encodeManifest = S.encodeEffect(S.fromJsonString(S.Json))
 
-export const writeFile = (root: string, relative: string, content: string): Effect.Effect<void, never, Services> =>
+const writeFile = (root: string, relative: string, content: string): Effect.Effect<void, never, Services> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -126,6 +124,10 @@ export const writeFile = (root: string, relative: string, content: string): Effe
     yield* fs.makeDirectory(path.dirname(target), { recursive: true })
     yield* fs.writeFileString(target, content)
   }).pipe(Effect.orDie)
+
+export const writeWorkspaceFile = (
+  input: { readonly root: string; readonly relative: string; readonly content: string },
+): Effect.Effect<void, never, Services> => writeFile(input.root, input.relative, input.content)
 
 interface ProjectLayout {
   readonly test: string
@@ -240,7 +242,7 @@ export const WORKSPACE_BAKED_KEYS = [
   'closure-bare',
 ] as const satisfies ReadonlyArray<WorkspaceVariantKey>
 
-export const writeWorkspaceVariant = (
+const writeWorkspaceVariant = (
   root: string,
   key: WorkspaceVariantKey,
 ): Effect.Effect<void, never, Services> =>

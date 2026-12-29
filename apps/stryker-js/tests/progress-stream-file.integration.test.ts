@@ -23,7 +23,7 @@ import {
   HELP,
   INVALID_STREAM_CONFIG,
   type Invocation,
-  invoke,
+  invokeProject,
   LINK_TARGET,
   LONG_STREAM_RECORD,
   NESTED_STREAM,
@@ -40,6 +40,12 @@ import {
 } from './__fixtures__/progress-stream-file.fixture.js'
 
 const Feature = makeFeature({ it })
+
+const invoke = (
+  root: string,
+  args: ReadonlyArray<string>,
+  mode: 'machine' | 'human' = 'machine',
+) => invokeProject({ root, args, mode })
 
 const eventsOf = (text: string): ReadonlyArray<RunEvent.RunEvent> =>
   text.split('\n').flatMap((line) => Option.toArray(S.decodeOption(RunEvent.RunEventWireLine)(line.trim())))
@@ -129,7 +135,7 @@ Feature('A stream file Stryker writes stays out of the next run', { timeout: 180
               never,
               FileSystem.FileSystem | Path.Path | Scope.Scope
             > =>
-              'live' in row && row.live === true
+              'live' in row
                 ? Effect.map(prepareProject(row.config), (project) => ({ project, first: undefined }))
                 : readBakedStreamFirst(row.variant),
           ),

@@ -61,7 +61,7 @@ export const mutantsOf = (text: string): readonly RecordedMutant[] =>
     onSome: (value) => Object.values(value.files).flatMap((file) => file.mutants),
   })
 
-export const mutantIdsInOf = (report: ReusableReport, file: string): readonly string[] =>
+const mutantIdsInOf = (report: ReusableReport, file: string): readonly string[] =>
   (report.files[file]?.mutants ?? []).map((mutant) => mutant.id)
 
 export const staticIdsOf = (report: ReusableReport): ReadonlySet<string> =>
@@ -73,7 +73,7 @@ export const staticIdsOf = (report: ReusableReport): ReadonlySet<string> =>
 
 export const fileOfCoverageKey = (key: string): string => key.split('#', 1)[0] ?? key
 
-export const coveringFilesOf = (report: ReusableReport, mutantId: string): ReadonlySet<string> =>
+const coveringFilesOf = (report: ReusableReport, mutantId: string): ReadonlySet<string> =>
   new Set(
     Object.entries(report.dryRunCoverage?.mutantCoverage?.perTest ?? {})
       .filter(([, coverage]) => (coverage[mutantId] ?? 0) > 0)
@@ -115,7 +115,7 @@ export const removeFixture = (root: string): Effect.Effect<void, never, never> =
     filePorts,
   )
 
-export const runOnce = (
+const runOnce = (
   root: string,
   options: Options.PartialStrykerOptions,
 ): Effect.Effect<RunObservation, never, never> =>
@@ -145,7 +145,7 @@ export const runOnce = (
     return { exit, events, reuse, verdict, mutants: mutantsOf(incrementalText), incrementalText }
   }).pipe(Effect.provide(filePorts))
 
-export const optionsOf = (
+const optionsOf = (
   root: string,
   extras: Partial<Options.PartialStrykerOptions> = {},
 ): Options.PartialStrykerOptions => ({
@@ -381,7 +381,7 @@ export const writeVmFixture = (
     return root
   })
 
-export const vmOptionsOf = (
+const vmOptionsOf = (
   root: string,
   extras: Partial<Options.PartialStrykerOptions> = {},
 ): Options.PartialStrykerOptions => ({
@@ -454,7 +454,7 @@ export const capturingLogger = (logs: Array<LogEntry>): Layer.Layer<never> =>
     }),
   ])
 
-export const killerNamesOf = (text: string, mutantIds: ReadonlySet<string>): readonly string[] =>
+const killerNamesOf = (text: string, mutantIds: ReadonlySet<string>): readonly string[] =>
   Option.getOrElse(
     Option.map(S.decodeOption(S.fromJsonString(Engine.IncrementalReportSchema))(text), (report) => {
       const testFiles = report.testFiles ?? {}
@@ -484,12 +484,12 @@ export const reportKeysOf = <A>(record: Readonly<Record<string, A>> | undefined)
 export const statusMapOf = (mutants: readonly RecordedMutant[]): ReadonlyMap<string, string> =>
   new Map(mutants.map((mutant) => [mutant.id, mutant.status]))
 
-export const flippedToKilled = (
+const flippedToKilled = (
   firstStatuses: ReadonlyMap<string, string>,
   secondStatuses: ReadonlyMap<string, string>,
 ): boolean => [...firstStatuses].some(([id, status]) => status === 'Survived' && secondStatuses.get(id) === 'Killed')
 
-export const survivedAfterKilled = (
+const survivedAfterKilled = (
   firstStatuses: ReadonlyMap<string, string>,
   secondStatuses: ReadonlyMap<string, string>,
 ): boolean => [...secondStatuses].some(([id, status]) => status === 'Survived' && firstStatuses.get(id) === 'Killed')
@@ -522,6 +522,30 @@ export const newTestOutcomeOf = (variation: ReuseVariation) => {
     noVerdictRegressed: !survivedAfterKilled(firstStatuses, secondStatuses),
   }
 }
+
+export const mutantIdsInReport = (
+  input: { readonly report: ReusableReport; readonly file: string },
+): readonly string[] => mutantIdsInOf(input.report, input.file)
+
+export const coveringFilesOfMutant = (
+  input: { readonly report: ReusableReport; readonly mutantId: string },
+): ReadonlySet<string> => coveringFilesOf(input.report, input.mutantId)
+
+export const killerNamesIn = (
+  input: { readonly text: string; readonly mutantIds: ReadonlySet<string> },
+): readonly string[] => killerNamesOf(input.text, input.mutantIds)
+
+export const incrementalOptionsOf = (
+  input: { readonly root: string; readonly extras?: Partial<Options.PartialStrykerOptions> | undefined },
+): Options.PartialStrykerOptions => optionsOf(input.root, input.extras)
+
+export const incrementalVmOptionsOf = (
+  input: { readonly root: string; readonly extras?: Partial<Options.PartialStrykerOptions> | undefined },
+): Options.PartialStrykerOptions => vmOptionsOf(input.root, input.extras)
+
+export const runIncrementalProject = (
+  input: { readonly root: string; readonly options: Options.PartialStrykerOptions },
+): Effect.Effect<RunObservation, never, never> => runOnce(input.root, input.options)
 
 const EMPTY_VM_FILES = [
   ['package.json', '{ "type": "module" }\n'],
@@ -653,11 +677,13 @@ const BakedIncrementalMeta = S.Struct({
 
 const firstRunName = (key: IncrementalVariantKey): string => `incremental-${key}`
 
-const eventsJsonOf = S.encodeEffect(S.fromJsonString(S.Array(RunEvent.RunEvent)))
+const RunEventsJson = S.Array(RunEvent.RunEvent).pipe(S.fromJsonString)
+
+const eventsJsonOf = S.encodeEffect(RunEventsJson)
 
 const decodeEvents = (text: string): ReadonlyArray<RunEvent.RunEvent> =>
   Option.getOrElse(
-    S.decodeOption(S.fromJsonString(S.Array(RunEvent.RunEvent)))(text),
+    S.decodeOption(RunEventsJson)(text),
     (): ReadonlyArray<RunEvent.RunEvent> => [],
   )
 

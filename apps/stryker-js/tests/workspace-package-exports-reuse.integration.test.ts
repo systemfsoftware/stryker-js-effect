@@ -13,8 +13,10 @@ import {
   type Services,
   spawnRun,
   UNRELATED_EDIT,
-  writeFile,
+  writeWorkspaceFile,
 } from './__fixtures__/workspace-package-exports-reuse.fixture.js'
+
+const writeFile = (root: string, relative: string, content: string) => writeWorkspaceFile({ root, relative, content })
 
 const Feature = makeFeature({ it })
 

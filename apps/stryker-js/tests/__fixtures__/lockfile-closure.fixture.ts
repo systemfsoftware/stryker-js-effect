@@ -63,15 +63,6 @@ export interface ProjectOutcome {
   readonly fallbacks: ReadonlyArray<string>
 }
 
-export const outcomeOf = (second: SecondRun, fallbacks: ReadonlyArray<string> = []): ProjectOutcome => ({
-  completed: true,
-  second,
-  fallbacks,
-})
-
-export const everyProject = <A>(projects: ReadonlyArray<string>, outcome: A): Readonly<Record<string, A>> =>
-  Object.fromEntries(projects.map((project) => [project, outcome]))
-
 export const secondRunOf = (reuse: RunEvent.ReuseReported | undefined): SecondRun =>
   reuse !== undefined && reuse.reused > 0 && reuse.ran === 0
     ? 'keptVerdicts'
@@ -125,14 +116,14 @@ export const mutatedProjects: Effect.Effect<
 export const projectManifestOf = (project: string): string =>
   `{ "name": "${project.replaceAll('/', '-')}", "private": true }\n`
 
-export const repositoryWorkspaceOf = (lockfile: string, projects: ReadonlyArray<string>): Workspace =>
+const repositoryWorkspaceOf = (lockfile: string, projects: ReadonlyArray<string>): Workspace =>
   Object.fromEntries<string>([
     ['pnpm-lock.yaml', lockfile],
     ['package.json', ROOT_MANIFEST],
     ...projects.map((project): readonly [string, string] => [`${project}/package.json`, projectManifestOf(project)]),
   ])
 
-export const singleProjectWorkspaceOf = (lockfileName: string, lockfile: string): Workspace => ({
+const singleProjectWorkspaceOf = (lockfileName: string, lockfile: string): Workspace => ({
   [lockfileName]: lockfile,
   'package.json': ROOT_MANIFEST,
   'a/package.json': projectManifestOf('a'),
@@ -149,11 +140,6 @@ export const oracleWorkspaceOf = (
     const lockfile = yield* fixtureTextOf(`oracle/locks/${variant}.pnpm-lock.yaml`)
     return Object.fromEntries<string>([...template, ['pnpm-lock.yaml', lockfile]])
   })
-
-export const withFileEdited = (workspace: Workspace, file: string, edit: (text: string) => string): Workspace => ({
-  ...workspace,
-  [file]: edit(workspace[file] ?? ''),
-})
 
 export const reversedKeysOf = (value: Json): Json =>
   Array.isArray(value)
@@ -172,7 +158,7 @@ export const reserializedInReverseOf = (
     Effect.orDie,
   )
 
-export const writeWorkspace = (
+const writeWorkspace = (
   root: string,
   workspace: Workspace,
 ): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
@@ -233,7 +219,7 @@ export const runOf = (project: string): Effect.Effect<RunOutcome, never, never> 
     }
   })
 
-export const stagedRunsOf = <A>(
+const stagedRunsOf = <A>(
   workspace: Workspace,
   projects: ReadonlyArray<string>,
   runs: (root: string) => Effect.Effect<A, never, FileSystem.FileSystem | Path.Path>,
@@ -250,7 +236,7 @@ export const stagedRunsOf = <A>(
     }),
   ).pipe(Effect.orDie)
 
-export const secondRunOutcomesOf = (
+const secondRunOutcomesOf = (
   before: Workspace,
   after: Workspace,
   projects: ReadonlyArray<string>,
@@ -273,7 +259,7 @@ export const secondRunOutcomesOf = (
       )
     }))
 
-export const firstRunsOf = (
+const firstRunsOf = (
   workspace: Workspace,
   projects: ReadonlyArray<string>,
 ): Effect.Effect<Readonly<Record<string, FirstRun>>, never, FileSystem.FileSystem | Path.Path> =>
@@ -350,7 +336,7 @@ export const readBakedLockfileFirst = (
     return { root, first: meta.projects }
   }).pipe(Effect.orDie)
 
-export const secondRunOutcomesOfBaked = (
+const secondRunOutcomesOfBaked = (
   group: LockfileBakedGroup,
   after: Workspace,
   projects: ReadonlyArray<string>,
@@ -375,6 +361,37 @@ export const secondRunOutcomesOfBaked = (
       }),
     )
   })
+
+export const lockfileRepositoryWorkspace = (
+  input: { readonly lockfile: string; readonly projects: ReadonlyArray<string> },
+): Workspace => repositoryWorkspaceOf(input.lockfile, input.projects)
+
+export const lockfileSingleProjectWorkspace = (
+  input: { readonly lockfileName: string; readonly lockfile: string },
+): Workspace => singleProjectWorkspaceOf(input.lockfileName, input.lockfile)
+
+export const lockfileSecondRunOutcomes = (
+  input: {
+    readonly before: Workspace
+    readonly after: Workspace
+    readonly projects: ReadonlyArray<string>
+  },
+): Effect.Effect<Readonly<Record<string, ProjectOutcome>>, never, FileSystem.FileSystem | Path.Path> =>
+  secondRunOutcomesOf(input.before, input.after, input.projects)
+
+export const lockfileSecondRunOutcomesBaked = (
+  input: {
+    readonly group: LockfileBakedGroup
+    readonly after: Workspace
+    readonly projects: ReadonlyArray<string>
+  },
+): Effect.Effect<Readonly<Record<string, ProjectOutcome>>, never, FileSystem.FileSystem | Path.Path> =>
+  secondRunOutcomesOfBaked(input.group, input.after, input.projects)
+
+export const lockfileFirstRuns = (
+  input: { readonly workspace: Workspace; readonly projects: ReadonlyArray<string> },
+): Effect.Effect<Readonly<Record<string, FirstRun>>, never, FileSystem.FileSystem | Path.Path> =>
+  firstRunsOf(input.workspace, input.projects)
 
 export const bakeLockfileFirstRuns = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem

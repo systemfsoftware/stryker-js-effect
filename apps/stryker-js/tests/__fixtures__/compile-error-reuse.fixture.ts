@@ -17,7 +17,7 @@ export const COMPILE_OTHER_TEST_SOURCE = [
   '',
 ].join('\n')
 
-export const compileConfigSourceOf = (directory: string, twoModules = false): string => {
+const configSourceOf = (directory: string, twoModules: boolean): string => {
   const mutate = twoModules ? `['${COMPILE_SUBJECT_FILE}', '${COMPILE_OTHER_FILE}']` : `['${COMPILE_SUBJECT_FILE}']`
   return `export default {
   testRunner: 'vm',
@@ -33,6 +33,10 @@ export const compileConfigSourceOf = (directory: string, twoModules = false): st
 }
 `
 }
+
+export const compileConfigSourceOf = (directory: string): string => configSourceOf(directory, false)
+
+export const compileTwoModuleConfigSourceOf = (directory: string): string => configSourceOf(directory, true)
 
 export const COMPILE_BASE_TSCONFIG_FILE = 'tsconfig.base.json'
 

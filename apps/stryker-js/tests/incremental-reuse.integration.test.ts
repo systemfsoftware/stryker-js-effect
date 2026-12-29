@@ -1,10 +1,12 @@
-import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
+import { Gherkin, Given, it, makeFeature, Then } from '@systemfsoftware/effect-gherkin-spec'
 import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
+import { type Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as S from 'effect/Schema'
 
 import {
@@ -12,25 +14,24 @@ import {
   asWrittenUnderOlderLayout,
   capturingLogger,
   costedMutantsOf,
-  coveringFilesOf,
-  fileOfCoverageKey,
+  coveringFilesOfMutant,
   filePorts,
   ignoredReasonsOf,
+  incrementalOptionsOf,
   type IncrementalVariantKey,
-  killerNamesOf,
+  incrementalVmOptionsOf,
+  killerNamesIn,
   lineCountOf,
   type LogEntry,
-  mutantIdsInOf,
+  mutantIdsInReport,
   NEW_TEST_MEASURED,
   newTestOutcomeOf,
-  optionsOf,
   readBakedIncrementalFirstRun,
   type RecordedMutant,
   removeFixture,
-  reportKeysOf,
   type ReuseVariation,
+  runIncrementalProject,
   type RunObservation,
-  runOnce,
   SOURCE,
   staticIdsOf,
   statusesOf,
@@ -42,11 +43,10 @@ import {
   VM_UNREACHED_SOURCE,
   VM_WIRE_PLUGIN_SOURCE,
   VM_WIRE_UNRELATED_SOURCE,
-  vmOptionsOf,
   writeFixture,
   ZERO_REFUSALS,
 } from './__fixtures__/incremental-reuse.fixture.js'
-import { reusableReportOf } from './__fixtures__/reusable-report.schema.js'
+import { type ReusableReport, reusableReportOf } from './__fixtures__/reusable-report.schema.js'
 
 const Feature = makeFeature({ it })
 
@@ -74,9 +74,23 @@ interface FirstAfterReaching extends FirstAfterUnrelated {
   readonly afterReachingEdit: RunObservation
 }
 
+const coveringFilesOf = (report: ReusableReport, mutantId: string) => coveringFilesOfMutant({ report, mutantId })
+
+const killerNamesOf = (text: string, mutantIds: ReadonlySet<string>) => killerNamesIn({ text, mutantIds })
+
+const mutantIdsInOf = (report: ReusableReport, file: string) => mutantIdsInReport({ report, file })
+
+const optionsOf = (root: string, extras?: Partial<Options.PartialStrykerOptions>) =>
+  incrementalOptionsOf({ root, extras })
+
+const vmOptionsOf = (root: string, extras?: Partial<Options.PartialStrykerOptions>) =>
+  incrementalVmOptionsOf({ root, extras })
+
+const runOnce = (root: string, options: Options.PartialStrykerOptions) => runIncrementalProject({ root, options })
+
 const withBaked = <A>(
   key: IncrementalVariantKey,
-  use: (root: string, first: RunObservation) => Effect.Effect<A, unknown, FileSystem.FileSystem | Path.Path>,
+  use: (root: string, first: RunObservation) => Effect.Effect<A, PlatformError, FileSystem.FileSystem | Path.Path>,
 ): Effect.Effect<A, never, never> =>
   Effect.gen(function*() {
     const { root, first } = yield* readBakedIncrementalFirstRun(key)

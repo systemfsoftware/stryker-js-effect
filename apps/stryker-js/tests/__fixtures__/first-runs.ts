@@ -22,6 +22,7 @@ import {
   COMPILE_OTHER_SOURCE,
   COMPILE_OTHER_TEST_SOURCE,
   compileConfigSourceOf,
+  compileTwoModuleConfigSourceOf,
 } from './compile-error-reuse.fixture.js'
 import { copyTemplateInto, firstRunMetaPath, firstRunProjectPath, writeFilesTo } from './fixture-store.js'
 import { bakeIncrementalFirstRuns } from './incremental-reuse.fixture.js'
@@ -98,7 +99,6 @@ const bakeCompileProject = (
 ): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
     const project = firstRunProjectPath(name)
     yield* fs.remove(project, { recursive: true, force: true })
     yield* copyTemplateInto('compile-error-reuse/base', project)
@@ -150,9 +150,10 @@ const bakeCompileErrorFirstRuns = Effect.gen(function*() {
           [COMPILE_OTHER_FILE, COMPILE_OTHER_SOURCE],
           ['test/other.test.mjs', COMPILE_OTHER_TEST_SOURCE],
         ])
-        yield* fs.writeFileString(path.join(project, 'stryker.config.mjs'), compileConfigSourceOf(project, true)).pipe(
-          Effect.orDie,
-        )
+        yield* fs.writeFileString(path.join(project, 'stryker.config.mjs'), compileTwoModuleConfigSourceOf(project))
+          .pipe(
+            Effect.orDie,
+          )
       }),
     () => ({}),
     true,
