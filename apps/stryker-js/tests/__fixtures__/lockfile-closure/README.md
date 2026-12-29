@@ -6,10 +6,10 @@ Inputs for `tests/lockfile-closure-digest.integration.test.ts`. Every lockfile h
 
 The repository's root `pnpm-lock.yaml` at two commits, taken verbatim with `git show <sha>:pnpm-lock.yaml`:
 
-| File                       | Commit      | What it is                                                                                         |
-| -------------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| `pnpm-lock.56426ca94.yaml` | `56426ca94` | The lock before #266                                                                               |
-| `pnpm-lock.ec9dcf63c.yaml` | `ec9dcf63c` | The lock after #266, which added an importer (`test/checker-parity`) that no mutated project links |
+| File                          | Commit      | What it is                                                                        |
+| ----------------------------- | ----------- | --------------------------------------------------------------------------------- |
+| `pnpm-lock.56426ca94.yaml`    | `56426ca94` | The lock before #266                                                              |
+| `pnpm-lock.ec9dcf63c.yaml`    | `ec9dcf63c` | The lock after #266, which added an importer (`test/checker-parity`) that no mutated project links |
 
 ## `oracle/`
 

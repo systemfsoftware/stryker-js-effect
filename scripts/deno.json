@@ -15,7 +15,8 @@
       "env": true,
       "run": [
         "git",
-        "../node_modules/.bin/turbo"
+        "../node_modules/.bin/turbo",
+        "pnpm"
       ]
     }
   },

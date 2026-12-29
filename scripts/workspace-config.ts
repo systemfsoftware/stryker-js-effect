@@ -1,49 +1,46 @@
-import fallowConfig from '../.fallowrc.json' with { type: 'json' }
+import { execFileSync } from 'node:child_process'
+import { dirname, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-interface FallowZone {
+interface WorkspacePackage {
   readonly name: string
-  readonly patterns?: readonly string[]
+  readonly path: string
 }
 
-const config = fallowConfig as unknown as {
-  readonly boundaries: { readonly zones: readonly FallowZone[] }
+interface PnpmListedPackage {
+  readonly name: string
+  readonly path: string
 }
 
-const zoneOf = (name: string): FallowZone => {
-  const zone = config.boundaries.zones.find((candidate) => candidate.name === name)
-  if (zone === undefined) throw new Error(`fallow zone missing: ${name}`)
-  return zone
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+const listWorkspacePackages = (): readonly WorkspacePackage[] => {
+  const stdout = execFileSync('pnpm', ['list', '--recursive', '--depth', '-1', '--json'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  const listed = JSON.parse(stdout) as readonly PnpmListedPackage[]
+  return listed.flatMap((entry) => {
+    const path = relative(repositoryRoot, entry.path).split(sep).join('/')
+    return path === '' ? [] : [{ name: entry.name, path }]
+  })
 }
 
-const directoryOf = (pattern: string): string => {
-  const withoutGlob = pattern.endsWith('/**') ? pattern.slice(0, -3) : pattern
-  const srcAt = withoutGlob.indexOf('/src/')
-  return srcAt === -1 ? withoutGlob : withoutGlob.slice(0, srcAt)
+let cachedPackages: readonly WorkspacePackage[] | undefined
+
+const workspacePackages = (): readonly WorkspacePackage[] => {
+  cachedPackages ??= listWorkspacePackages()
+  return cachedPackages
 }
 
-const directoryOfZone = (name: string): string => {
-  const pattern = zoneOf(name).patterns?.[0]
-  if (pattern === undefined) throw new Error(`fallow zone has no patterns: ${name}`)
-  return directoryOf(pattern)
+export const packageDirectoryOf = (packageName: string): string => {
+  const found = workspacePackages().find((entry) => entry.name === packageName)
+  if (found === undefined) throw new Error(`workspace package missing: ${packageName}`)
+  return found.path
 }
 
-export const applicationDirectoryOf = (packageName: string): string => {
-  const shortName = packageName.startsWith('@systemfsoftware/')
-    ? packageName.slice('@systemfsoftware/'.length)
-    : packageName
-  return directoryOfZone(`app/${shortName}`)
-}
-
-export const applicationDirectories = (): readonly string[] =>
-  config.boundaries.zones.filter((zone) => zone.name.startsWith('app/')).map((zone) => directoryOfZone(zone.name))
-
-export const librariesDirectory = (): string => directoryOfZone('libraries')
+export const applicationDirectoryOf = (packageName: string): string => packageDirectoryOf(packageName)
 
 export const workspaceRoots = (): readonly string[] =>
-  [
-    ...new Set([
-      ...applicationDirectories().map((directory) => directory.split('/')[0]!),
-      librariesDirectory().split('/')[0]!,
-      directoryOfZone('test-integration').split('/')[0]!,
-    ]),
-  ].sort()
+  [...new Set(workspacePackages().map((entry) => entry.path.split('/')[0]!))].sort()

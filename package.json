@@ -31,7 +31,7 @@
     "lint": "pnpm lint:fallow && turbo --concurrency=${TURBO_CONCURRENCY:-100%} lint",
     "lint:conventions": "./bin/gritlint check",
     "lint:depcruise": "./bin/depcruise --config .dependency-cruiser.cjs --output-type err $(./scripts/workspace-roots.ts) && ./bin/depcruise --config .dependency-cruiser.cjs --output-type json $(./scripts/workspace-roots.ts) | ./scripts/depcruise-coverage.ts && ./scripts/depcruise-probes.ts",
-    "lint:fallow": "./bin/fallow architecture",
+    "lint:fallow": "./bin/fallow architecture && ./bin/fallow dead-code --only-rules unresolved-import,unlisted-dependency,dev-dependency-in-production",
     "precommit": "pnpm exec lint-staged --no-revert --config .lintstagedrc.js",
     "prepare": "concurrently \"husky\" \"effect-tsgo patch --oxlint --no-typescript\"",
     "test": "turbo --concurrency=${TURBO_CONCURRENCY:-100%} test",

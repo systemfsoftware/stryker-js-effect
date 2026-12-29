@@ -1,41 +1,47 @@
 /** @type {import('dependency-cruiser').IConfiguration} */
-const { readFileSync } = require('node:fs')
-const { join } = require('node:path')
-
-const fallow = JSON.parse(readFileSync(join(__dirname, '.fallowrc.json'), 'utf8'))
-const zones = fallow.boundaries.zones
-const zone = (name) => {
-  const found = zones.find((candidate) => candidate.name === name)
-  if (found === undefined || found.patterns === undefined || found.patterns.length === 0) {
-    throw new Error(`.fallowrc.json has no patterns for zone ${name}`)
-  }
-  return found
-}
-const directoryOf = (pattern) => {
-  const withoutGlob = pattern.endsWith('/**') ? pattern.slice(0, -3) : pattern
-  const srcAt = withoutGlob.indexOf('/src/')
-  return srcAt === -1 ? withoutGlob : withoutGlob.slice(0, srcAt)
-}
-const directoryOfZone = (name) => directoryOf(zone(name).patterns[0])
+const applicationRoot = 'apps'
+const packagesRoot = 'packages'
+const testsRoot = 'test'
+const workspaceParents = [applicationRoot, packagesRoot, testsRoot]
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const applicationDirs = zones.filter((entry) => entry.name.startsWith('app/')).map((entry) =>
-  directoryOfZone(entry.name)
-)
-const librariesDir = directoryOfZone('libraries')
-const testsRoot = directoryOfZone('test-integration').split('/')[0]
-const workspaceParents = [
-  ...new Set([...applicationDirs.map((directory) => directory.split('/')[0]), librariesDir.split('/')[0], testsRoot]),
-]
 const workspaceRoot = `^(?:${workspaceParents.map(escape).join('|')})/`
-const ownPackage = `^(${applicationDirs.map(escape).join('|')}|${
-  escape(librariesDir)
+const ownPackage = `^(${escape(applicationRoot)}/[^/]+|${
+  escape(packagesRoot)
 }/(?:(?:frameworks|ignorers|toolchain)/)?[^/]+|${escape(testsRoot)}/[^/]+)/`
 const parserPackage = '(^|/)node_modules/(?:oxc-parser|oxc-walker)/'
-const ignorerKitRoot = `${escape(librariesDir)}/ignorers/kit/src/`
+const ignorerKitRoot = `${escape(packagesRoot)}/ignorers/kit/src/`
+const productionSource = `^(?:${escape(applicationRoot)}/[^/]+|${
+  escape(packagesRoot)
+}/(?:[^/]+|(?:frameworks|ignorers|toolchain)/[^/]+))/src/`
+const notProductionTest = '(?:^|/)(?:__tests__|tests?|__fixtures__)/|\\.(?:test|spec)\\.[cm]?[jt]sx?$'
 
 module.exports = {
   forbidden: [
+    {
+      name: 'no-dev-dependency-in-production-code',
+      comment:
+        'Production source imports only dependencies, never devDependencies. Packages that inline their runtime closure from devDependencies are exempt.',
+      severity: 'error',
+      from: {
+        path: productionSource,
+        pathNot: [
+          notProductionTest,
+          `^${escape(applicationRoot)}/stryker-js/`,
+          `^${escape(packagesRoot)}/(?:stryker-js-vitest-runner|stryker-js-typescript-checker)/`,
+        ],
+      },
+      to: {
+        dependencyTypes: ['npm-dev'],
+        dependencyTypesNot: ['npm-peer', 'type-only', 'pre-compilation-only'],
+        pathNot: [
+          'node_modules/vitest/',
+          'node_modules/@systemfsoftware/vitest/',
+          '/\\.pnpm/vitest@',
+          '/\\.pnpm/@systemfsoftware\\+vitest@',
+        ],
+      },
+    },
     {
       name: 'package-reaches-no-other-package-internals',
       comment: 'A package imports another package by its name and exports, never by a path into its folder.',

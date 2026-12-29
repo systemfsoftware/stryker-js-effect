@@ -530,12 +530,6 @@
         "patterns": [
           "packages/**"
         ]
-      },
-      {
-        "name": "app/stryker-package",
-        "patterns": [
-          "apps/stryker-package/**"
-        ]
       }
     ],
     "coverage": {
@@ -856,10 +850,6 @@
           "contract/stryker-framework-interface",
           "contract/stryker-ignorer-interface"
         ]
-      },
-      {
-        "from": "app/stryker-package",
-        "allow": []
       }
     ]
   },

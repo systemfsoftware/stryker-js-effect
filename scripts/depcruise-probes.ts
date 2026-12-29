@@ -1,9 +1,9 @@
-#!/usr/bin/env -S deno run --config=scripts/deno.json --allow-read=. --allow-write=. --allow-run=bin/depcruise
+#!/usr/bin/env -S deno run --config=scripts/deno.json --allow-read=. --allow-write=. --allow-env --allow-run=bin/depcruise,pnpm
 
 import { parseArgs } from '@std/cli/parse-args'
 import { fromFileUrl, relative } from '@std/path'
 
-import { applicationDirectoryOf, librariesDirectory } from './workspace-config.ts'
+import { packageDirectoryOf } from './workspace-config.ts'
 
 const usage = [
   'usage: depcruise-probes.ts [--help]',
@@ -55,21 +55,24 @@ interface Probe {
   readonly specifier: string
 }
 
-const strykerApp = applicationDirectoryOf('@systemfsoftware/stryker-js')
-const packagesDirectory = librariesDirectory()
+const strykerApp = packageDirectoryOf('@systemfsoftware/stryker-js')
+const instrumenter = packageDirectoryOf('@systemfsoftware/stryker-js-instrumenter')
+const ignorerKit = packageDirectoryOf('@systemfsoftware/stryker-ignorer-kit')
 
 const probes: readonly Probe[] = [
   {
+    rule: 'no-dev-dependency-in-production-code',
+    dir: `${instrumenter}/src`,
+    specifier: 'oxlint',
+  },
+  {
     rule: 'package-reaches-no-other-package-internals',
     dir: `${strykerApp}/src/generated`,
-    specifier: relative(
-      `${strykerApp}/src/generated`,
-      `${packagesDirectory}/stryker-js-instrumenter/src/mod`,
-    ),
+    specifier: relative(`${strykerApp}/src/generated`, `${instrumenter}/src/mod`),
   },
   {
     rule: 'ignorer-kit-root-reaches-no-parser',
-    dir: `${packagesDirectory}/ignorers/kit/src/generated`,
+    dir: `${ignorerKit}/src/generated`,
     specifier: 'oxc-parser',
   },
 ]

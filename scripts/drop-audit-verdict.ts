@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-env --allow-read --allow-write
+#!/usr/bin/env -S deno run --allow-env --allow-read --allow-write --allow-run=pnpm
 import { access, appendFile, readFile } from 'node:fs/promises'
 import process from 'node:process'
 
