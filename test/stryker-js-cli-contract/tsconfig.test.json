@@ -29,7 +29,7 @@
   ],
   "references": [
     {
-      "path": "../../packages/stryker-js-cli-contract/tsconfig.test.json"
+      "path": "../../packages/stryker-js-cli-contract/tsconfig.app.json"
     }
   ]
 }
