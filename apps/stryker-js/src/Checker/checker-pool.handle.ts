@@ -431,7 +431,7 @@ if (import.meta.vitest !== void 0) {
   const Fiber = await import('effect/Fiber')
   const Hex = await import('effect/encoding/Hex')
   const Ref = await import('effect/Ref')
-  const { ChildProcessCrashedError, OutOfMemoryError } = await import('../Worker.schema.js')
+  const { ChildProcessCrashedError, OutOfMemoryError } = await import('../modules/workers.js')
 
   const holds = (conditions: readonly boolean[]) => conditions.every((condition) => condition)
 
