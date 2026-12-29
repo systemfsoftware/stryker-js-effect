@@ -220,22 +220,27 @@ const chainedCheckOf = (plans: readonly Mutant.MutantRunPlan[], failingId: Mutan
 describe('checker pool handle', () => {
   it('Should_BoundConcurrencyByPoolSize_When_ThreePlansRunOnTwoSlots', function*({ expect }) {
     const observed = yield* fanOutOf(2, [planOf(PLAN_ID_1, 1), planOf(PLAN_ID_2, 2), planOf(PLAN_ID_3, 3)])
-    yield* expect(observed.peak).toEqual(2)
-    yield* expect(observed.acquires).toEqual(2)
+    yield* expect({ peak: observed.peak, acquires: observed.acquires }).toEqual({ peak: 2, acquires: 2 })
   })
 
   it('Should_PeakAtPlanCount_When_PlansAreFewerThanSlots', function*({ expect }) {
     const observed = yield* fanOutOf(3, [planOf(PLAN_ID_1, 1), planOf(PLAN_ID_2, 2)])
-    yield* expect(observed.peak).toEqual(2)
-    yield* expect(observed.acquires).toEqual(2)
+    yield* expect({ peak: observed.peak, acquires: observed.acquires }).toEqual({ peak: 2, acquires: 2 })
   })
 
   it('Should_NotReuseSlot_When_OutOfMemoryError', function*({ expect }) {
     const observed = yield* crashedSlotOf(OutOfMemoryError.make({ pid: 1, exitCode: 137 }))
-    yield* expect(observed.crashed._tag).toEqual('OutOfMemoryError')
-    yield* expect(observed.passedIds).toEqual([PLAN_ID_1])
-    yield* expect(observed.seenSlots).toEqual([1, 2])
-    yield* expect(observed.acquireCount).toEqual(2)
+    yield* expect({
+      crashed: observed.crashed._tag,
+      passedIds: observed.passedIds,
+      seenSlots: observed.seenSlots,
+      acquireCount: observed.acquireCount,
+    }).toEqual({
+      crashed: 'OutOfMemoryError',
+      passedIds: [PLAN_ID_1],
+      seenSlots: [1, 2],
+      acquireCount: 2,
+    })
   })
 
   it('Should_NotReuseSlot_When_ChildProcessCrashedError', function*({ expect }) {
@@ -246,10 +251,17 @@ describe('checker pool handle', () => {
         cause: 'the checker died',
       }),
     )
-    yield* expect(observed.crashed._tag).toEqual('ChildProcessCrashedError')
-    yield* expect(observed.passedIds).toEqual([PLAN_ID_1])
-    yield* expect(observed.seenSlots).toEqual([1, 2])
-    yield* expect(observed.acquireCount).toEqual(2)
+    yield* expect({
+      crashed: observed.crashed._tag,
+      passedIds: observed.passedIds,
+      seenSlots: observed.seenSlots,
+      acquireCount: observed.acquireCount,
+    }).toEqual({
+      crashed: 'ChildProcessCrashedError',
+      passedIds: [PLAN_ID_1],
+      seenSlots: [1, 2],
+      acquireCount: 2,
+    })
   })
 
   it.each(BREACH_ROWS)('$name', function*(row, { expect }) {
@@ -272,19 +284,23 @@ describe('checker pool handle', () => {
   it('Should_ReleaseOnce_When_CheckFinishes', function*({ expect }) {
     const released = yield* Ref.make(0)
     const acquire = Effect.addFinalizer(() => Ref.update(released, (n) => n + 1))
-    yield* Effect.scoped(
+    const counts = yield* Effect.scoped(
       Effect.gen(function*() {
         const checker = yield* inOwnScope(acquire)
         const beforeRelease = yield* Ref.get(released)
-        yield* expect(beforeRelease).toEqual(0)
         const release = yield* checker.releaseInBackground
         yield* Fiber.await(release)
         const afterRelease = yield* Ref.get(released)
-        yield* expect(afterRelease).toEqual(1)
+        return { beforeRelease, afterRelease }
       }),
+    ).pipe(
+      Effect.flatMap(({ beforeRelease, afterRelease }) =>
+        Ref.get(released).pipe(
+          Effect.map((afterScope) => [beforeRelease, afterRelease, afterScope]),
+        )
+      ),
     )
-    const afterScope = yield* Ref.get(released)
-    yield* expect(afterScope).toEqual(1)
+    yield* expect(counts).toEqual([0, 1, 1])
   })
 
   it('Should_ReleaseOnce_When_CheckFails', function*({ expect }) {
@@ -295,9 +311,11 @@ describe('checker pool handle', () => {
       Effect.fail(StageError.make({ stage: 'mutationTest', reason: 'the checks failed' })),
     )
     const outcome = yield* Effect.scoped(failed).pipe(Effect.exit)
-    yield* expect(outcome).toSatisfy((exit) => Exit.isFailure(exit), 'a failed exit')
     const releasedAfter = yield* Ref.get(released)
-    yield* expect(releasedAfter).toEqual(1)
+    yield* expect({ failed: Exit.isFailure(outcome), released: releasedAfter }).toEqual({
+      failed: true,
+      released: 1,
+    })
   })
 
   it('Should_ReleaseOnce_When_CheckIsInterrupted', function*({ expect }) {
@@ -323,7 +341,9 @@ describe('checker pool handle', () => {
     const failedChecks = groups.flatMap((group) =>
       group.failedChecks.map(([plan, result]) => ({ id: plan.mutant.id, reason: result.reason }))
     )
-    yield* expect(passedIds).toEqual([PLAN_ID_1, PLAN_ID_3])
-    yield* expect(failedChecks).toEqual([{ id: PLAN_ID_2, reason: 'the second checker refused it' }])
+    yield* expect({ passedIds, failedChecks }).toEqual({
+      passedIds: [PLAN_ID_1, PLAN_ID_3],
+      failedChecks: [{ id: PLAN_ID_2, reason: 'the second checker refused it' }],
+    })
   })
 })
