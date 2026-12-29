@@ -1,7 +1,8 @@
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Configuration, Engine, Plugin } from '@systemfsoftware/stryker-js'
 import { Mutant, TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
-import { strykerPlugins as vitestRunnerPlugins } from '@systemfsoftware/stryker-js-vitest-runner'
+// @boundaries-ignore apps/stryker-js/package.json declares this name as a workspace alias of @systemfsoftware/stryker-js-vitest-runner; Turbo matches workspace dependencies by their target name only
+import { strykerPlugins as vitestRunnerPlugins } from '@systemfsoftware/stryker-js-vm-runner'
 import { vi } from '@systemfsoftware/vitest'
 import * as Arr from 'effect/Array'
 import * as Effect from 'effect/Effect'

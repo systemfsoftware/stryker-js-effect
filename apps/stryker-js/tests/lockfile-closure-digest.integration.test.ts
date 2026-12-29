@@ -28,6 +28,15 @@ const LIVE_LOCKFILE = new URL('../../../pnpm-lock.yaml', import.meta.url)
 
 const MUTATION_WORKFLOW = new URL('../../../.github/workflows/mutation.yml', import.meta.url)
 
+// The project paths the frozen lockfiles in real/ record; these are the paths of those commits.
+const FROZEN_LOCKFILE_PROJECTS = [
+  'packages/stryker-js',
+  'packages/stryker-js-typescript-checker',
+  'packages/stryker-js-vitest-runner',
+  'packages/stryker-js-instrumenter',
+  'packages/stryker-js-html-reporter',
+] as const
+
 const ORACLE_PROJECTS = ['a', 'b'] as const
 
 const ORACLE_TEMPLATE_FILES = [
@@ -284,14 +293,14 @@ Feature('Keeping saved verdicts across lockfile edits outside a project dependen
       'A lockfile edit that adds a package no mutated project depends on keeps every mutated project verdicts',
       Gherkin.Do.pipe(
         Given(
-          'the repository lockfile before and after a new test package was added, and the projects the mutation workflow grades',
+          'the repository lockfile before and after a new test package was added, and the projects the frozen lockfiles record',
         )(
           'locks',
           () =>
             Effect.all({
               before: fixtureTextOf('real/pnpm-lock.56426ca94.yaml'),
               after: fixtureTextOf('real/pnpm-lock.ec9dcf63c.yaml'),
-              projects: mutatedProjects,
+              projects: Effect.succeed(FROZEN_LOCKFILE_PROJECTS),
             }),
         ),
         When('each mutated project runs once on the older lockfile and again on the newer one')(
