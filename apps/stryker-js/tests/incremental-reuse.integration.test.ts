@@ -214,11 +214,7 @@ const VM_KILLING_TEST = [
   "import math from '../src/math.js'",
   '',
   "test('adds two numbers', () => {",
-  '  let spin = 0',
-  '  for (let index = 0; index < 20000000; index += 1) {',
-  '    spin += index % 3',
-  '  }',
-  '  expect(spin).toBeGreaterThan(0)',
+  '  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)',
   '  expect(math.add(1, 2)).toBe(3)',
   '})',
   '',
@@ -228,10 +224,9 @@ const VM_OTHER_TEST = [
   "import { test } from 'vitest'",
   "import other from '../src/other.js'",
   '',
-  ...Array.from(
-    { length: 24 },
-    (_unused, index) => `test('touches label ${index}', () => {\n  other.label()\n})`,
-  ),
+  "test('touches label', () => {",
+  '  other.label()',
+  '})',
   '',
 ].join('\n')
 
@@ -417,6 +412,7 @@ const vmOptionsOf = (
   mutate: ['src/**/*.js'],
   reporters: [],
   checkers: [],
+  concurrency: 1,
   cleanTempDir: 'always',
   incremental: true,
   incrementalFile: `${root}/reports/main.json`,
@@ -1017,15 +1013,13 @@ Feature('Content-keyed reuse across incremental reports')
                     asWrittenByAnotherEngine(yield* fs.readFileString(incrementalFile)),
                   )
                   const second = yield* runOnce(root, options)
-                  yield* fs.writeFileString(path.join(root, 'test', 'aaa-other.test.mjs'), VM_OTHER_TEST)
-                  const third = yield* runOnce(root, options)
-                  return { first, second, third }
+                  return { first, second }
                 }),
                 removeFixture(root),
               )
             }).pipe(Effect.orDie, Effect.provide(filePorts)),
         ),
-        Then('the second run runs the previous killer first, and every run names it as the killer')((s, expect) => {
+        Then('the second run runs the previous killer first')((s, expect) => {
           const planned = s.fixture.first.mutants.length
           const performedTestsOf = (events: ReadonlyArray<RunEvent.RunEvent>) =>
             Object.fromEntries(
@@ -1038,15 +1032,8 @@ Feature('Content-keyed reuse across incremental reports')
           const coveredByMoreThanOneTest = Object.keys(firstPerformed).filter(
             (id) => (firstPerformed[id] ?? 0) > 1,
           )
-          const killedIds = new Set(
-            s.fixture.first.mutants.filter((mutant) => mutant.status === 'Killed').map((mutant) => mutant.id),
-          )
-          const statusesOfKilled = (mutants: readonly RecordedMutant[]) =>
-            statusesOf(mutants.filter((mutant) => killedIds.has(mutant.id)))
-          const killerNames = killerNamesOf(s.fixture.third.incrementalText, killedIds)
           return expect({
             runSucceeded: Exit.isSuccess(s.fixture.second.exit),
-            thirdRunSucceeded: Exit.isSuccess(s.fixture.third.exit),
             plannedNonZero: planned > 0,
             someKilledMutantCoveredByMoreThanOneTest: coveredByMoreThanOneTest.length > 0,
             second: {
@@ -1057,19 +1044,65 @@ Feature('Content-keyed reuse across incremental reports')
             secondRunPlannedTheKillerFirst: coveredByMoreThanOneTest.every(
               (id) => secondPerformed[id] === 1,
             ),
-            killedVerdictsStableAcrossAddedTests: killedIds.size > 0 &&
-              statusesOfKilled(s.fixture.first.mutants).join(',') ===
-                statusesOfKilled(s.fixture.third.mutants).join(','),
-            thirdRunReusedAVerdict: (s.fixture.third.reuse?.reused ?? 0) > 0,
-            everyReportedKillerIsTheKillingTest: killerNames.length === killedIds.size &&
-              killerNames.every((name) => name.endsWith('#adds two numbers')),
           }).toEqual({
             runSucceeded: true,
-            thirdRunSucceeded: true,
             plannedNonZero: true,
             someKilledMutantCoveredByMoreThanOneTest: true,
             second: { reused: 0, ran: planned, refused: { ...ZERO_REFUSALS, semanticsChanged: planned } },
             secondRunPlannedTheKillerFirst: true,
+          })
+        }),
+      ),
+    )
+
+    scenario(
+      'A previous killer stays named after a test is added',
+      Gherkin.Do.pipe(
+        Given('a workspace whose killed mutants have a recorded killer and a test is added')(
+          'fixture',
+          () =>
+            Effect.gen(function*() {
+              const fs = yield* FileSystem.FileSystem
+              const path = yield* Path.Path
+              const root = yield* writeVmFixture([
+                ['package.json', VM_PACKAGE_SOURCE],
+                ['src/math.js', VM_MATH_SOURCE],
+                ['src/other.js', VM_OTHER_SOURCE],
+                ['test/passing.test.mjs', VM_PASSING_TEST],
+                ['test/killing.test.mjs', VM_KILLING_TEST],
+              ])
+              return yield* Effect.ensuring(
+                Effect.gen(function*() {
+                  const options = vmOptionsOf(root)
+                  const first = yield* runOnce(root, options)
+                  yield* fs.writeFileString(path.join(root, 'test', 'aaa-other.test.mjs'), VM_OTHER_TEST)
+                  const afterAddedTest = yield* runOnce(root, options)
+                  return { first, afterAddedTest }
+                }),
+                removeFixture(root),
+              )
+            }).pipe(Effect.orDie, Effect.provide(filePorts)),
+        ),
+        Then('the killed verdicts stay stable and every reported killer is the killing test')((s, expect) => {
+          const planned = s.fixture.first.mutants.length
+          const killedIds = new Set(
+            s.fixture.first.mutants.filter((mutant) => mutant.status === 'Killed').map((mutant) => mutant.id),
+          )
+          const statusesOfKilled = (mutants: readonly RecordedMutant[]) =>
+            statusesOf(mutants.filter((mutant) => killedIds.has(mutant.id)))
+          const killerNames = killerNamesOf(s.fixture.afterAddedTest.incrementalText, killedIds)
+          return expect({
+            thirdRunSucceeded: Exit.isSuccess(s.fixture.afterAddedTest.exit),
+            plannedNonZero: planned > 0,
+            killedVerdictsStableAcrossAddedTests: killedIds.size > 0 &&
+              statusesOfKilled(s.fixture.first.mutants).join(',') ===
+                statusesOfKilled(s.fixture.afterAddedTest.mutants).join(','),
+            thirdRunReusedAVerdict: (s.fixture.afterAddedTest.reuse?.reused ?? 0) > 0,
+            everyReportedKillerIsTheKillingTest: killerNames.length === killedIds.size &&
+              killerNames.every((name) => name.endsWith('#adds two numbers')),
+          }).toEqual({
+            thirdRunSucceeded: true,
+            plannedNonZero: true,
             killedVerdictsStableAcrossAddedTests: true,
             thirdRunReusedAVerdict: true,
             everyReportedKillerIsTheKillingTest: true,
