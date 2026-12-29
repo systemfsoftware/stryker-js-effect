@@ -43,6 +43,7 @@ import { Reporter } from '../modules/reporting.js'
 import { AnsiCode } from '../modules/reporting.js'
 import { RunEvents } from '../modules/reporting.js'
 import { WorkerLauncher } from '../modules/workers.js'
+import { NodeHost } from '../node-host.service.js'
 import { admitNonEmptyProject, NonEmptyProjectCommand, ProjectEmpty } from './admit-non-empty-project.workflow.js'
 import type { ValidationSchemaDocument } from './load-config.cell.js'
 import { forkCoreSchema } from './load-config.js'
@@ -115,7 +116,7 @@ export const readPrepare = Effect.fn(SpanTaxonomy.Spans.prepareGather.name)(func
 ): Effect.fn.Return<
   PrepareRaw,
   StageError,
-  Scope.Scope | RunEnvironment | RunEvents | WorkerLauncher | FileSystem.FileSystem | Path.Path | Reporter
+  Scope.Scope | RunEnvironment | RunEvents | WorkerLauncher | FileSystem.FileSystem | Path.Path | Reporter | NodeHost
 > {
   yield* Scope.Scope
   const env = yield* RunEnvironment

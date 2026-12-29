@@ -1,5 +1,3 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import type { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import { describe, it } from '@systemfsoftware/vitest'
@@ -21,7 +19,6 @@ const stringArrayEquivalence = Equivalence.Array(Equivalence.String)
 
 const SURVIVORS_RUN_FIRST_REMEDIATION = 'run a full `stryker run` first, then re-run with --survivors'
 
-const sha256Hex = (content: string) => bytesToHex(sha256(utf8ToBytes(content)))
 const absPath = (file: string): string => `/work/${file}`
 
 /**
@@ -48,7 +45,7 @@ const survivorsOf = (report: Report.MutationTestResult) =>
   )
 
 const priorSourceHashesOf = (report: Report.MutationTestResult) =>
-  Object.fromEntries(Object.entries(report.files).map(([file, fileResult]) => [file, sha256Hex(fileResult.source)]))
+  Object.fromEntries(Object.entries(report.files).map(([file, fileResult]) => [file, fileResult.source]))
 
 const oneOf2 = <A>(first: Arbitrary.Arbitrary<A>, second: Arbitrary.Arbitrary<A>): Arbitrary.Arbitrary<A> =>
   Arbitrary.schema(S.Boolean).pipe(Arbitrary.flatMap((pick) => (pick ? first : second)))
@@ -156,10 +153,7 @@ const matchingFields = (report: Report.MutationTestResult) => ({
   currentConfig: report.config ?? {},
   frameworkVersion: report.framework?.version ?? '',
   sourceContentHashes: Object.fromEntries(
-    Object.entries(report.files).map(([file, fileResult]) => [
-      file,
-      sha256Hex(fileResult.source),
-    ]),
+    Object.entries(report.files).map(([file, fileResult]) => [file, fileResult.source]),
   ),
   priorSourceHashes: priorSourceHashesOf(report),
   priorSurvivors: survivorsOf(report),

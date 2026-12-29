@@ -1,11 +1,10 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Sandwich } from '@systemfsoftware/effect-cell-types'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant, type Options, type TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Cause from 'effect/Cause'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as MutableHashMap from 'effect/MutableHashMap'
@@ -30,12 +29,13 @@ import { StageError } from '../modules/core.js'
 import { relativeNormalizedFileName } from '../modules/files.js'
 import type { Project } from '../modules/files.js'
 import type { SourceParser } from '../modules/files.js'
+import { NodeHost } from '../node-host.service.js'
 import { reportTestIds, ResolveReportTestIds } from '../report-test-ids.workflow.js'
 import type { TestCoverage } from '../test-coverage.schema.js'
 import { engineDigestOf, runInputsDigestOf } from '../verdict-semantics.js'
 import { type IncrementalSourceRead, incrementalSourceReadsOf, optionalField } from './incremental-reuse.js'
 
-const hashOf = (content: string): string => bytesToHex(sha256(utf8ToBytes(content)))
+const encoder = new TextEncoder()
 
 const emptyRefusalCounts = (): Record<ReuseRefusalReason, number> => ({
   semanticsChanged: 0,
@@ -183,8 +183,6 @@ const observedTestFilesOf = (testCoverage: TestCoverage): readonly string[] =>
 const closureTestFilesOf = (input: IncrementalReuseInput): readonly string[] =>
   Arr.dedupe([...input.project.testFiles, ...observedTestFilesOf(input.testCoverage)])
 
-const digestOfEntries = (entries: readonly string[]): string => hashOf(entries.join('\n'))
-
 const digestTextOf = (digest: string | undefined): string => Option.getOrElse(Option.fromUndefinedOr(digest), () => '')
 
 const currentDigestOf = (digests: Record<string, string>, mutantId: Mutant.MutantId): string =>
@@ -250,36 +248,6 @@ const coveringEntryOf = (
   file: string,
 ): string => Option.getOrElse(Option.fromUndefinedOr(entryByTestFile[file]), () => projectDigest)
 
-const uncoveredDigestOf = (
-  testCoverage: TestCoverage,
-  mutantId: Mutant.MutantId,
-  wholeSuiteDigest: string,
-): string =>
-  Boolean.match(runsWholeSuite(testCoverage, mutantId), {
-    onTrue: () => wholeSuiteDigest,
-    onFalse: () => digestOfEntries([]),
-  })
-
-const mutantClosureDigestOf = (
-  testCoverage: TestCoverage,
-  mutantId: Mutant.MutantId,
-  basePath: string,
-  entryByTestFile: Readonly<Record<string, string>>,
-  projectDigest: string,
-  wholeSuiteDigest: string,
-): string => {
-  const covering = [...new Set(coveringTestFilesOf(testCoverage, mutantId, basePath))].sort()
-  return Boolean.match(covering.length > 0, {
-    onTrue: () =>
-      digestOfEntries(covering.map((file) => `${file}\u0000${coveringEntryOf(entryByTestFile, projectDigest, file)}`)),
-    onFalse: () => uncoveredDigestOf(testCoverage, mutantId, wholeSuiteDigest),
-  })
-}
-
-const wholeSuiteDigestOf = (
-  closureEntries: readonly (readonly [string, string])[],
-): string => digestOfEntries(closureEntries.map(([testFile, digest]) => `${testFile}\u0000${digest}`).sort())
-
 const entryDigestsOf = (analysis: ImportClosureAnalysis): Record<string, string> => {
   const digestByTestFile = Object.fromEntries(analysis.closures.map((closure) => [closure.testFile, closure.digest]))
   const openByTestFile = Object.fromEntries(analysis.closures.map((closure) => [closure.testFile, closure.open]))
@@ -305,31 +273,48 @@ const closureEntriesOf = (
 const digestsFromAnalysisOf = (
   input: IncrementalReuseInput,
   analysis: ImportClosureAnalysis,
-): Record<string, string> => {
-  const entryByTestFile = entryDigestsOf(analysis)
-  const closureEntries = closureEntriesOf(analysis, entryByTestFile)
-  const wholeSuiteDigest = Boolean.match(closureEntries.length > 0, {
-    onTrue: () => wholeSuiteDigestOf(closureEntries),
-    onFalse: () => analysis.projectDigest,
+): Effect.Effect<Record<string, string>, never, Digest.Digest> =>
+  Effect.gen(function*() {
+    const digest = yield* Digest.Digest
+    const entryByTestFile = entryDigestsOf(analysis)
+    const closureEntries = closureEntriesOf(analysis, entryByTestFile)
+    const wholeSuiteInput = closureEntries
+      .map(([testFile, closureDigest]) => `${testFile}\u0000${closureDigest}`)
+      .sort()
+      .join('\n')
+    const wholeSuiteDigest = yield* Boolean.match(closureEntries.length > 0, {
+      onTrue: () => digest.digestHex(Digest.sha256, encoder.encode(wholeSuiteInput)),
+      onFalse: () => Effect.succeed(analysis.projectDigest),
+    })
+    const pairs = yield* Effect.forEach(input.currentMutants, (mutant) => {
+      const covering = [...new Set(coveringTestFilesOf(input.testCoverage, mutant.id, input.basePath))].sort()
+      const computed = Boolean.match(covering.length > 0, {
+        onTrue: () =>
+          digest.digestHex(
+            Digest.sha256,
+            encoder.encode(
+              covering.map((file) => `${file}\u0000${coveringEntryOf(entryByTestFile, analysis.projectDigest, file)}`)
+                .join('\n'),
+            ),
+          ),
+        onFalse: () =>
+          Boolean.match(runsWholeSuite(input.testCoverage, mutant.id), {
+            onTrue: () => Effect.succeed(wholeSuiteDigest),
+            onFalse: () => digest.digestHex(Digest.sha256, encoder.encode('')),
+          }),
+      })
+      return Effect.map(computed, (value) => [mutant.id, value] as const)
+    })
+    return Object.fromEntries(pairs)
   })
-  return Object.fromEntries(
-    input.currentMutants.map((mutant) => [
-      mutant.id,
-      mutantClosureDigestOf(
-        input.testCoverage,
-        mutant.id,
-        input.basePath,
-        entryByTestFile,
-        analysis.projectDigest,
-        wholeSuiteDigest,
-      ),
-    ]),
-  )
-}
 
 const closureAnalysisOf = (
   input: IncrementalReuseInput,
-): Effect.Effect<Option.Option<ImportClosureAnalysis>, never, FileSystem.FileSystem | Path.Path | SourceParser> =>
+): Effect.Effect<
+  Option.Option<ImportClosureAnalysis>,
+  never,
+  Digest.Digest | FileSystem.FileSystem | NodeHost | Path.Path | SourceParser
+> =>
   Effect.option(
     analyzeImportClosure({
       rootDir: input.basePath,
@@ -353,11 +338,15 @@ interface ClosureDigestsResult {
 
 const closureDigestsOf = (
   input: IncrementalReuseInput,
-): Effect.Effect<ClosureDigestsResult, never, FileSystem.FileSystem | Path.Path | SourceParser> =>
-  Effect.map(closureAnalysisOf(input), (analysis) =>
+): Effect.Effect<
+  ClosureDigestsResult,
+  never,
+  Digest.Digest | FileSystem.FileSystem | NodeHost | Path.Path | SourceParser
+> =>
+  Effect.flatMap(closureAnalysisOf(input), (analysis) =>
     Option.match(analysis, {
-      onNone: (): ClosureDigestsResult => ({ digests: {}, failed: true }),
-      onSome: (present) => ({ digests: digestsFromAnalysisOf(input, present), failed: false }),
+      onNone: (): Effect.Effect<ClosureDigestsResult> => Effect.succeed({ digests: {}, failed: true }),
+      onSome: (present) => Effect.map(digestsFromAnalysisOf(input, present), (digests) => ({ digests, failed: false })),
     }))
 
 type IncrementalReuseRaw = typeof IncrementalDiffCommand.Encoded & {
@@ -536,7 +525,7 @@ export interface IncrementalReuseInput {
   readonly globalTestInputs: readonly string[]
   readonly observedModules: Readonly<Record<string, readonly string[]>> | undefined
   readonly originalFileOf: (file: string) => string
-  readonly programDigestOf: Effect.Effect<string | undefined>
+  readonly programDigestOf: Effect.Effect<string | undefined, never, Digest.Digest>
 }
 
 export type RefusalCounts = Record<ReuseRefusalReason, number>

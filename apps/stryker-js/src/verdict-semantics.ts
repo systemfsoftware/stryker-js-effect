@@ -1,5 +1,7 @@
 import { Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
+import * as ByteSize from 'effect/ByteSize'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
@@ -7,7 +9,9 @@ import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Order from 'effect/Order'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as S from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 import * as Str from 'effect/String'
 import { type Document, parseAllDocuments, parseDocument, stringify } from 'yaml'
 import {
@@ -25,6 +29,7 @@ import {
   WholeLockfile,
 } from './lockfile-closure.workflow.js'
 import { EngineIdentityUnreadable, EngineManifestSchema } from './modules/core.js'
+import { NodeHost } from './node-host.service.js'
 import {
   PackageManagerManifestSchema,
   PnpmLockfileSchema,
@@ -64,10 +69,7 @@ const LOCKFILE_NAMES: readonly string[] = [
   'bun.lockb',
 ]
 
-const NODE_MAJOR = globalThis.process.versions.node.split('.')[0] ?? ''
-
-export const sha256HexOf = (content: string): string =>
-  globalThis.process.getBuiltinModule('node:crypto').createHash('sha256').update(content).digest('hex')
+const encoder = new TextEncoder()
 
 const isJsonObject = (value: Json): value is JsonObject => Match.record(value)
 
@@ -141,8 +143,8 @@ export const packageManifestInputOf = (content: string): Effect.Effect<string, n
     Effect.orElseSucceed(() => content),
   )
 
-const runInputsDigestOfParts = (inputs: RunInputs): string =>
-  sha256HexOf([inputs.optionsFingerprint, inputs.packageManifest, inputs.lockfile, inputs.nodeMajor].join('\u0000'))
+const runInputsDigestInputOf = (inputs: RunInputs): string =>
+  [inputs.optionsFingerprint, inputs.packageManifest, inputs.lockfile, inputs.nodeMajor].join('\u0000')
 
 const existsAsOption = (
   fs: FileSystem.FileSystem,
@@ -371,17 +373,20 @@ export const runInputsDigestOf = Effect.fnUntraced(function*(
   pathService: Path.Path,
   basePath: string,
   options: Options.StrykerOptions,
-): Effect.fn.Return<string, never> {
+): Effect.fn.Return<string, never, Digest.Digest | NodeHost> {
   const manifest = yield* findUpFrom(fs, pathService, basePath, [PACKAGE_MANIFEST_FILE])
   const lockfile = yield* findUpFrom(fs, pathService, basePath, LOCKFILE_NAMES)
   const command = yield* lockfileCommandOf(fs, pathService, lockfile, manifest)
   const decision = yield* Effect.fromResult(lockfileClosure(command))
-  return runInputsDigestOfParts({
+  const host = yield* NodeHost
+  const digest = yield* Digest.Digest
+  const inputs: RunInputs = {
     optionsFingerprint: yield* optionsFingerprintOf(options).pipe(Effect.orDie),
     packageManifest: yield* packageManifestInputOf(yield* readIfPresent(fs, manifest)),
     lockfile: yield* lockfileInputOf(lockfile, decision),
-    nodeMajor: NODE_MAJOR,
-  })
+    nodeMajor: host.nodeMajor,
+  }
+  return yield* digest.digestHex(Digest.sha256, encoder.encode(runInputsDigestInputOf(inputs)))
 })
 
 const filesOfEntry = Effect.fnUntraced(function*(
@@ -400,21 +405,52 @@ const filesOfEntry = Effect.fnUntraced(function*(
     : [pathService.normalize(entry)]
 })
 
+const copyFileInto = (
+  fs: FileSystem.FileSystem,
+  source: string,
+  target: Uint8Array,
+  cursor: { offset: number },
+): Effect.Effect<void, PlatformError> =>
+  Stream.runForEach(
+    fs.stream(source),
+    (chunk) =>
+      Effect.sync(() => {
+        target.set(chunk, cursor.offset)
+        cursor.offset += chunk.length
+      }),
+  )
+
 export const packageDigestOf = Effect.fnUntraced(function*(
   fs: FileSystem.FileSystem,
   pathService: Path.Path,
   manifestPath: string,
-): Effect.fn.Return<string, EngineIdentityUnreadable> {
+): Effect.fn.Return<string, EngineIdentityUnreadable, Digest.Digest> {
   const root = pathService.dirname(manifestPath)
   return yield* Effect.gen(function*() {
     const manifestText = yield* fs.readFileString(manifestPath)
     const manifest = yield* S.decodeEffect(S.fromJsonString(EngineManifestSchema))(manifestText)
     const declared = yield* Effect.forEach(manifest.files, (entry) => filesOfEntry(fs, pathService, root, entry))
     const files = Arr.sort(Arr.dedupe(declared.flat()), Order.String)
-    const contents = yield* Effect.forEach(files, (file) => fs.readFile(pathService.join(root, file)))
-    const hash = globalThis.process.getBuiltinModule('node:crypto').createHash('sha256').update(manifestText)
-    Arr.zip(files, contents).forEach(([file, bytes]) => hash.update(`\u0000${file}\u0000`).update(bytes))
-    return hash.digest('hex')
+    const manifestBytes = encoder.encode(manifestText)
+    const labels = files.map((file) => encoder.encode(`\u0000${file}\u0000`))
+    const sizes = yield* Effect.forEach(
+      files,
+      (file) => Effect.map(fs.stat(pathService.join(root, file)), (info) => ByteSize.toNumberUnsafe(info.size)),
+    )
+    const total = Arr.zip(labels, sizes).reduce(
+      (sum, [label, size]) => sum + label.length + size,
+      manifestBytes.length,
+    )
+    const joined = new Uint8Array(total)
+    joined.set(manifestBytes, 0)
+    const cursor = { offset: manifestBytes.length }
+    yield* Effect.forEach(Arr.zip(files, labels), ([file, label]) => {
+      joined.set(label, cursor.offset)
+      cursor.offset += label.length
+      return copyFileInto(fs, pathService.join(root, file), joined, cursor)
+    })
+    const digest = yield* Digest.Digest
+    return yield* digest.digestHex(Digest.sha256, joined)
   }).pipe(Effect.mapError((cause) => EngineIdentityUnreadable.make({ manifest: manifestPath, cause })))
 })
 
@@ -433,7 +469,7 @@ const manifestPathOf = (pathService: Path.Path, specifier: string): Effect.Effec
 export const engineDigestOf = Effect.fnUntraced(function*(
   fs: FileSystem.FileSystem,
   pathService: Path.Path,
-): Effect.fn.Return<string, never> {
+): Effect.fn.Return<string, never, Digest.Digest> {
   const digests = yield* Effect.forEach(
     ENGINE_PACKAGE_SPECIFIERS,
     (specifier) =>
@@ -442,7 +478,8 @@ export const engineDigestOf = Effect.fnUntraced(function*(
         Effect.map((digest) => `${specifier}\u0000${digest}`),
       ),
   ).pipe(Effect.orDie)
-  return sha256HexOf(digests.join('\u0000'))
+  const digest = yield* Digest.Digest
+  return yield* digest.digestHex(Digest.sha256, encoder.encode(digests.join('\u0000')))
 })
 
 if (import.meta.vitest !== void 0) {
@@ -510,6 +547,21 @@ if (import.meta.vitest !== void 0) {
   )
 
   const { NodeFileSystem, NodePath } = await import('@effect/platform-node')
+  const { NodeCrypto } = await import('@effect/platform-node-shared/NodeCrypto')
+
+  const nodeHostLayer = Layer.succeed(
+    NodeHost,
+    NodeHost.of({
+      nodeMajor: '24',
+      argv1: '',
+      execPath: '',
+      builtinModules: [],
+      cwd: () => '',
+      chdir: () => {},
+      packageManifestPath: () => undefined,
+      resolveSpecifier: () => '',
+    }),
+  )
 
   const SHIPPED = 'dist/chunks/run.mjs'
 
@@ -526,15 +578,16 @@ if (import.meta.vitest !== void 0) {
           Effect.andThen(fs.writeFileString(pathService.join(root, file), content)),
         )).pipe(Effect.orDie)
       return yield* packageDigestOf(fs, pathService, pathService.join(root, 'package.json')).pipe(Effect.option)
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.mergeAll(NodeCrypto.layerDigest, NodeFileSystem.layer, NodePath.layer)),
+    )
 
   const sameDigest = Option.makeEquivalence(Str.Equivalence)
 
   const CHANGELOG = ['CHANGELOG.md', '## 1.0.0\n'] as const
 
   const FileStem = S.String.check(S.isPattern(/^[a-z][a-z0-9]{0,7}$/u))
-
-  const encoder = new TextEncoder()
 
   const hexOfBytes = (text: string): string =>
     Array.from(encoder.encode(text), (byte) => byte.toString(16).padStart(2, '0')).join('')
@@ -650,7 +703,10 @@ if (import.meta.vitest !== void 0) {
           ),
       ).pipe(Effect.orDie)
       return yield* use(fs, pathService, root)
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)))
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.mergeAll(NodeCrypto.layerDigest, NodeFileSystem.layer, NodePath.layer, nodeHostLayer)),
+    )
 
   it.effect.prop(
     '∀so_String_≡ASourceDirectoryDigestsAsItsProject',
@@ -755,6 +811,9 @@ if (import.meta.vitest !== void 0) {
           ...INSTALL_EDITS.map((edit) => edit(presentOf(settings), packageManager)),
         ]
         return movedEverywhereOf(yield* Effect.forEach(variants, (variant) => subject(root, variant, options)))
-      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer))),
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.mergeAll(NodeCrypto.layerDigest, NodeFileSystem.layer, NodePath.layer, nodeHostLayer)),
+      ),
   )
 }

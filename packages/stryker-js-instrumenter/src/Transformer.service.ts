@@ -1,6 +1,7 @@
 import type { Ignorer } from '@systemfsoftware/stryker-ignorer-interface'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant as ApiMutant, Options } from '@systemfsoftware/stryker-js-plugin-interface'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import { dual } from 'effect/Function'
 import * as Match from 'effect/Match'
@@ -81,7 +82,7 @@ import { InstrumentError } from './Instrument.schema.js'
 import { COVER_MUTANT_HELPER, IS_MUTANT_ACTIVE_HELPER, placeHeaderIfNeeded } from './InstrumentHeader.js'
 import { lineStartsOf, locationOf, positionAt } from './Location.js'
 import type { LineStarts, ScriptOrigin } from './Location.schema.js'
-import { mutantIdOf, type MutantTuple, mutantTupleKey } from './MutantIdentity.js'
+import { mutantIdentityInputOf, mutantIdFromHex, type MutantTuple, mutantTupleKey } from './MutantIdentity.js'
 import {
   applyMutant,
   createMutant,
@@ -119,6 +120,8 @@ import {
   type SubsumptionReplacement,
   type SubsumptionSite,
 } from './subsume-mutants.workflow.js'
+
+const encoder = new TextEncoder()
 
 const comparePositions = (a: ApiMutant.Position, b: ApiMutant.Position): number => {
   const lineDelta = a.line - b.line
@@ -675,7 +678,7 @@ const transformDataFirst = (
   ast: Ast,
   mutantCollector: MutantCollector,
   transformerContext: Omit<TransformerContext, 'transform'>,
-): Effect.Effect<readonly string[], ParseFailed | InstrumentError> => {
+): Effect.Effect<readonly string[], ParseFailed | InstrumentError, Digest.Digest> => {
   const context: TransformerContext = {
     ...transformerContext,
     transform,
@@ -699,18 +702,18 @@ export const transform: {
     ast: Ast,
     mutantCollector: MutantCollector,
     transformerContext: Omit<TransformerContext, 'transform'>,
-  ): Effect.Effect<readonly string[], ParseFailed | InstrumentError>
+  ): Effect.Effect<readonly string[], ParseFailed | InstrumentError, Digest.Digest>
   (
     mutantCollector: MutantCollector,
     transformerContext: Omit<TransformerContext, 'transform'>,
-  ): (ast: Ast) => Effect.Effect<readonly string[], ParseFailed | InstrumentError>
+  ): (ast: Ast) => Effect.Effect<readonly string[], ParseFailed | InstrumentError, Digest.Digest>
 } = dual((args: IArguments): boolean => args.length >= 3, transformDataFirst)
 
 export type AstTransformer<T extends Ast = Ast> = (
   ast: T,
   mutantCollector: MutantCollector,
   context: TransformerContext,
-) => Effect.Effect<readonly string[], ParseFailed | InstrumentError>
+) => Effect.Effect<readonly string[], ParseFailed | InstrumentError, Digest.Digest>
 
 export interface TransformerContext {
   transform: AstTransformer
@@ -1004,46 +1007,66 @@ const subsumptionReplacementOf = (mutatorName: string, replacement: Node): Subsu
     onSome: (operator) => OrderingOperator.make({ operator }),
   })
 
-const mutablesFor = (
+const mutablesFor = Effect.fnUntraced(function*(
   frame: NodeFrame,
   location: ApiMutant.Location,
   context: PlacementContext,
-): readonly MutableCandidate[] => {
-  const ancestors = ancestorsOfFrame(frame)
-  const mutatorContext = toMutatorContext(ancestors, context.mutantSetPolicy)
-  const replacements = context.mutatorEntries.flatMap(([mutatorName, mutate]) =>
-    [...mutate(frame.node, mutatorContext)].map((replacement) => ({ mutatorName, replacement }))
-  )
-  if (replacements.length === 0) return []
-  const ignorerAnswer = Option.getOrUndefined(ignorerAnswerFor(frame.node, ancestors, context.ignorers))
-  const aridReason = Option.getOrUndefined(aridReasonOf(frame, context.mutantSetPolicy, context.aridImportTable))
-  const originalCode = printNode(frame.node)
-  // The mutant-set policy compares what the placers plant: each replacement without its outer parentheses, as
-  // replacementRecord and expressionMutantPlacer unwrap it, against the original node unwrapped the same way. The
-  // printer keeps every inner ParenthesizedExpression, so the text differs whenever the planted code does.
-  const plantedOriginal = printNode(unwrapParenthesizedExpression(frame.node))
-  return replacements.map(({ mutatorName, replacement }): MutableCandidate => {
-    const replacementCode = printNode(replacement)
-    const tuple: MutantTuple = { fileName: context.fileName, mutatorName, originalCode, replacementCode }
-    return {
-      node: frame.node,
-      replacement,
-      data: {
-        id: mutantIdOf({ ...tuple, ordinal: context.ordinalOf(tuple) }),
-        mutatorName,
-        replacementCode,
-        location,
-        ignorerAnswer,
-        ...(aridReason === undefined ? {} : { aridReason }),
-        mutantSet: {
-          originalCode: plantedOriginal,
-          replacementCode: printNode(unwrapParenthesizedExpression(replacement)),
-        },
-        subsumption: subsumptionReplacementOf(mutatorName, replacement),
-      },
-    }
+): Effect.fn.Return<readonly MutableCandidate[], InstrumentError, Digest.Digest> {
+  const digest = yield* Digest.Digest
+  const prepared = yield* Effect.try({
+    try: () => {
+      const ancestors = ancestorsOfFrame(frame)
+      const mutatorContext = toMutatorContext(ancestors, context.mutantSetPolicy)
+      const replacements = context.mutatorEntries.flatMap(([mutatorName, mutate]) =>
+        [...mutate(frame.node, mutatorContext)].map((replacement) => ({ mutatorName, replacement }))
+      )
+      if (replacements.length === 0) return []
+      const ignorerAnswer = Option.getOrUndefined(ignorerAnswerFor(frame.node, ancestors, context.ignorers))
+      const aridReason = Option.getOrUndefined(aridReasonOf(frame, context.mutantSetPolicy, context.aridImportTable))
+      const originalCode = printNode(frame.node)
+      // The mutant-set policy compares what the placers plant: each replacement without its outer parentheses, as
+      // replacementRecord and expressionMutantPlacer unwrap it, against the original node unwrapped the same way. The
+      // printer keeps every inner ParenthesizedExpression, so the text differs whenever the planted code does.
+      const plantedOriginal = printNode(unwrapParenthesizedExpression(frame.node))
+      return replacements.map(({ mutatorName, replacement }) => {
+        const replacementCode = printNode(replacement)
+        const tuple: MutantTuple = { fileName: context.fileName, mutatorName, originalCode, replacementCode }
+        return {
+          node: frame.node,
+          replacement,
+          identity: { ...tuple, ordinal: context.ordinalOf(tuple) },
+          mutatorName,
+          replacementCode,
+          ignorerAnswer,
+          aridReason,
+          plantedOriginal,
+        }
+      })
+    },
+    catch: traversalFailure,
   })
-}
+  return yield* Effect.forEach(prepared, (candidate) =>
+    Effect.map(
+      digest.digestHex(Digest.sha256, encoder.encode(mutantIdentityInputOf(candidate.identity))),
+      (hex): MutableCandidate => ({
+        node: candidate.node,
+        replacement: candidate.replacement,
+        data: {
+          id: mutantIdFromHex(hex),
+          mutatorName: candidate.mutatorName,
+          replacementCode: candidate.replacementCode,
+          location,
+          ignorerAnswer: candidate.ignorerAnswer,
+          ...(candidate.aridReason === undefined ? {} : { aridReason: candidate.aridReason }),
+          mutantSet: {
+            originalCode: candidate.plantedOriginal,
+            replacementCode: printNode(unwrapParenthesizedExpression(candidate.replacement)),
+          },
+          subsumption: subsumptionReplacementOf(candidate.mutatorName, candidate.replacement),
+        },
+      }),
+    ))
+})
 
 const mutateRangesOf = (mutateDescription: MutateDescription): Option.Option<readonly ApiMutant.Location[]> =>
   Option.filter(Option.some(mutateDescription), isMutateRangeList)
@@ -1220,35 +1243,44 @@ const planMutantsAt = (
   )
 }
 
-const candidatesFor = (
+const attemptSync = <A>(attempt: () => A): Effect.Effect<A, InstrumentError> =>
+  Effect.try({ try: attempt, catch: traversalFailure })
+
+const attemptResult = <A>(
+  attempt: () => Result.Result<A, InstrumentationRefusal>,
+): Effect.Effect<A, InstrumentError> =>
+  Effect.flatMap(attemptSync(attempt), (result) => Effect.fromResult(result).pipe(Effect.mapError(refusalError)))
+
+const candidatesFor = Effect.fnUntraced(function*(
   frame: NodeFrame,
   location: ApiMutant.Location,
   context: PlacementContext,
-): readonly MutableCandidate[] =>
-  Match.value(shouldMutateAt(location, context.mutateDescription)).pipe(
+): Effect.fn.Return<readonly MutableCandidate[], InstrumentError, Digest.Digest> {
+  return yield* Match.value(shouldMutateAt(location, context.mutateDescription)).pipe(
     Match.when(true, () => mutablesFor(frame, location, context)),
-    Match.orElse((): readonly MutableCandidate[] => []),
+    Match.orElse((): Effect.Effect<readonly MutableCandidate[], InstrumentError, Digest.Digest> => Effect.succeed([])),
   )
+})
 
 const needsPlan = (
   candidates: readonly MutableCandidate[],
   directives: readonly LocatedDirective[],
 ): boolean => [candidates.length > 0, directives.length > 0].some(Boolean)
 
-const planAtNode = (
+const planAtNode = Effect.fnUntraced(function*(
   frame: NodeFrame,
   directives: readonly LocatedDirective[],
   location: ApiMutant.Location,
   state: FoldState,
   context: PlacementContext,
-): Result.Result<FoldState, InstrumentationRefusal> => {
-  const candidates = candidatesFor(frame, location, context)
-  return Match.value(needsPlan(candidates, directives)).pipe(
-    Match.when(false, () => Result.succeed(state)),
-    Match.when(true, () => planMutantsAt(frame, candidates, directives, location, state, context)),
+): Effect.fn.Return<FoldState, InstrumentError, Digest.Digest> {
+  const candidates = yield* candidatesFor(frame, location, context)
+  return yield* Match.value(needsPlan(candidates, directives)).pipe(
+    Match.when(false, () => Effect.succeed(state)),
+    Match.when(true, () => attemptResult(() => planMutantsAt(frame, candidates, directives, location, state, context))),
     Match.exhaustive,
   )
-}
+})
 
 const claimSelf = (
   frame: NodeFrame,
@@ -1319,52 +1351,49 @@ const foldChildren = (
   frame: NodeFrame,
   state: FoldState,
   context: PlacementContext,
-): Result.Result<FoldState, InstrumentationRefusal> =>
-  childNodes(frame.node).reduce<Result.Result<FoldState, InstrumentationRefusal>>(
+): Effect.Effect<FoldState, InstrumentError, Digest.Digest> =>
+  childNodes(frame.node).reduce<Effect.Effect<FoldState, InstrumentError, Digest.Digest>>(
     (accumulated, child) =>
-      Result.flatMap(accumulated, (current) => foldPlacements({ node: child.node, parent: frame }, current, context)),
-    Result.succeed(state),
+      Effect.flatMap(accumulated, (current) => foldPlacements({ node: child, parent: frame }, current, context)),
+    Effect.succeed(state),
   )
 
-const visitFrame = (
+const visitFrame = Effect.fnUntraced(function*(
   frame: NodeFrame,
   directives: readonly LocatedDirective[],
   location: ApiMutant.Location,
   state: FoldState,
   context: PlacementContext,
-): Result.Result<FoldState, InstrumentationRefusal> => {
-  const facts = placementFactsOf(frame)
-  const claimed = claimSelf(frame, facts, state.claims, context)
-  return Result.flatMap(
-    planAtNode(frame, directives, location, { ...state, claims: claimed }, context),
-    (afterPlan) =>
-      Result.flatMap(
-        foldChildren(frame, afterPlan, context),
-        (afterChildren) => emitPlacement(frame, afterChildren, context),
-      ),
-  )
-}
+): Effect.fn.Return<FoldState, InstrumentError, Digest.Digest> {
+  const claimed = yield* attemptSync(() => claimSelf(frame, placementFactsOf(frame), state.claims, context))
+  const afterPlan = yield* planAtNode(frame, directives, location, { ...state, claims: claimed }, context)
+  const afterChildren = yield* foldChildren(frame, afterPlan, context)
+  return yield* attemptResult(() => emitPlacement(frame, afterChildren, context))
+})
 
-const foldPlacements = (
+const foldPlacements = Effect.fnUntraced(function*(
   frame: NodeFrame,
   state: FoldState,
   context: PlacementContext,
-): Result.Result<FoldState, InstrumentationRefusal> =>
-  Result.flatMap(locationOfNode(frame, context), (location) => {
+): Effect.fn.Return<FoldState, InstrumentError, Digest.Digest> {
+  const location = yield* attemptResult(() => locationOfNode(frame, context))
+  const prepared = yield* attemptSync(() => {
     const directives = directivesOf(frame.node, location.start.line)
     const ruled: FoldState = { ...state, directiveRule: directives.reduce(foldInto, state.directiveRule) }
-    return Match.value(shouldSkipNode(frame, location, context.mutateDescription)).pipe(
-      Match.when(true, () => Result.succeed(ruled)),
-      Match.when(false, () => visitFrame(frame, directives, location, ruled, context)),
-      Match.exhaustive,
-    )
+    return { directives, ruled, skip: shouldSkipNode(frame, location, context.mutateDescription) }
   })
+  return yield* Match.value(prepared.skip).pipe(
+    Match.when(true, () => Effect.succeed(prepared.ruled)),
+    Match.when(false, () => visitFrame(frame, prepared.directives, location, prepared.ruled, context)),
+    Match.exhaustive,
+  )
+})
 
 const planInstrumentation = (
   root: Program,
   context: PlacementContext,
-): Result.Result<InstrumentationPlan, InstrumentationRefusal> =>
-  Result.map(
+): Effect.Effect<InstrumentationPlan, InstrumentError, Digest.Digest> =>
+  Effect.map(
     foldPlacements({ node: root, parent: null }, initialFoldState(), context),
     (state) => ({
       mutants: state.mutants,
@@ -1479,17 +1508,7 @@ const transformScriptDataFirst: AstTransformer<ScriptAst> = Effect.fn(
       ordinalOf: mutantCollector.ordinalOf,
     }
 
-    const planned = yield* Effect.try({
-      try: () => planInstrumentation(root, context),
-      catch: traversalFailure,
-    })
-    const plan = yield* Match.value(planned).pipe(
-      Match.when(Result.isFailure, (refused) => {
-        const error = refusalError(refused.failure)
-        return Effect.fail(error)
-      }),
-      Match.orElse((succeeded) => Effect.succeed(succeeded.success)),
-    )
+    const plan = yield* planInstrumentation(root, context)
 
     mutantCollector.append(plan.mutants)
     yield* applyPlan(root, plan, context)
@@ -1504,11 +1523,11 @@ export const transformScript: {
     ast: ScriptAst,
     mutantCollector: MutantCollector,
     context: TransformerContext,
-  ): Effect.Effect<readonly string[], ParseFailed | InstrumentError>
+  ): Effect.Effect<readonly string[], ParseFailed | InstrumentError, Digest.Digest>
   (
     mutantCollector: MutantCollector,
     context: TransformerContext,
-  ): (ast: ScriptAst) => Effect.Effect<readonly string[], ParseFailed | InstrumentError>
+  ): (ast: ScriptAst) => Effect.Effect<readonly string[], ParseFailed | InstrumentError, Digest.Digest>
 } = dual((args: IArguments): boolean => args.length >= 3, transformScriptDataFirst)
 
 function toMutatorContext(ancestors: readonly Node[], mutantSetPolicy: Options.MutantSetPolicyType): MutatorContext {

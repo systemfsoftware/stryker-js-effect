@@ -1,6 +1,7 @@
+import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 
 import { stockOptions } from './__fixtures__/instrument.js'
 
@@ -157,7 +158,7 @@ const Feature = makeFeature({ it })
 
 Feature('Regex mutation characterization')
   .live('parses real source with the oxc parser loaded at run time')
-  .withLayer(Layer.empty)
+  .withLayer(NodeCrypto.layerDigest)
   .body(({ scenario }) => {
     scenario(
       'The full corpus yields exactly its recorded replacements in order',

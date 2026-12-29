@@ -1,6 +1,5 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import * as Arr from 'effect/Array'
+import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as HashSet from 'effect/HashSet'
@@ -35,6 +34,7 @@ import {
   type TestFileClosure,
 } from './modules/files.js'
 import { SourceParser } from './modules/files.js'
+import { NodeHost } from './node-host.service.js'
 import { selectManifestTarget } from './select-manifest-target.workflow.js'
 import { packageManifestInputOf } from './verdict-semantics.js'
 
@@ -101,7 +101,7 @@ const CONCURRENCY = 24
 
 const PACKAGE_MANIFEST_FILE = 'package.json'
 
-const BUILTIN_MODULES: readonly string[] = globalThis.process.getBuiltinModule('node:module').builtinModules
+const encoder = new TextEncoder()
 
 const SCRIPT_LANGUAGES: Readonly<Record<string, ScriptLanguage>> = {
   '.cjs': 'js',
@@ -156,8 +156,6 @@ const EXTENSION_SWAPS: Readonly<Record<string, readonly string[]>> = {
 
 const EXTERNAL_RESOLUTION: Resolution = { kind: 'External', file: '' }
 const UNRESOLVED_RESOLUTION: Resolution = { kind: 'Unresolved', file: '' }
-
-const hashOf = (content: string): string => bytesToHex(sha256(utf8ToBytes(content)))
 
 const scanSource = Effect.fnUntraced(function*(content: string, absolute: string, language: ScriptLanguage) {
   const parser = yield* SourceParser
@@ -322,9 +320,9 @@ const manifestTargetOf = (
       (unreachable: never) => unreachable,
     )
 
-const specifierKindOf = (specifier: string): ModuleSpecifierKind =>
+const specifierKindOf = (specifier: string, builtins: readonly string[]): ModuleSpecifierKind =>
   Result.getOrElse(
-    classifyModuleSpecifier(ClassifyModuleSpecifierCommand.make({ specifier, builtins: BUILTIN_MODULES })),
+    classifyModuleSpecifier(ClassifyModuleSpecifierCommand.make({ specifier, builtins })),
     (unreachable: never) => unreachable,
   )
 
@@ -379,7 +377,7 @@ const packageScopeOf = Effect.fnUntraced(function*(input: ResolveInput) {
 const followPackageImport = Effect.fnUntraced(function*(
   input: ResolveInput,
   scopeDirectory: string,
-): Effect.fn.Return<Resolution, PlatformError, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<Resolution, PlatformError, FileSystem.FileSystem | Path.Path | NodeHost> {
   const real = yield* realPathOf(scopeDirectory)
   const scopeKey = relativeNormalizedFileName(real, input.realRoot)
   const target = manifestTargetOf(
@@ -407,16 +405,16 @@ const resolveSubpathImport = Effect.fnUntraced(function*(input: ResolveInput) {
   })
 })
 
-const resolveSpecifier = (
-  input: ResolveInput,
-): Effect.Effect<Resolution, PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Match.value(specifierKindOf(input.specifier)).pipe(
+const resolveSpecifier = Effect.fnUntraced(function*(input: ResolveInput) {
+  const host = yield* NodeHost
+  return yield* Match.value(specifierKindOf(input.specifier, host.builtinModules)).pipe(
     Match.tag('PathSpecifier', () => resolvePathSpecifier(input)),
     Match.tag('SubpathImportSpecifier', () => resolveSubpathImport(input)),
     Match.tag('BuiltinSpecifier', () => Effect.succeed(EXTERNAL_RESOLUTION)),
     Match.tag('PackageSpecifier', (specifier) => resolvePackageSpecifier(input, specifier)),
     Match.exhaustive,
   )
+})
 
 const resolveMemoized = Effect.fnUntraced(function*(
   memo: MutableHashMap.MutableHashMap<string, Resolution>,
@@ -463,24 +461,19 @@ const isPackageManifest = (key: string): boolean =>
 const verdictContentOf = (loaded: LoadedFile): Effect.Effect<string> =>
   isPackageManifest(loaded.key) ? packageManifestInputOf(loaded.content) : Effect.succeed(loaded.content)
 
-const unparsedScan = (loaded: LoadedFile, verdictContent: string): ModuleScan => ({
-  key: loaded.key,
-  contentHash: hashOf(verdictContent),
-  dependencies: [],
-  open: INERT_EXTENSIONS[extensionOf(loaded.key)] !== true,
-  dynamicOpen: false,
-})
-
 const parsedScan = Effect.fnUntraced(function*(
   loaded: LoadedFile,
   language: ScriptLanguage,
-  resolve: (specifier: string) => Effect.Effect<Resolution, PlatformError, FileSystem.FileSystem | Path.Path>,
+  resolve: (
+    specifier: string,
+  ) => Effect.Effect<Resolution, PlatformError, FileSystem.FileSystem | Path.Path | NodeHost>,
 ) {
   const scan = yield* scanSource(loaded.content, loaded.absolute, language)
   const resolutions = yield* Effect.forEach(scan.specifiers, resolve, { concurrency: CONCURRENCY })
+  const digest = yield* Digest.Digest
   return {
     key: loaded.key,
-    contentHash: hashOf(loaded.content),
+    contentHash: yield* digest.digestHex(Digest.sha256, encoder.encode(loaded.content)),
     dependencies: dependencyFiles(resolutions),
     open: scan.parseFailed || resolutions.some(opensClosure),
     dynamicOpen: scan.dynamicOpen,
@@ -495,7 +488,17 @@ const moduleScanOf = Effect.fnUntraced(function*(
 ) {
   const loaded = yield* readProjectFile(roots, file)
   const language = SCRIPT_LANGUAGES[extensionOf(loaded.key)]
-  if (language === undefined) return unparsedScan(loaded, yield* verdictContentOf(loaded))
+  if (language === undefined) {
+    const digest = yield* Digest.Digest
+    const verdictContent = yield* verdictContentOf(loaded)
+    return {
+      key: loaded.key,
+      contentHash: yield* digest.digestHex(Digest.sha256, encoder.encode(verdictContent)),
+      dependencies: [],
+      open: INERT_EXTENSIONS[extensionOf(loaded.key)] !== true,
+      dynamicOpen: false,
+    }
+  }
   return yield* parsedScan(loaded, language, (specifier) =>
     resolveMemoized(memo, {
       files,
@@ -523,7 +526,12 @@ const modulesOf = (mode: OpenMode, scanned: readonly ModuleScan[]): Record<strin
 
 const digestLine = (scan: ModuleScan): string => `${scan.key}\u0000${scan.contentHash}`
 
-const projectDigestOf = (scanned: readonly ModuleScan[]): string => hashOf(scanned.map(digestLine).sort().join('\n'))
+const projectDigestInputOf = (scanned: readonly ModuleScan[]): string => scanned.map(digestLine).sort().join('\n')
+
+const projectDigestOf = Effect.fnUntraced(function*(scanned: readonly ModuleScan[]) {
+  const digest = yield* Digest.Digest
+  return yield* digest.digestHex(Digest.sha256, encoder.encode(projectDigestInputOf(scanned)))
+})
 
 const sortedKeys = (roots: Roots, files: readonly string[]): readonly string[] =>
   [...HashSet.fromIterable(files.map((file) => keyOf(roots, file)))].sort()
@@ -549,29 +557,33 @@ const contentHashOf = (
   file: string,
 ): string => Option.getOrElse(MutableHashMap.get(hashes, file), () => '')
 
-const closureDigestOf = (
+const closureDigestInputOf = (
   hashes: MutableHashMap.MutableHashMap<string, string>,
   projectDigest: string,
   closure: TestFileClosure,
 ): string =>
-  hashOf(
-    [
-      ...[...closure.files]
-        .sort()
-        .map((file) => `${file}\u0000${contentHashOf(hashes, file)}`),
-      ...(closure.open ? [projectDigest] : []),
-    ].join('\n'),
-  )
+  [
+    ...[...closure.files]
+      .sort()
+      .map((file) => `${file}\u0000${contentHashOf(hashes, file)}`),
+    ...(closure.open ? [projectDigest] : []),
+  ].join('\n')
 
-const closureWithDigest = (
+const closureWithDigest = Effect.fnUntraced(function*(
   hashes: MutableHashMap.MutableHashMap<string, string>,
   projectDigest: string,
   closure: TestFileClosure,
-): TestFileClosureDigest => ({
-  testFile: closure.testFile,
-  files: closure.files,
-  open: closure.open,
-  digest: closureDigestOf(hashes, projectDigest, closure),
+) {
+  const digest = yield* Digest.Digest
+  return {
+    testFile: closure.testFile,
+    files: closure.files,
+    open: closure.open,
+    digest: yield* digest.digestHex(
+      Digest.sha256,
+      encoder.encode(closureDigestInputOf(hashes, projectDigest, closure)),
+    ),
+  }
 })
 
 const scannedOf = (scanned: MutableHashMap.MutableHashMap<string, ModuleScan>): readonly ModuleScan[] => [
@@ -593,7 +605,11 @@ const scanPendingOf = Effect.fnUntraced(function*(
   memo: MutableHashMap.MutableHashMap<string, Resolution>,
   scanned: MutableHashMap.MutableHashMap<string, ModuleScan>,
   pending: readonly string[],
-): Effect.fn.Return<readonly ModuleScan[], PlatformError, FileSystem.FileSystem | Path.Path | SourceParser> {
+): Effect.fn.Return<
+  readonly ModuleScan[],
+  PlatformError,
+  Digest.Digest | FileSystem.FileSystem | NodeHost | Path.Path | SourceParser
+> {
   const batch = Arr.dedupe(pending).filter((file) => !MutableHashMap.has(scanned, file))
   const results = yield* Effect.forEach(
     batch,
@@ -618,14 +634,18 @@ const scanReachable = (
   files: HashSet.HashSet<string>,
   memo: MutableHashMap.MutableHashMap<string, Resolution>,
   seeds: readonly string[],
-): Effect.Effect<readonly ModuleScan[], PlatformError, FileSystem.FileSystem | Path.Path | SourceParser> =>
-  scanPendingOf(roots, files, memo, MutableHashMap.empty<string, ModuleScan>(), seeds)
+): Effect.Effect<
+  readonly ModuleScan[],
+  PlatformError,
+  Digest.Digest | FileSystem.FileSystem | NodeHost | Path.Path | SourceParser
+> => scanPendingOf(roots, files, memo, MutableHashMap.empty<string, ModuleScan>(), seeds)
 
 const leafScanOf = Effect.fnUntraced(function*(roots: Roots, file: string) {
   const loaded = yield* readProjectFile(roots, file)
+  const digest = yield* Digest.Digest
   return {
     key: loaded.key,
-    contentHash: hashOf(loaded.content),
+    contentHash: yield* digest.digestHex(Digest.sha256, encoder.encode(loaded.content)),
     dependencies: [],
     open: false,
     dynamicOpen: false,
@@ -739,7 +759,11 @@ const closuresOf = (command: ImportClosureCommand): readonly TestFileClosure[] =
 
 export const analyzeImportClosure = Effect.fnUntraced(function*(
   input: ImportClosureInput,
-): Effect.fn.Return<ImportClosureAnalysis, PlatformError, FileSystem.FileSystem | Path.Path | SourceParser> {
+): Effect.fn.Return<
+  ImportClosureAnalysis,
+  PlatformError,
+  Digest.Digest | FileSystem.FileSystem | NodeHost | Path.Path | SourceParser
+> {
   const roots = yield* readRoots(input)
   const testKeys = sortedKeys(roots, input.testFiles)
   const seeds = [...HashSet.fromIterable(input.projectFiles.map((file) => keyOf(roots, file)))]
@@ -748,7 +772,7 @@ export const analyzeImportClosure = Effect.fnUntraced(function*(
   const reachable = yield* scanReachable(roots, files, memo, seeds)
   const globalScans = yield* hashGlobalInputsOf(roots, globalInputKeysOf(roots, input, reachable))
   const baseScanned = [...reachable, ...globalScans]
-  const projectDigest = projectDigestOf(baseScanned)
+  const projectDigest = yield* projectDigestOf(baseScanned)
   const baseHashes = MutableHashMap.fromIterable(baseScanned.map((scan) => [scan.key, scan.contentHash] as const))
   const evidence = yield* observedEvidenceOf(roots, input)
   const unevidenced = testKeys.filter((key) => !evidence.has(key))
@@ -756,7 +780,7 @@ export const analyzeImportClosure = Effect.fnUntraced(function*(
   const baseClosures = closuresOf(commandOf(input, roots, baseScanned, unevidenced, 'Combined'))
   if (evidenced.length === 0) {
     return {
-      closures: baseClosures.map((closure) => closureWithDigest(baseHashes, projectDigest, closure)),
+      closures: yield* Effect.forEach(baseClosures, (closure) => closureWithDigest(baseHashes, projectDigest, closure)),
       projectDigest,
     }
   }
@@ -776,7 +800,7 @@ export const analyzeImportClosure = Effect.fnUntraced(function*(
   )
   const closures = testKeys.flatMap((key) => Option.toArray(Option.fromUndefinedOr(byTestFile.get(key))))
   return {
-    closures: closures.map((closure) => closureWithDigest(hashes, projectDigest, closure)),
+    closures: yield* Effect.forEach(closures, (closure) => closureWithDigest(hashes, projectDigest, closure)),
     projectDigest,
   }
 })

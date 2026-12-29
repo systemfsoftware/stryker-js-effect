@@ -4,6 +4,7 @@ import type { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Checker } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Array from 'effect/Array'
 import * as Clock from 'effect/Clock'
+import * as Digest from 'effect/crypto/Digest'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
@@ -17,7 +18,6 @@ import * as Stream from 'effect/Stream'
 
 import type { CheckerContractBroken } from '../admit-checker-answer.workflow.js'
 import { StageError } from '../modules/core.js'
-import { sha256HexOf } from '../modules/planning.js'
 import { PhaseClock } from '../modules/reporting.js'
 import { checkCell } from './check.cell.js'
 import type { CheckerCrash, CheckerResourceService } from './Checker.handle.js'
@@ -125,6 +125,8 @@ const noIgnoredChecks: readonly (readonly [Mutant.MutantRunPlan, Checker.Ignored
 
 const noCheckMs: Readonly<Record<string, number>> = {}
 
+const encoder = new TextEncoder()
+
 const checkMsOf = (checkMsByMutantId: Readonly<Record<string, number>>, mutantId: string): number =>
   Option.getOrElse(Option.fromUndefinedOr(checkMsByMutantId[mutantId]), () => 0)
 
@@ -209,8 +211,8 @@ const digestLineOf = (
   )
 
 export const programDigestOf = dual<
-  (project: string) => (handle: CheckerPoolHandle) => Effect.Effect<string | undefined>,
-  (handle: CheckerPoolHandle, project: string) => Effect.Effect<string | undefined>
+  (project: string) => (handle: CheckerPoolHandle) => Effect.Effect<string | undefined, never, Digest.Digest>,
+  (handle: CheckerPoolHandle, project: string) => Effect.Effect<string | undefined, never, Digest.Digest>
 >(
   2,
   (handle, project) => Effect.orElseSucceed(answeredProgramDigestOf(handle, project), () => undefined),
@@ -224,9 +226,16 @@ const answeredProgramDigestOf = Effect.fn(SpanTaxonomy.Spans.checkerPoolProgramD
     CheckerPoolHandle.slot(handle),
     (slot) => Effect.forEach(slot, (entry) => digestLineOf(project, entry)),
   )
-  return Option.getOrUndefined(
-    Option.map(Option.all(lines), (answered) => sha256HexOf([...answered].sort().join('\n'))),
-  )
+  const answered = Option.all(lines)
+  const digest = yield* Digest.Digest
+  return yield* Option.match(answered, {
+    onNone: () => Effect.succeed(Option.none<string>()),
+    onSome: (digests) =>
+      Effect.map(
+        digest.digestHex(Digest.sha256, encoder.encode([...digests].sort().join('\n'))),
+        Option.some,
+      ),
+  })
 })
 
 const failedElement = (

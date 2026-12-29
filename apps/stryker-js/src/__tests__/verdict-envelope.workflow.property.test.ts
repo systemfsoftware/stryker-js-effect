@@ -3,6 +3,7 @@ import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Report } from '@systemfsoftware/stryker-js-plugin-interface'
 import { describe, it } from '@systemfsoftware/vitest'
 import * as Arr from 'effect/Array'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
@@ -12,7 +13,7 @@ import * as S from 'effect/Schema'
 import { actionableMutants, buildVerdictEnvelope, generateRunId } from '../reporting/verdict-envelope.js'
 
 const pathService = Effect.runSync(Effect.provide(Path.Path, Path.layer))
-const fixedRunId = generateRunId(DateTime.makeUnsafe(0))
+const fixedRunId = RunEvent.RunId.make('0'.repeat(26))
 
 const ACTIONABLE_STATUSES: Readonly<Record<string, true>> = Object.fromEntries(
   Mutant.ActionableStatusSchema.literals.map((status) => [status, true] as const),
@@ -91,7 +92,7 @@ describe('actionableMutants', () => {
 })
 
 describe('generateRunId', () => {
-  it.prop(
+  it.effect.prop(
     '∀bd_RunIdTimePrefix_≤ForLaterEpoch',
     {
       of: [
@@ -101,6 +102,12 @@ describe('generateRunId', () => {
       subject: generateRunId,
     },
     (subject, [base, delta]) =>
-      subject(DateTime.makeUnsafe(base)).slice(0, 9) < subject(DateTime.makeUnsafe(base + delta)).slice(0, 9),
+      Effect.all([
+        subject(DateTime.makeUnsafe(base)),
+        subject(DateTime.makeUnsafe(base + delta)),
+      ]).pipe(
+        Effect.map(([earlier, later]) => earlier.slice(0, 9) < later.slice(0, 9)),
+        Effect.provide(SecureRandom.layerWebCrypto),
+      ),
   )
 })

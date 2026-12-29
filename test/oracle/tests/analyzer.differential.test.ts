@@ -1,4 +1,4 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node'
 import { Differential, Metamorphic } from '@systemfsoftware/differential-spec'
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
 import * as Effect from 'effect/Effect'
@@ -264,7 +264,7 @@ const instrumentOxcCode = (code: string) =>
     ignorers: [],
     mutantSetPolicy: 'full',
     mutators: Mutator.selectMutators(Mutator.stockRegistry, []),
-  })
+  }).pipe(Effect.provide(NodeCrypto.layerDigest))
 
 const INSTRUMENTER_HOST_BOUND = {
   timeout: 120_000,
@@ -497,7 +497,7 @@ const instrumenterSliceOf = (fixture: SliceFixture) => (file: SliceSource) =>
       excludedMutations: [...fixture.slice.excludedMutations],
       mutantSetPolicy: 'full',
       mutators: fixture.mutators.selection,
-    }),
+    }).pipe(Effect.provide(NodeCrypto.layerDigest)),
     (result) => mirroredSliceOf(result.mutants),
   )
 

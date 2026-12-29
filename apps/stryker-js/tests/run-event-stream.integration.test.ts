@@ -1,3 +1,4 @@
+import * as NodeCrypto from '@effect/platform-node-shared/NodeCrypto'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Engine, RunEvent } from '@systemfsoftware/stryker-js'
 import { RunEvent as CliContract } from '@systemfsoftware/stryker-js-cli-contract'
@@ -163,7 +164,13 @@ const capturingFixture = (mode: 'machine' | 'human'): Effect.Effect<CapturedStre
     const stderr = yield* Ref.make<ReadonlyArray<string>>([])
     const stdio = capturingStdio(stdout, stderr)
     const stream = yield* RunEvent.makeRunEventStream({ mode, signal: 'tty' }).pipe(
-      Effect.provide(Layer.mergeAll(stdio, RunEvent.RunEventDrain.layer.pipe(Layer.provide(stdio)))),
+      Effect.provide(
+        Layer.mergeAll(
+          stdio,
+          RunEvent.RunEventDrain.layer.pipe(Layer.provide(stdio)),
+          NodeCrypto.layerSecureRandom,
+        ),
+      ),
     )
     return { stream, stdout, stderr }
   })
@@ -190,7 +197,13 @@ const recordingFixture = (mode: 'machine' | 'human'): Effect.Effect<RecordedStre
   Effect.gen(function*() {
     const recorded = yield* Ref.make<RecordedSinks>(EMPTY_SINKS)
     const stream = yield* RunEvent.makeRunEventStream({ mode, signal: 'tty' }).pipe(
-      Effect.provide(Layer.merge(Stdio.layerTest({}), collectorDrain(recorded))),
+      Effect.provide(
+        Layer.mergeAll(
+          Stdio.layerTest({}),
+          collectorDrain(recorded),
+          NodeCrypto.layerSecureRandom,
+        ),
+      ),
     )
     return { stream, recorded }
   })
@@ -413,7 +426,11 @@ Feature('Streaming a run to machine readers')
             })
             const stream = yield* RunEvent.makeRunEventStream({ mode: 'machine', signal: 'tty' }).pipe(
               Effect.provide(
-                Layer.mergeAll(failingStdio, RunEvent.RunEventDrain.layer.pipe(Layer.provide(failingStdio))),
+                Layer.mergeAll(
+                  failingStdio,
+                  RunEvent.RunEventDrain.layer.pipe(Layer.provide(failingStdio)),
+                  NodeCrypto.layerSecureRandom,
+                ),
               ),
             )
             return { stream, stdout, messages, logging: Logger.layer([capturing]) }

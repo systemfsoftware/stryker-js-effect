@@ -1,5 +1,6 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
+import * as NodeCrypto from '@effect/platform-node-shared/NodeCrypto'
 import { Differential, Metamorphic } from '@systemfsoftware/differential-spec'
 import { Checker, Options, TypeQuery } from '@systemfsoftware/stryker-js-plugin-interface'
 import { CheckerRuntime, TypeScriptCheckerRuntime } from '@systemfsoftware/stryker-js-typescript-checker/runtime'
@@ -18,6 +19,7 @@ const FILE_AND_PATH = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
 const FILE_PORTS = Layer.mergeAll(
   FILE_AND_PATH,
+  NodeCrypto.layerDigest,
   NodeChildProcessSpawner.layer.pipe(Layer.provide(FILE_AND_PATH)),
 )
 

@@ -1,6 +1,7 @@
 import * as NodeSdk from '@effect/opentelemetry/NodeSdk'
 import { NodeFileSystem, NodePath, NodeSocketServer } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
+import * as NodeCrypto from '@effect/platform-node-shared/NodeCrypto'
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
@@ -22,6 +23,7 @@ const workerPlatformLayer = Layer.unwrap(
     const fileSystemAndPath = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
     return Layer.mergeAll(
       NodeSocketServer.layer({ path: socketPath }),
+      NodeCrypto.layerDigest,
       NodeFileSystem.layer,
       NodePath.layer,
       NodeChildProcessSpawner.layer.pipe(Layer.provide(fileSystemAndPath)),

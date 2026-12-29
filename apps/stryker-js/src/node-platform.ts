@@ -27,6 +27,7 @@ import { make as makeSpawnedSocketWorker } from './modules/workers.js'
 import { layerWorkerProtocol } from './modules/workers.js'
 import { ChildProcessCrashedError, OutOfMemoryError } from './modules/workers.js'
 import { WorkerLauncher, type WorkerSpawnParams } from './modules/workers.js'
+import { NodeHost } from './node-host.service.js'
 import { layer as oxcSourceParserLayer } from './oxc-source-parser.js'
 
 const WORKER_TERMINATION_GRACE = Duration.seconds(5)
@@ -195,15 +196,37 @@ const nodeFsPathLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
 const nodeSpawnerLayer = NodeChildProcessSpawner.layer.pipe(Layer.provide(nodeFsPathLayer))
 
+const nodeCryptoLayer = Layer.mergeAll(NodeCrypto.layerDigest, NodeCrypto.layerSecureRandom)
+
 const nodeBase = Layer.mergeAll(nodeFsPathLayer, nodeSpawnerLayer, NodeStdio.layer)
+
+const nodeHostLayer = Layer.succeed(
+  NodeHost,
+  NodeHost.of({
+    nodeMajor: globalThis.process.versions.node.split('.')[0] ?? '',
+    argv1: globalThis.process.argv[1] ?? '',
+    execPath: globalThis.process.execPath,
+    builtinModules: globalThis.process.getBuiltinModule('node:module').builtinModules,
+    cwd: () => globalThis.process.cwd(),
+    chdir: (directory) => {
+      globalThis.process.chdir(directory)
+    },
+    packageManifestPath: (specifier, anchor) =>
+      globalThis.process.getBuiltinModule('node:module').findPackageJSON(specifier, anchor),
+    resolveSpecifier: (specifier, anchor) =>
+      globalThis.process.getBuiltinModule('node:module').createRequire(anchor).resolve(specifier),
+  }),
+)
 
 export const makeNodePlatformLayer = (options: {
   readonly childEnv: Readonly<Record<string, string>>
 }): Layer.Layer<EnginePorts> =>
   Layer.mergeAll(
-    nodeWorkerLauncherLayer(options.childEnv).pipe(Layer.provide(Layer.merge(nodeBase, NodeCrypto.layerSecureRandom))),
+    nodeWorkerLauncherLayer(options.childEnv).pipe(Layer.provide(Layer.merge(nodeBase, nodeCryptoLayer))),
     nodeBase,
-    GitDiff.layer.pipe(Layer.provide(Layer.merge(nodeSpawnerLayer, nodeFsPathLayer))),
+    nodeCryptoLayer,
+    nodeHostLayer,
+    GitDiff.layer.pipe(Layer.provide(Layer.mergeAll(nodeSpawnerLayer, nodeFsPathLayer, NodeCrypto.layerDigest))),
     oxcSourceParserLayer,
     nodeEmptyDirectoryLayer,
   )

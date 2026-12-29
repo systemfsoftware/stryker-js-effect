@@ -1,3 +1,5 @@
+import type * as Digest from 'effect/crypto/Digest'
+import type * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
 import * as Path from 'effect/Path'
@@ -15,15 +17,18 @@ import { PhaseClock } from '../modules/reporting.js'
 import { EmptyDirectory } from '../modules/sandbox.js'
 import { IdGenerator } from '../modules/workers.js'
 import { WorkerLauncher } from '../modules/workers.js'
+import { NodeHost } from '../node-host.service.js'
 import { RunEnvironment } from './RunEnvironment.service.js'
 
 export type StageServices =
   | ChildProcessSpawner.ChildProcessSpawner
+  | Digest.Digest
   | EmptyDirectory
   | FileSystem.FileSystem
   | GitDiff
   | IdGenerator
   | MutationReporting
+  | NodeHost
   | Path.Path
   | PhaseClock
   | ProjectFiles
@@ -31,6 +36,7 @@ export type StageServices =
   | Reporter
   | RunEnvironment
   | RunEvents
+  | SecureRandom.SecureRandom
   | WorkerReports
   | Scope.Scope
   | Stdio.Stdio
@@ -38,10 +44,13 @@ export type StageServices =
 
 export type EnginePorts =
   | ChildProcessSpawner.ChildProcessSpawner
+  | Digest.Digest
   | EmptyDirectory
   | FileSystem.FileSystem
   | GitDiff
+  | NodeHost
   | Path.Path
+  | SecureRandom.SecureRandom
   | SourceParser
   | Stdio.Stdio
   | WorkerLauncher

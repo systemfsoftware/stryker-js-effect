@@ -1,11 +1,10 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Checker } from '@systemfsoftware/stryker-js-plugin-interface'
 import { describe, it } from '@systemfsoftware/vitest'
 import * as Array from 'effect/Array'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
+import * as Hex from 'effect/encoding/Hex'
 import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
 import * as Match from 'effect/Match'
@@ -49,7 +48,7 @@ const holds = (conditions: readonly boolean[]) => conditions.every((condition) =
 const withPhaseClock = <A, E>(effect: Effect.Effect<A, E, PhaseClock>): Effect.Effect<A, E> =>
   effect.pipe(Effect.provide(PhaseClock.layer(0)))
 
-const idOf = (seed: string): Mutant.MutantId => Mutant.MutantId.make(bytesToHex(sha256(utf8ToBytes(seed))).slice(0, 16))
+const idOf = (seed: string): Mutant.MutantId => Mutant.MutantId.make(Hex.encode(seed).padEnd(16, '0').slice(0, 16))
 
 const runPlanOf = (id: string, line: number): Mutant.MutantRunPlan => {
   const mutant = Mutant.Mutant.make({

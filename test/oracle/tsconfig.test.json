@@ -29,9 +29,11 @@
         "name": "@effect/language-service",
         "allowedUnstableApis": [
           "@effect/platform-node-shared/NodeChildProcessSpawner",
+          "@effect/platform-node/NodeCrypto",
           "@effect/platform-node/NodeFileSystem",
           "@effect/platform-node/NodePath",
           "effect/Arbitrary",
+          "effect/crypto/Digest",
           "effect/FileSystem",
           "effect/Path",
           "effect/process/ChildProcess",
