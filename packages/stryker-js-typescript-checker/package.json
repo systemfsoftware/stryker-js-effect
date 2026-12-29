@@ -87,6 +87,7 @@
     "oxlint": "catalog:",
     "rimraf": "catalog:",
     "tsdown": "catalog:",
+    "tsrs": "catalog:",
     "vitest": "catalog:"
   },
   "inlinedDependencies": {
@@ -142,6 +143,12 @@
     }
   },
   "peerDependencies": {
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "tsrs": "7.1.0"
+  },
+  "peerDependenciesMeta": {
+    "tsrs": {
+      "optional": true
+    }
   }
 }
