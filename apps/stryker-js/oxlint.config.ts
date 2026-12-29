@@ -1,12 +1,13 @@
 import recommended from '@systemfsoftware/oxlint-config-recommended'
 import { defineConfig } from 'oxlint'
 
+import { effectSpellingRulesOff } from '../../oxlint-effect-spelling-rules.ts'
 import { workflowPropertyRuleExemptionsFor } from '../../oxlint-workflow-property-exemptions.ts'
 
 const workflowPropertyExemptions = workflowPropertyRuleExemptionsFor('apps/stryker-js')
 
 export default defineConfig({
-  extends: [recommended],
+  extends: [recommended, effectSpellingRulesOff],
   rules: {
     'effecttsgo/unstable-api-usage': 'off',
     'typescript/no-unnecessary-condition': 'error',

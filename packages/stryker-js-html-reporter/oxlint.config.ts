@@ -1,8 +1,10 @@
 import recommended from '@systemfsoftware/oxlint-config-recommended'
 import { defineConfig } from 'oxlint'
 
+import { effectSpellingRulesOff } from '../../oxlint-effect-spelling-rules.ts'
+
 export default defineConfig({
-  extends: [recommended],
+  extends: [recommended, effectSpellingRulesOff],
   rules: {
     'typescript/no-unnecessary-condition': 'error',
     'typescript/strict-boolean-expressions': 'error',

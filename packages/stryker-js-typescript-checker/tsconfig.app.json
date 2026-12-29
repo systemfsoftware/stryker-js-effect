@@ -2,7 +2,8 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": [
     "@systemfsoftware/tsconfig/tsc/no-dom/library",
-    "@systemfsoftware/tsconfig/effect"
+    "@systemfsoftware/tsconfig/effect",
+    "../../tsconfig.effect-rules.json"
   ],
   "compilerOptions": {
     "composite": true,

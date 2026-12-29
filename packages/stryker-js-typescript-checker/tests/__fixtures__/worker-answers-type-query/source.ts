@@ -4,8 +4,8 @@ export function declared(): 'a' | 'b' {
 
 export const flag: boolean = true
 
-function make(options: { capture: string }): void {
-  void options
+function make(options: { capture: string }): string {
+  return options.capture
 }
 
 make({ capture: 'x' })
