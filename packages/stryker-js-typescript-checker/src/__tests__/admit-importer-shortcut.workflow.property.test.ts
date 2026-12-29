@@ -433,12 +433,15 @@ describe('admitImporterShortcut', (it) => {
         pastZeroDelta: [(_offset, _kind, _header, delta) => typeof delta === 'number' && delta > 0, 0.05],
       },
     },
-    (subject, [offset, kind, header, delta]) =>
-      holdsRechecked(
-        subject(lengthDriftCommand(knobsOf([offset, kind, header, delta]))),
-        'outside-function-body',
-        'mutated',
-      ),
+    (subject, [offset, kind, header, delta]) => {
+      const knobs = knobsOf([offset, kind, header, delta])
+      const command = DecideImporterShortcutCommand.make({
+        compiledElsewhere: false,
+        original: originalSite(knobs, [outerOf(knobs, BODY_END)]),
+        mutated: mutatedSite(knobs, [outerOf(knobs, BODY_END + knobs.delta + 1)]),
+      })
+      return holdsRechecked(subject(command), 'outside-function-body', 'mutated')
+    },
   )
 
   it.prop(
