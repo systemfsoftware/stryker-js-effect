@@ -1891,6 +1891,7 @@ if (import.meta.vitest !== void 0) {
       of: [S.Literals(['present', 'absent']), S.String, S.String],
       subject: (presence: 'present' | 'absent', content: string, fileName: string) =>
         tceScriptOf(presence === 'present' ? Option.some(content) : Option.none(), fileName),
+      cover: { present: [(presence) => presence === 'present', 0.05] },
     },
     (subject, [presence, content, fileName]) =>
       Result.match(subject(presence, content, fileName), {

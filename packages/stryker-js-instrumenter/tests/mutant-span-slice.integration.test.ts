@@ -1,4 +1,3 @@
-import { NodeCrypto } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import type {
   EmbeddedDocument,
@@ -8,7 +7,7 @@ import type {
 } from '@systemfsoftware/stryker-framework-interface'
 import { Format, Instrument } from '@systemfsoftware/stryker-js-instrumenter'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
 import { instrument, stockOptions } from './__fixtures__/instrument.js'
 
@@ -124,7 +123,7 @@ const instrumentWith = (framework: Framework, name: string, content: string) =>
 
 Feature('Mutants point at the text they change')
   .live('parses real source with the oxc parser loaded at run time')
-  .withLayer(NodeCrypto.layerDigest)
+  .withLayer(Layer.empty)
   .body(({ scenario }) => {
     scenario(
       'A small module reports spans that slice exactly the changed expressions',

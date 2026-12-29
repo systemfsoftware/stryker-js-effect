@@ -1,7 +1,7 @@
-import { NodeCrypto, NodeFileSystem } from '@effect/platform-node'
+import { NodeFileSystem } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 
 import {
   effectConcurrencyFixtureFiles,
@@ -120,7 +120,7 @@ const Feature = makeFeature({ it })
 
 Feature("Choosing a plugin provider's opt-in mutations by name")
   .live('reads fixture files from disk and parses real source with the oxc parser')
-  .withLayer(Layer.mergeAll(NodeFileSystem.layer, NodeCrypto.layerDigest))
+  .withLayer(NodeFileSystem.layer)
   .body(({ scenario }) => {
     scenario(
       "A run that names no opt-in entry plants none of the provider's opt-in faults",

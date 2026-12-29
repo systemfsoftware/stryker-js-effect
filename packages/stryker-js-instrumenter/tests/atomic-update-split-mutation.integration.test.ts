@@ -1,8 +1,8 @@
-import { NodeCrypto, NodeFileSystem } from '@effect/platform-node'
+import { NodeFileSystem } from '@effect/platform-node'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import { Instrument } from '@systemfsoftware/stryker-js-instrumenter'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 
 import { importStyles, shapes } from '../testResources/effect-concurrency/shapes.js'
 import { effectConcurrencyFixtureFiles, type FixtureFile } from './__fixtures__/effect-concurrency-files.js'
@@ -204,7 +204,7 @@ const Feature = makeFeature({ it })
 
 Feature('Exposing lost ref updates by splitting atomic ref updates')
   .live('reads fixture files from disk and parses real source with the oxc parser')
-  .withLayer(Layer.mergeAll(NodeFileSystem.layer, NodeCrypto.layerDigest))
+  .withLayer(NodeFileSystem.layer)
   .body(({ scenario }) => {
     const countsScenario = (
       title: `${string} ${string}`,

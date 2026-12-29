@@ -161,6 +161,7 @@
           "apps/stryker-js/src/import-closure.schema.ts",
           "apps/stryker-js/src/matching.schema.ts",
           "apps/stryker-js/src/modules/files.ts",
+          "apps/stryker-js/src/node-host.service.ts",
           "apps/stryker-js/src/project-directory.ts",
           "apps/stryker-js/src/project-files.service.ts",
           "apps/stryker-js/src/project-ignores.ts",

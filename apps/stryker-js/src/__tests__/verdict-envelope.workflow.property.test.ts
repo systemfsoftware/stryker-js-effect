@@ -37,7 +37,11 @@ const budgetOf = (report: Report.MutationTestResult): RunEvent.Budget =>
 describe('buildVerdictEnvelope', () => {
   it.prop(
     '∀r_EnvelopeCounts_≡EveryMutantCounted',
-    { of: [Report.MutationTestResult], subject: buildVerdictEnvelope },
+    {
+      of: [Report.MutationTestResult],
+      subject: buildVerdictEnvelope,
+      cover: { schemaVersion: [(report) => typeof report.schemaVersion === 'string', 0.05] },
+    },
     (subject, [report]) => {
       const { counts } = subject(report, 'machine', 'flag', fixedRunId, '/base', pathService, Option.none(), null)
       return counts.totalMutants === mutantTotalOf(report)
@@ -46,7 +50,11 @@ describe('buildVerdictEnvelope', () => {
 
   it.prop(
     '∀r_Report_≡TheEnvelopeReusesVerdictsExactlyWhenIncrementalIsOnAndNotForced',
-    { of: [Report.MutationTestResult], subject: buildVerdictEnvelope },
+    {
+      of: [Report.MutationTestResult],
+      subject: buildVerdictEnvelope,
+      cover: { files: [(report) => report.files !== undefined, 0.05] },
+    },
     (subject, [report]) => {
       const { incrementalMode } = subject(
         report,
@@ -66,7 +74,11 @@ describe('buildVerdictEnvelope', () => {
 
   it.prop(
     '∀r_EnvelopeBudget_≡CarriedFromReport',
-    { of: [Report.MutationTestResult], subject: buildVerdictEnvelope },
+    {
+      of: [Report.MutationTestResult],
+      subject: buildVerdictEnvelope,
+      cover: { files: [(report) => report.files !== undefined, 0.05] },
+    },
     (subject, [report]) => {
       const { budget } = subject(report, 'machine', 'flag', fixedRunId, '/base', pathService, Option.none(), null)
       const expected = budgetOf(report)
@@ -78,7 +90,11 @@ describe('buildVerdictEnvelope', () => {
 describe('actionableMutants', () => {
   it.prop(
     '∀files_ActionableMutants_≡ActionableOnly',
-    { of: [Report.FileResultDictionary], subject: actionableMutants },
+    {
+      of: [Report.FileResultDictionary],
+      subject: actionableMutants,
+      cover: { files: [(files) => files !== undefined, 0.05] },
+    },
     (subject, [files]) => {
       const observed = subject(files)
       const expected = actionableIdsOf(files)
@@ -100,6 +116,7 @@ describe('generateRunId', () => {
         S.Int.check(S.isBetween({ minimum: 8, maximum: 2 ** 16 })),
       ],
       subject: generateRunId,
+      cover: { positiveDelta: [(_base, delta) => delta > 0, 0.05] },
     },
     (subject, [base, delta]) =>
       Effect.all([

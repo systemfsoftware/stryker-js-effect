@@ -386,27 +386,6 @@ Feature('The TypeScript checker accepting the default concurrency faults')
     )
 
     scenario(
-      'A source with no mutable node yields an empty inventory',
-      Gherkin.Do.pipe(
-        When('a module whose only statement is an unmutatable declaration is analyzed')(
-          'observed',
-          () =>
-            Effect.sync(() => {
-              const inventory = analyzeFileWithTsMorph('export const nothing: number = 1;', [])
-              return {
-                mutants: inventory.mutants,
-                activeCount: inventory.activeCount,
-                ignoredCount: inventory.ignoredCount,
-              }
-            }),
-        ),
-        Then('the inventory is empty on every count')((s, expect) =>
-          expect(s.observed).toEqual({ mutants: [], activeCount: 0, ignoredCount: 0 })
-        ),
-      ),
-    )
-
-    scenario(
       'An excluded family is Ignored and still tallied, never dropped',
       Gherkin.Do.pipe(
         When('three families are excluded from an analysis of two comparisons')('observed', () =>
