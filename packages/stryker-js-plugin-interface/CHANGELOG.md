@@ -1,5 +1,15 @@
 # @systemfsoftware/stryker-js-plugin-interface
 
+## 21.1.0
+
+### Minor Changes
+
+- Require `effect` 4.2.1 or newer.
+
+### Patch Changes
+
+- Make schemas round-trip under `effect-schema-law` 6.3.
+
 ## 21.0.1
 
 ### Patch Changes

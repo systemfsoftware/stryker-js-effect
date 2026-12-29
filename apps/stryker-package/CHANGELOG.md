@@ -1,5 +1,12 @@
 # @systemfsoftware/stryker-package
 
+## 0.0.9
+
+### Patch Changes
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-js-svelte@0.0.7
+
 ## 0.0.8
 
 ### Patch Changes

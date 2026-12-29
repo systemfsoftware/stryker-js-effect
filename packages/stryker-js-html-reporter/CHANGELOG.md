@@ -1,5 +1,15 @@
 # @systemfsoftware/stryker-js-html-reporter
 
+## 8.1.0
+
+### Minor Changes
+
+- Require `effect` 4.2.1 or newer.
+
+### Patch Changes
+
+- Update `@systemfsoftware/effect-cell-types` to 12.2.7.
+
 ## 8.0.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-js-cli-contract
 
+## 4.1.0
+
+### Minor Changes
+
+- Require `effect` 4.2.1 or newer.
+
 ## 4.0.1
 
 ### Patch Changes
