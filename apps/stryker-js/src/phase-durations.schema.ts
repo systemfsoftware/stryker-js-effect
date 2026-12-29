@@ -47,7 +47,7 @@ if (import.meta.vitest !== void 0) {
 
   const holds = (conditions: readonly boolean[]): boolean => conditions.every((condition) => condition)
 
-  const isSupportedMs = (ms: number): boolean => Number.isInteger(ms) && ms >= 0 && ms <= MAX_DATE_MS
+  const isSupportedMs = (ms: number): boolean => holds([Number.isInteger(ms), ms >= 0, ms <= MAX_DATE_MS])
 
   const isBusyReading = (reading: CheckerBusyReading): boolean =>
     holds([isSupportedMs(reading.startMs), isSupportedMs(reading.endMs), reading.endMs >= reading.startMs])
