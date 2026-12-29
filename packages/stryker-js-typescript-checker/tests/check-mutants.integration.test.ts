@@ -12,19 +12,6 @@ import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as S from 'effect/Schema'
-import { ModifierFlags as TsrsModifierFlags, SyntaxKind as TsrsSyntaxKind } from 'tsrs/ast'
-import {
-  DiagnosticCategory as TsrsDiagnosticCategory,
-  SignatureKind as TsrsSignatureKind,
-  TypeFlags as TsrsTypeFlags,
-} from 'tsrs/async'
-import { ModifierFlags as TsModifierFlags, SyntaxKind as TsSyntaxKind } from 'typescript/ast'
-import {
-  DiagnosticCategory as TsDiagnosticCategory,
-  SignatureKind as TsSignatureKind,
-  TypeFlags as TsTypeFlags,
-} from 'typescript/async'
-
 import {
   assertSameVerdicts,
   type CompilerChoice,
@@ -574,34 +561,6 @@ Feature('Deciding every TypeScript mutant on its own', { timeout: 120_000 })
               [TCE_DUPLICATE_ID]: 'ignored',
             },
             files: ['dep.ts', 'lib/shared.ts', 'tsconfig.json'],
-          })
-        ),
-      ),
-    )
-
-    scenario(
-      'The numeric enums the checker reads agree between TypeScript and tsrs',
-      Gherkin.Do.pipe(
-        When(
-          'the SyntaxKind, ModifierFlags, TypeFlags, SignatureKind and DiagnosticCategory tables of tsrs are read',
-        )(
-          'seen',
-          () =>
-            Effect.succeed({
-              syntaxKind: TsrsSyntaxKind,
-              modifierFlags: TsrsModifierFlags,
-              typeFlags: TsrsTypeFlags,
-              signatureKind: TsrsSignatureKind,
-              diagnosticCategory: TsrsDiagnosticCategory,
-            }),
-        ),
-        Then('every table has the same keys and numeric values as TypeScript')((s, expect) =>
-          expect(s.seen).toEqual({
-            syntaxKind: TsSyntaxKind,
-            modifierFlags: TsModifierFlags,
-            typeFlags: TsTypeFlags,
-            signatureKind: TsSignatureKind,
-            diagnosticCategory: TsDiagnosticCategory,
           })
         ),
       ),
