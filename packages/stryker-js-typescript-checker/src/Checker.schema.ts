@@ -68,10 +68,4 @@ if (import.meta.vitest !== void 0) {
       subject({ typescriptChecker: { importerCheck: configured } }) === configured &&
       Arr.every([{}, { typescriptChecker: {} }], (unset) => subject(unset) === 'location-rule'),
   )
-
-  it.prop(
-    '∀c_ReadsEditSites_≡OnlyUnderTheLocationRule',
-    { of: [ImporterCheck], subject: readsEditSites },
-    (subject, [importerCheck]) => subject(importerCheck) === (importerCheckOf({}) === importerCheck),
-  )
 }

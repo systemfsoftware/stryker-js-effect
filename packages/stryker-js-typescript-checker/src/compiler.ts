@@ -138,18 +138,11 @@ const dependencyPackageJsonCandidatesOf = (
   pathService: Path.Path,
   tsrsPackageJsonPath: string,
   dependency: string,
-): ReadonlyArray<string> => {
-  const packageDirectory = pathService.dirname(tsrsPackageJsonPath)
-  const nodeModulesDirectory = pathService.dirname(packageDirectory)
-  return [
-    pathService.join(nodeModulesDirectory, dependency, 'package.json'),
-    pathService.join(packageDirectory, 'node_modules', dependency, 'package.json'),
-    ...Arr.map(
-      ancestorDirectoriesOf(pathService, packageDirectory),
-      (directory) => pathService.join(directory, 'node_modules', dependency, 'package.json'),
-    ),
-  ]
-}
+): ReadonlyArray<string> =>
+  Arr.map(
+    ancestorDirectoriesOf(pathService, pathService.dirname(tsrsPackageJsonPath)),
+    (directory) => pathService.join(directory, 'node_modules', dependency, 'package.json'),
+  )
 
 const platformPackageNamesOf = (manifest: PackageManifest): ReadonlyArray<string> => {
   const prefix = `@tsrs/${globalThis.process.platform}-${globalThis.process.arch}`
