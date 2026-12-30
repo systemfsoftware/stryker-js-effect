@@ -17,6 +17,10 @@
   dir: packages/toolchain/oxlint-ignorer-config
   intents:
     - library-test-folders
+"@systemfsoftware/oxlint-ignorer-config@0.4.0":
+  dir: packages/toolchain/oxlint-ignorer-config
+  intents:
+    - ignorer-complexity-limit
 "@systemfsoftware/stryker-framework-interface@0.0.0":
   dir: packages/frameworks/interface
   intents:
@@ -150,6 +154,10 @@
   intents:
     - library-test-folders
     - quiet-otters-update
+"@systemfsoftware/stryker-ignorer-kit@0.1.9":
+  dir: packages/ignorers/kit
+  intents:
+    - ignorer-complexity-limit
 "@systemfsoftware/stryker-js-angular@0.0.0":
   dir: packages/frameworks/angular
   intents:
@@ -197,6 +205,10 @@
   dir: packages/stryker-js-cli-contract
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-js-cli-contract@4.2.0":
+  dir: packages/stryker-js-cli-contract
+  intents:
+    - dry-clocks-explain
 "@systemfsoftware/stryker-js-cli@9.0.0":
   dir: apps/stryker-js-cli
   intents:
@@ -308,6 +320,11 @@
     - calm-digests-share
     - library-test-folders
     - quiet-otters-update
+"@systemfsoftware/stryker-js-instrumenter@18.1.0":
+  dir: packages/stryker-js-instrumenter
+  intents:
+    - lucky-sheep-rest
+    - windows-file-identity
 "@systemfsoftware/stryker-js-instrumenter@7.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -403,6 +420,11 @@
   dir: packages/stryker-js-plugin-interface
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-js-plugin-interface@21.2.0":
+  dir: packages/stryker-js-plugin-interface
+  intents:
+    - clever-planes-collect
+    - windows-file-identity
 "@systemfsoftware/stryker-js-plugin-interface@5.0.0":
   dir: packages/stryker-js-plugin-interface
   intents:
@@ -460,6 +482,10 @@
   dir: packages/stryker-js-plugin-runtime
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-js-plugin-runtime@10.1.0":
+  dir: packages/stryker-js-plugin-runtime
+  intents:
+    - fast-cats-explain
 "@systemfsoftware/stryker-js-plugin-runtime@5.0.0":
   dir: packages/stryker-js-plugin-runtime
   intents:
@@ -540,6 +566,11 @@
     - library-test-folders
     - quiet-otters-update
     - tough-apes-mix
+"@systemfsoftware/stryker-js-typescript-checker@11.1.0":
+  dir: packages/stryker-js-typescript-checker
+  intents:
+    - checker-runs-on-tsrs
+    - workers-exit-with-their-engine
 "@systemfsoftware/stryker-js-typescript-checker@6.0.0":
   dir: packages/stryker-js-typescript-checker
   intents:
@@ -622,6 +653,11 @@
     - calm-digests-share
     - library-test-folders
     - quiet-otters-update
+"@systemfsoftware/stryker-js-vitest-runner@10.2.4":
+  dir: packages/stryker-js-vitest-runner
+  intents:
+    - wide-knives-fly
+    - workers-exit-with-their-engine
 "@systemfsoftware/stryker-js-vitest-runner@5.0.0":
   dir: packages/stryker-js-vitest-runner
   intents:
@@ -879,6 +915,13 @@
     - checker-pool-lazy
     - config-base-path
     - quiet-otters-update
+"@systemfsoftware/stryker-js@24.0.1":
+  dir: apps/stryker-js
+  intents:
+    - unfinished-write-is-not-source
+    - wide-knives-fly
+    - windows-file-identity
+    - workers-exit-with-their-engine
 "@systemfsoftware/stryker-js@5.0.0":
   dir: packages/stryker-js
   intents:

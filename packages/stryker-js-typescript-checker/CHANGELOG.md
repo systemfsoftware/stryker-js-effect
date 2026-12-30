@@ -1,5 +1,15 @@
 # @systemfsoftware/stryker-js-typescript-checker
 
+## 11.1.0
+
+### Minor Changes
+
+- Add a `typescriptChecker.compiler` option, `typescript` (default) or `tsrs`. Selecting `tsrs` runs the checker's compiler process, compilation checks and type queries on the optional `tsrs` peer. An unknown compiler option and a selected `tsrs` that is not installed fail with typed configuration errors; the missing-compiler error carries the install command.
+
+### Patch Changes
+
+- Test-runner and checker workers exit when the engine that started them is killed. A run ended by `SIGKILL` or the out-of-memory killer used to leave every worker running.
+
 ## 11.0.0
 
 ### Major Changes

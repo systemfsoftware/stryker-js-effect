@@ -1,5 +1,15 @@
 # @systemfsoftware/stryker-js-instrumenter
 
+## 18.1.0
+
+### Minor Changes
+
+- Export the types the public API names: the AST and format-hook contracts (Format.Ast and its script/embedded variants, ScriptHooks, ParserContext, PrinterContext, ParseFailed, PrintFailed, AstTransformer, TransformerContext, TransformerOptions), Mutator.InstrumenterMutant, Mutator.MutantCollector, Mutator.MutantTuple, Mutator.MutatorOptions and Instrument.InstrumenterOptionsSchema. The built declarations now import @systemfsoftware/stryker-ignorer-interface instead of inlining syntax tree copies, shrinking index.d.mts from 64 KB to 17 KB. instrument() returns the public InstrumentResult interface.
+
+### Patch Changes
+
+- Keep instrumented files, report sources, project paths and canonical file names aligned on Windows through one platform-aware conversion, refuse a POSIX file name holding a backslash at the instrumenter and rerun boundaries, fix the dry-run and mutation-test-plan file lookups, and open progress streams without truncating an append handle on Windows.
+
 ## 18.0.0
 
 ### Major Changes
