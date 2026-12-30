@@ -98,18 +98,16 @@ function nodeIdentity(node: Node): string | undefined {
   })
 }
 
-export interface Mutable {
-  mutatorName: string
-  ignoreReason?: string | undefined
-  replacement: Node
-}
-export interface Mutant extends Mutable {
+export interface InstrumenterMutant {
   readonly id: ApiMutant.MutantId
   readonly fileName: string
   readonly original: Node
   readonly location: ApiMutant.Location
   readonly replacementCode: string
   readonly subsumption?: ApiMutant.Subsumed
+  mutatorName: string
+  ignoreReason?: string | undefined
+  replacement: Node
 }
 function orDefault<T>(value: T | undefined, fallback: T): T {
   return value ?? fallback
@@ -120,7 +118,7 @@ function createMutantDataFirst(
   fileName: string,
   original: Node,
   replacement: Node,
-): Mutant {
+): InstrumenterMutant {
   return {
     id: planned.id,
     fileName,
@@ -135,16 +133,16 @@ function createMutantDataFirst(
 }
 
 export const createMutant: {
-  (planned: PlannedMutant, fileName: string, original: Node, replacement: Node): Mutant
-  (fileName: string, original: Node, replacement: Node): (planned: PlannedMutant) => Mutant
+  (planned: PlannedMutant, fileName: string, original: Node, replacement: Node): InstrumenterMutant
+  (fileName: string, original: Node, replacement: Node): (planned: PlannedMutant) => InstrumenterMutant
 } = dual((args: IArguments): boolean => args.length >= 4, createMutantDataFirst)
-const subsumptionFieldOf = (mutant: Mutant): { readonly subsumption?: ApiMutant.Subsumed } =>
+const subsumptionFieldOf = (mutant: InstrumenterMutant): { readonly subsumption?: ApiMutant.Subsumed } =>
   Option.match(Option.fromUndefinedOr(mutant.subsumption), {
     onNone: () => ({}),
     onSome: (subsumption) => ({ subsumption }),
   })
 
-const statusReasonOf = (mutant: Mutant): Option.Option<string> =>
+const statusReasonOf = (mutant: InstrumenterMutant): Option.Option<string> =>
   Option.orElse(
     Option.fromUndefinedOr(mutant.ignoreReason),
     () => Option.map(Option.fromUndefinedOr(mutant.subsumption), ApiMutant.subsumedStatusReason),
@@ -185,7 +183,7 @@ const probeSiteOf = (original: Node, replacement: Node): ProbeSite =>
     Match.orElse((): ProbeSite => ({ _tag: 'UnrecognizedShape' })),
   )
 
-const probeEligibilityOf = (mutant: Mutant): ApiMutant.ProbeEligibility =>
+const probeEligibilityOf = (mutant: InstrumenterMutant): ApiMutant.ProbeEligibility =>
   Result.match(
     assessProbeEligibility(AssessProbeEligibilityCommand.make({
       mutatorName: mutant.mutatorName,
@@ -203,7 +201,7 @@ const probeEligibilityOf = (mutant: Mutant): ApiMutant.ProbeEligibility =>
     },
   )
 
-export function toApiMutant(mutant: Mutant): Result.Result<ApiMutant.Mutant, S.SchemaError> {
+export function toApiMutant(mutant: InstrumenterMutant): Result.Result<ApiMutant.Mutant, S.SchemaError> {
   const baseFields = {
     _tag: 'Mutant' as const,
     fileName: mutant.fileName,
@@ -226,7 +224,7 @@ export function toApiMutant(mutant: Mutant): Result.Result<ApiMutant.Mutant, S.S
   )
 }
 
-function applyMutantDataFirst(mutant: Mutant, originalTree: Node): Result.Result<Node, MutantNotApplied> {
+function applyMutantDataFirst(mutant: InstrumenterMutant, originalTree: Node): Result.Result<Node, MutantNotApplied> {
   return Match.value(originalTree === mutant.original).pipe(
     Match.when(true, () => Result.succeed(mutant.replacement)),
     Match.when(false, () => cloneWithReplacement(mutant, originalTree)),
@@ -235,11 +233,11 @@ function applyMutantDataFirst(mutant: Mutant, originalTree: Node): Result.Result
 }
 
 export const applyMutant: {
-  (mutant: Mutant, originalTree: Node): Result.Result<Node, MutantNotApplied>
-  (originalTree: Node): (mutant: Mutant) => Result.Result<Node, MutantNotApplied>
+  (mutant: InstrumenterMutant, originalTree: Node): Result.Result<Node, MutantNotApplied>
+  (originalTree: Node): (mutant: InstrumenterMutant) => Result.Result<Node, MutantNotApplied>
 } = dual((args: IArguments): boolean => args.length >= 2, applyMutantDataFirst)
 
-function cloneWithReplacement(mutant: Mutant, originalTree: Node): Result.Result<Node, MutantNotApplied> {
+function cloneWithReplacement(mutant: InstrumenterMutant, originalTree: Node): Result.Result<Node, MutantNotApplied> {
   const mutatedAst = cloneNode(originalTree)
   const { original, replacement } = mutant
   return Match.value(hasReplaced(mutatedAst, original, replacement)).pipe(

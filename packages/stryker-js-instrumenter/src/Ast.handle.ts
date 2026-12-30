@@ -24,7 +24,47 @@ import type { SpannedComment } from './Ast.schema.js'
 import { locationOf } from './Location.js'
 import type { LineStarts } from './Location.schema.js'
 
-export type * from '@systemfsoftware/stryker-ignorer-interface'
+export type {
+  ArrayExpression,
+  ArrowFunctionExpression,
+  AssignmentExpression,
+  BinaryExpression,
+  BlockStatement,
+  BooleanLiteral,
+  CallExpression,
+  ClassBody,
+  ClassExpression,
+  ConditionalExpression,
+  DoWhileStatement,
+  Expression,
+  ForStatement,
+  FunctionExpression,
+  IdentifierName,
+  IdentifierReference,
+  IfStatement,
+  Literal,
+  LogicalExpression,
+  MemberExpression,
+  MethodDefinition,
+  NewExpression,
+  Node,
+  ObjectExpression,
+  ObjectProperty,
+  PrivateInExpression,
+  Program,
+  PropertyDefinition,
+  SpreadElement,
+  Statement,
+  StaticMemberExpression,
+  StringLiteral,
+  SwitchCase,
+  TemplateElement,
+  TemplateLiteral,
+  UnaryExpression,
+  UpdateExpression,
+  VariableDeclarator,
+  WhileStatement,
+} from '@systemfsoftware/stryker-ignorer-interface'
 
 import type { Ast } from './Ast.schema.js'
 

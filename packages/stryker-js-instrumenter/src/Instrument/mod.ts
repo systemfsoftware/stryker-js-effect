@@ -2,6 +2,7 @@ export type { InstrumentError } from '../Instrument.schema.js'
 export {
   type FileDescription,
   type FileDescriptions,
+  InstrumenterOptionsSchema,
   InstrumentFileSkip,
   type MutateDescription,
   MutateDescriptionSchema,

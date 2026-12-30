@@ -21,7 +21,7 @@ export namespace Mutant {
 
 // @public (undocumented)
 export namespace MutatorCatalog {
-    export { Catalog, Catalog as CatalogValue, Definition, Definition as DefinitionValue, Entry, Entry as EntryValue, Example, Example as ExampleValue, Id, Id as IdValue, MutatorName as Name, MutatorName as NameValue, Provider, Provider as ProviderValue, Tier, Tier as TierValue };
+    export { Catalog, CatalogText, Catalog as CatalogValue, Definition, Definition as DefinitionValue, Entry, Entry as EntryValue, Example, Example as ExampleValue, Id, Id as IdValue, MutatorName as Name, MutatorName as NameValue, Provider, Provider as ProviderValue, Tier, Tier as TierValue };
 }
 
 // @public (undocumented)
@@ -56,7 +56,7 @@ export namespace TestRunner {
 
 // @public (undocumented)
 export namespace Trace {
-    export { PropagatedTrace, TraceContextMiddleware, TraceContextParts, TraceContextPartsSchema, TraceContextReference, TracedRpc, Traceparent, TraceparentHeader, TraceparentParts, Tracestate, TracestateHeader };
+    export { PropagatedTrace, TraceContextMiddleware, TraceContextParts, TraceContextPartsSchema, TraceContextReference, TracedRpc, Traceparent, TraceparentHeader, TraceparentParts, TraceparentPartsSchema, Tracestate, TracestateHeader };
 }
 
 // @public (undocumented)
