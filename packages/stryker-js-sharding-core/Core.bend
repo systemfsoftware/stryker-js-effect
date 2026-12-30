@@ -920,12 +920,28 @@ def has_invented(+shards: +List<PlannedShard>, +reports: +List<ReportedProject>)
 def merge_reports(+shards: +List<PlannedShard>, +reports: +List<ReportedProject>) -> Merge:
   merge_by_flags(has_overlap(shards, reports), has_gap(shards, reports), shards, reports)
 
+def merge_strict_by_flags(+overlap: Bool, +gap: Bool, +invented: Bool, +shards: +List<PlannedShard>, +reports: +List<ReportedProject>) -> Merge:
+  match overlap:
+    case True{}:
+      MergeRefused{RefusedOverlap{sorted_unique_nat(collect_overlaps(reports, reports, Nil{}))}}
+    case False{}:
+      match gap:
+        case True{}:
+          MergeRefused{RefusedGap{sorted_unique_nat(collect_gaps(shards, reports, Nil{}))}}
+        case False{}:
+          match invented:
+            case True{}:
+              MergeRefused{RefusedInvented{sorted_unique_nat(collect_invented(reports, shards, Nil{}))}}
+            case False{}:
+              MergeAccepted{accepted_verdicts(reports, Nil{})}
+
 # Optional strict merge: also refuses invented mutants.
 def merge_reports_strict(+shards: +List<PlannedShard>, +reports: +List<ReportedProject>) -> Merge:
-  merge_decide(
-    sorted_unique_nat(collect_overlaps(reports, reports, Nil{})),
-    sorted_unique_nat(collect_gaps(shards, reports, Nil{})),
-    sorted_unique_nat(collect_invented(reports, shards, Nil{})),
+  merge_strict_by_flags(
+    has_overlap(shards, reports),
+    has_gap(shards, reports),
+    has_invented(shards, reports),
+    shards,
     reports)
 
 # ---------- Joining incremental shard reports ----------

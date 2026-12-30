@@ -1,6 +1,5 @@
 import Base
 import ./Core.bend as Core
-import ./LAWS.bend as Laws
 
 def placedMutantsCount(+mutants: +List<Core.Mutant>, +project: Nat, +id: Nat, +acc: Nat) -> {Core.placed_mutant_count(Core.place_mutants(mutants), project, id, acc) == Core.mutant_dep_count(mutants, project, id, acc) : Nat}:
   match mutants:
@@ -25,7 +24,7 @@ def shardPlacedCountMake(+groups: +List<Core.PlannedGroup>, +count: Nat, +projec
         Core.group_planned_count(rest, project, id, depCount),
         step, tail)
 
-def Laws.plan_shards_conserves_planned_mutants(request, project, id):
+def provePlanConserves(request: Core.PlanRequest, project: Nat, id: Nat) -> {Core.placed_count(Core.plan_shards(request), project, id) == Core.planned_count(request, project, id) : Nat}:
   match request:
     case Core.PlanRequest{_, _, +groups, _}:
       shardPlacedCountMake(groups, Core.plan_group_count(groups, 0n), project, id, 0n)
@@ -37,13 +36,13 @@ def mergeGapRefused(+overlap: Bool, +shards: +List<Core.PlannedShard>, +reports:
     case False{}:
       {==}
 
-def Laws.merge_reports_refuses_gap(shards, reports, shard, project, id, gapTrue):
+def proveMergeRefusesGap(shards: +List<Core.PlannedShard>, reports: +List<Core.ReportedProject>, shard: Nat, project: Nat, id: Nat, gapTrue: {Core.has_gap(shards, reports) == True{} : Bool}) -> {Core.merge_accepted(Core.merge_reports(shards, reports)) == False{} : Bool}:
   +sh = shards
   +rp = reports
   %Equal.sym(Bool, Core.has_gap(sh, rp), True{}, gapTrue) : {Core.merge_accepted(Core.merge_by_flags(Core.has_overlap(sh, rp), _, sh, rp)) == False{} : Bool}
   mergeGapRefused(Core.has_overlap(sh, rp), sh, rp)
 
-def Laws.merge_reports_refuses_overlap(shards, reports, project, id, overlapTrue):
+def proveMergeRefusesOverlap(shards: +List<Core.PlannedShard>, reports: +List<Core.ReportedProject>, project: Nat, id: Nat, overlapTrue: {Core.has_overlap(shards, reports) == True{} : Bool}) -> {Core.merge_accepted(Core.merge_reports(shards, reports)) == False{} : Bool}:
   +sh = shards
   +rp = reports
   %Equal.sym(Bool, Core.has_overlap(sh, rp), True{}, overlapTrue) : {Core.merge_accepted(Core.merge_by_flags(_, Core.has_gap(sh, rp), sh, rp)) == False{} : Bool}
