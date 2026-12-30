@@ -36,7 +36,7 @@ export default defineConfig([
     dts: tsgoDts,
     exports: sourceExports({ dtsExt: '.d.mts' }),
 
-    deps: { alwaysBundle: ['@std/jsonc'] },
+    deps: { alwaysBundle: ['@std/jsonc', '@systemfsoftware/stryker-js-sharding-core'] },
   },
   {
     ...shared,

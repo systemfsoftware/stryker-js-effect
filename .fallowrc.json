@@ -131,6 +131,7 @@
         ],
         "publicFiles": [
           "apps/stryker-js/src/modules/core.ts",
+          "apps/stryker-js/src/core/bend-core.schema.ts",
           "apps/stryker-js/src/IncrementalDiff.schema.ts",
           "apps/stryker-js/src/IncrementalReport.schema.ts",
           "apps/stryker-js/src/RunOutcomeCommand.schema.ts",
@@ -829,6 +830,9 @@
         "allow": [
           "contract/stryker-js-plugin-interface",
           "contract/stryker-js-cli-contract"
+        ],
+        "allowTypeOnly": [
+          "library/stryker-js-sharding-core"
         ]
       },
       {
@@ -894,7 +898,8 @@
           "engine/core",
           "engine/files",
           "contract/stryker-js-cli-contract",
-          "engine/configuration"
+          "engine/configuration",
+          "library/stryker-js-sharding-core"
         ],
         "allowTypeOnly": [
           "library/stryker-js-instrumenter"
@@ -970,7 +975,8 @@
           "contract/stryker-js-plugin-interface",
           "engine/core",
           "engine/files",
-          "engine/reporting"
+          "engine/reporting",
+          "library/stryker-js-sharding-core"
         ]
       },
       {
