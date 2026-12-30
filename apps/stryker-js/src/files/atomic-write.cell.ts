@@ -16,15 +16,13 @@ export const writeFileAtomic = Effect.fn(SpanTaxonomy.Spans.mutationReportingWri
 ): Effect.fn.Return<void, PlatformError> {
   const directory = ports.path.dirname(file)
   yield* ports.fs.makeDirectory(directory, { recursive: true })
-  const temp = yield* ports.fs.makeTempFile({
-    directory,
-    prefix: `${ports.path.basename(file)}.`,
-    suffix: '.tmp',
-  })
-  yield* Effect.gen(function*() {
+  yield* Effect.scoped(Effect.gen(function*() {
+    const temp = yield* ports.fs.makeTempFileScoped({
+      directory,
+      prefix: `${ports.path.basename(file)}.`,
+      suffix: '.tmp',
+    })
     yield* ports.fs.writeFileString(temp, content)
     yield* ports.fs.rename(temp, file)
-  }).pipe(
-    Effect.onError(() => ports.fs.remove(temp).pipe(Effect.ignore)),
-  )
+  }))
 })
