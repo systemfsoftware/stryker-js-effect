@@ -191,8 +191,15 @@ export const dryRunPriorChoiceOutcomeOf = ({
     tokens.tokenOf(runInputsDigest),
     force,
   )
+  const priorIndex = choice.$ === 'ChoiceFallback' ? undefined : choice.index
+  if (
+    priorIndex !== undefined &&
+    (!Number.isInteger(priorIndex) || priorIndex < 0 || priorIndex >= kept.length)
+  ) {
+    throw new Error(`Reuse core selected prior index ${priorIndex} outside ${kept.length} candidates`)
+  }
   return {
-    priorIndex: choice.$ === 'ChoiceFallback' ? undefined : choice.index,
+    priorIndex,
     decision: outcomeOfCore(tokens, choice.decision),
   }
 }
