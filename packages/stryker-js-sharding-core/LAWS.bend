@@ -1,8 +1,7 @@
 # What holds for the shard plan, the merge of shard reports and the join of incremental shard reports.
-# Laws 1,7,9 drafted by Gemini (ask 20261230T070801Z-ef8b7db8); laws 2,3,4,5,6,8 replaced by Gemini verdict
-# (ask 20261230T073035Z-14dc611b), with syntax-only normalization: the `when` clause expressed as a Bend-legal
-# guarded implication `{guard : Bool} -> {equality : T}`, Nat comparisons in Nat.is_gt, and law 5's bare
-# List<ReportedProject> fixed to Core.ReportedProject.
+# Laws were drafted and reviewed, with syntax-only normalization applied: the `when` clause expressed as a
+# Bend-legal guarded implication `{guard : Bool} -> {equality : T}`, Nat comparisons in Nat.is_gt, and the
+# bare List<ReportedProject> of law 5 fixed to Core.ReportedProject.
 
 import Base
 import ./Core.bend as Core

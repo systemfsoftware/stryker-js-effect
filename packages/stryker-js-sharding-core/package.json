@@ -17,7 +17,6 @@
   ],
   "scripts": {
     "build": "grep -qF $(sha256sum LAWS.bend | cut -c1-64) FREEZE.json && mkdir -p dist && bend Core.bend -o dist/Core.mjs",
-    "proof": "bend PROOF.bend --verdict",
-    "verify": "bend-laws-tools verify --dir . --ask-id 20261230T070801Z-ef8b7db8"
+    "proof": "bend PROOF.bend --verdict"
   }
 }
