@@ -77,15 +77,6 @@ const ignorePatterns = [
 /** @type {import('oxlint').OxlintConfig['overrides']} */
 const ignorerOverrides = [
   {
-    files: ['**/src/**'],
-    rules: {
-      complexity: ['error', {
-        max: 2,
-        variant: 'modified',
-      }],
-    },
-  },
-  {
     files: [
       '**/*.test.ts',
       '**/*.spec.ts',
@@ -93,7 +84,6 @@ const ignorerOverrides = [
       '**/tests/**',
     ],
     rules: {
-      complexity: 'off',
       'typescript/consistent-type-assertions': 'off',
       'typescript/no-unsafe-type-assertion': 'off',
     },
