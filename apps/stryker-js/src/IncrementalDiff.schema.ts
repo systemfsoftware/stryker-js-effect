@@ -302,13 +302,16 @@ export const incrementalDiffOutcomesOf = (
       continue
     }
     const record = entry.records[decision.record]
-    if (record !== undefined) {
-      outcomes.push({
-        mutant: entry.mutant,
-        records: entry.records,
-        outcome: { kind: 'Remembered', record },
-      })
+    if (record === undefined) {
+      throw new Error(
+        `Reuse core selected record ${decision.record} outside ${entry.records.length} records for mutant ${entry.mutant.id}`,
+      )
     }
+    outcomes.push({
+      mutant: entry.mutant,
+      records: entry.records,
+      outcome: { kind: 'Remembered', record },
+    })
   }
   return outcomes
 }
