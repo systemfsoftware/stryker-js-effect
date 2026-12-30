@@ -2,13 +2,13 @@
   "schema": "bend-freeze/v2",
   "status": "baking",
   "first_registered_at": "2026-12-30T07:24:24.407Z",
-  "laws_sha256": "d41150c7f6e082b2fa39d504236f9f51a836028ed4d0992028c4fc1409869aa8",
+  "laws_sha256": "98be254701ed5acf25671bb995b797c286d72e12b7ef55ea566dc62d1240c018",
   "bake": {
     "min_soak_hours": 168,
     "min_clean_runs": 5,
     "min_workload_runs": 10,
-    "started_at": "2026-12-30T08:38:23.865Z",
-    "started_commit": "4f48f770c90e7e8038cb855ed7570628078a7f6e"
+    "started_at": "2026-12-30T09:58:14.046Z",
+    "started_commit": "7b10da583df5ed151a873032a4d16467a7160980"
   },
   "freeze": null,
   "declarations": [
