@@ -46,6 +46,7 @@ export default defineConfig([
         '@systemfsoftware/stryker-js-instrumenter',
         '@systemfsoftware/stryker-js-plugin-interface',
         '@systemfsoftware/stryker-js-plugin-runtime',
+        '@systemfsoftware/stryker-js-reuse-core',
       ],
     },
   },
