@@ -40,6 +40,7 @@ export default defineConfig([
       alwaysBundle: [
         '@std/jsonc',
         '@systemfsoftware/stryker-js-mutant-core',
+        '@systemfsoftware/stryker-js-reuse-core',
         '@systemfsoftware/stryker-js-sharding-core',
       ],
     },

@@ -10,14 +10,20 @@ import * as Path from 'effect/Path'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { dryRunCandidates, DryRunCandidatesCommand, type DryRunCandidatesDecision } from '../modules/planning.js'
 import {
   type CoverageRoot,
+  dryRunCandidates,
+  DryRunCandidatesCommand,
+  type DryRunCandidatesDecision,
   type DryRunCoverage,
-  type DryRunReusePrior,
+  DryRunCoverageReused,
+  DryRunCoverageStale,
+  dryRunPriorChoiceOutcomeOf,
+  type DryRunPriorFallbackKind,
+  type DryRunReuseDecision,
+  type DryRunReuseOutcome,
   ReportedDryRunCoverageSchema,
 } from '../modules/planning.js'
-import { DryRunCoverageReused, dryRunReuse, DryRunReuseCommand, type DryRunReuseDecision } from '../modules/planning.js'
 import { analyzeImportClosure, type ImportClosureAnalysis } from '../modules/planning.js'
 import { RequireDryRunCommand } from '../modules/planning.js'
 import { runInputsDigestOf } from '../modules/planning.js'
@@ -93,63 +99,45 @@ const observedModulesOfCoverage = (
 ): Readonly<Record<string, readonly string[]>> | undefined =>
   Option.getOrUndefined(Option.flatMap(coverage, (present) => Option.fromUndefinedOr(present.testFileModules)))
 
-const decisionOfPrior = (
-  prior: DryRunReusePrior,
-  currentTestClosureDigest: Option.Option<string>,
-  runInputsDigest: string,
-  force: boolean,
-): DryRunReuseDecision =>
-  Result.getOrElse(
-    dryRunReuse(
-      DryRunReuseCommand.make({
-        prior,
-        currentTestClosureDigest: Option.getOrUndefined(currentTestClosureDigest),
-        currentRunInputsDigest: runInputsDigest,
-        force,
-      }),
-    ),
-    (never: never) => never,
-  )
-
 interface PriorChoice {
   readonly prior: Option.Option<DryRunCoverage>
   readonly decision: DryRunReuseDecision
 }
 
+const decisionOfOutcome = (outcome: DryRunReuseOutcome): DryRunReuseDecision =>
+  outcome.kind === 'Reused'
+    ? DryRunCoverageReused.make({ testClosureDigest: outcome.testClosureDigest })
+    : DryRunCoverageStale.make({ reason: outcome.reason })
+
+const fallbackKindOf = (decision: DryRunCandidatesDecision): DryRunPriorFallbackKind =>
+  Match.value(decision).pipe(
+    Match.tag('CandidatesUnderOtherRoots', (): DryRunPriorFallbackKind => 'OtherRoots'),
+    Match.tag('CandidatesUnrecorded', (): DryRunPriorFallbackKind => 'UnrecordedRoot'),
+    Match.orElse((): DryRunPriorFallbackKind => 'None'),
+  )
+
 const priorChoiceOf = (
   kept: readonly DryRunCoverage[],
-  fallback: DryRunReusePrior,
+  fallback: DryRunPriorFallbackKind,
   currentTestClosureDigest: Option.Option<string>,
   runInputsDigest: string,
   force: boolean,
 ): PriorChoice => {
-  const attempts = kept.map((coverage): PriorChoice => {
-    const priorDigest = Option.fromUndefinedOr(coverage.testClosureDigest)
-    return {
-      prior: Option.some(coverage),
-      decision: decisionOfPrior(
-        {
-          _tag: 'PriorUnderCurrentRoot',
-          testClosureDigest: Option.getOrElse(priorDigest, () => ''),
-          runInputsDigest: coverage.runInputsDigest,
-        },
-        Option.flatMap(priorDigest, () => currentTestClosureDigest),
-        runInputsDigest,
-        force,
-      ),
-    }
+  const outcome = dryRunPriorChoiceOutcomeOf({
+    kept,
+    fallback,
+    currentTestClosureDigest: Option.getOrUndefined(currentTestClosureDigest),
+    runInputsDigest,
+    force,
   })
-  return Option.getOrElse(
-    Arr.findFirst(attempts, (attempt) => S.is(DryRunCoverageReused)(attempt.decision)),
-    () =>
-      Option.getOrElse(
-        Arr.head(attempts),
-        (): PriorChoice => ({
-          prior: Option.none(),
-          decision: decisionOfPrior(fallback, currentTestClosureDigest, runInputsDigest, force),
-        }),
-      ),
-  )
+  const prior = outcome.priorIndex === undefined ? undefined : kept[outcome.priorIndex]
+  if (outcome.priorIndex !== undefined && prior === undefined) {
+    throw new Error(`Reuse core selected prior index ${outcome.priorIndex} outside ${kept.length} candidates`)
+  }
+  return {
+    prior: Option.fromUndefinedOr(prior),
+    decision: decisionOfOutcome(outcome.decision),
+  }
 }
 
 const coverageRootOf = (coverage: DryRunCoverage): CoverageRoot =>
@@ -174,13 +162,6 @@ const keptCoveragesOf = (
   Match.value(decision).pipe(
     Match.tag('CandidatesKept', ({ indices }) => Arr.getSomes(indices.map((index) => Arr.get(candidates, index)))),
     Match.orElse((): readonly DryRunCoverage[] => []),
-  )
-
-const fallbackPriorOf = (decision: DryRunCandidatesDecision): DryRunReusePrior =>
-  Match.value(decision).pipe(
-    Match.tag('CandidatesUnderOtherRoots', (): DryRunReusePrior => ({ _tag: 'PriorUnderOtherRoots' })),
-    Match.tag('CandidatesUnrecorded', (): DryRunReusePrior => ({ _tag: 'PriorRootUnrecorded' })),
-    Match.orElse((): DryRunReusePrior => ({ _tag: 'NoPriorCoverage' })),
   )
 
 export interface CurrentRootCoverages {
@@ -225,7 +206,7 @@ export const dryRunChoiceOf = Effect.fnUntraced(function*(
   )
   const choice = priorChoiceOf(
     coverages.kept,
-    fallbackPriorOf(coverages.candidatesDecision),
+    fallbackKindOf(coverages.candidatesDecision),
     currentTestClosureDigest,
     runInputsDigest,
     target.options.force,

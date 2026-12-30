@@ -4,11 +4,11 @@ import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
-import * as Record from 'effect/Record'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
 import {
+  incrementalDiffOutcomesOf,
   PreviousReuseRecordSchema,
   type ReuseRefusalReason,
   ReuseRefusalReasonSchema,
@@ -16,10 +16,6 @@ import {
   TimeoutKindSchema,
 } from './IncrementalDiff.schema.js'
 import type { PreviousReuseRecord, TimeoutEvidence } from './IncrementalDiff.schema.js'
-
-const isReusableStatus = S.is(Mutant.RememberedStatusSchema)
-
-const NO_PREVIOUS_RECORDS: readonly PreviousReuseRecord[] = []
 
 const IncrementalDiffTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/IncrementalDiff')
 type IncrementalDiffTypeId = typeof IncrementalDiffTypeId
@@ -85,29 +81,6 @@ export class MutantToRun extends S.TaggedClass<MutantToRun, { readonly brand: un
 
 export type IncrementalDiffDecision = MutantRemembered | MutantToRun
 
-type CacheKeyComponents = {
-  readonly engineDigest: string
-  readonly mutantSetPolicy: Options.MutantSetPolicy
-  readonly runInputsDigest: string
-}
-
-const isUnreproducedWallClockTimeout = (record: PreviousReuseRecord): boolean =>
-  Boolean.and(
-    record.status === 'Timeout',
-    Boolean.and(
-      Boolean.not(record.timeoutKind === 'hitLimit'),
-      Option.getOrElse(Option.fromUndefinedOr(record.reproductions), () => 0) < 1,
-    ),
-  )
-
-const carriesSubsumptionReference = (record: PreviousReuseRecord): boolean => record.subsumption !== undefined
-
-const isReusableRecord = (record: PreviousReuseRecord): boolean =>
-  Boolean.and(
-    Boolean.and(isReusableStatus(record.status), Boolean.not(isUnreproducedWallClockTimeout(record))),
-    Boolean.not(carriesSubsumptionReference(record)),
-  )
-
 const timeoutEvidenceOf = (record: PreviousReuseRecord): Option.Option<TimeoutEvidence> =>
   Option.map(
     Option.fromUndefinedOr(record.timeoutKind),
@@ -115,100 +88,6 @@ const timeoutEvidenceOf = (record: PreviousReuseRecord): Option.Option<TimeoutEv
       timeoutKind,
       reproductions: Option.getOrElse(Option.fromUndefinedOr(record.reproductions), () => 0),
     }),
-  )
-
-const digestOf = (digest: string | undefined): string => Option.getOrElse(Option.fromUndefinedOr(digest), () => '')
-
-const isCompileErrorRecord = (record: PreviousReuseRecord): boolean => record.status === 'CompileError'
-
-const keyOf = (mutantId: string, digest: string | undefined, components: CacheKeyComponents): string =>
-  [
-    mutantId,
-    digestOf(digest),
-    components.engineDigest,
-    components.mutantSetPolicy,
-    components.runInputsDigest,
-  ].join('\u0000')
-
-const currentKeyOf = (command: IncrementalDiffCommand, mutantId: Mutant.MutantId): string =>
-  keyOf(mutantId, command.closureDigestsByMutantId[mutantId], command)
-
-const matchingProgramKey = (command: IncrementalDiffCommand, record: PreviousReuseRecord): boolean =>
-  Boolean.and(
-    digestOf(record.programDigest) !== '',
-    keyOf(record.mutantId, record.programDigest, record) === keyOf(record.mutantId, command.programDigest, command),
-  )
-
-const matchingKey = (command: IncrementalDiffCommand, record: PreviousReuseRecord): boolean =>
-  Boolean.and(
-    Boolean.not(command.closureAnalysisFailed),
-    Boolean.match(isCompileErrorRecord(record), {
-      onTrue: () => matchingProgramKey(command, record),
-      onFalse: () => keyOf(record.mutantId, record.closureDigest, record) === currentKeyOf(command, record.mutantId),
-    }),
-  )
-
-const closureDigestChanged = (command: IncrementalDiffCommand, record: PreviousReuseRecord): boolean =>
-  Boolean.and(
-    Boolean.not(isCompileErrorRecord(record)),
-    digestOf(record.closureDigest) !== digestOf(command.closureDigestsByMutantId[record.mutantId]),
-  )
-
-const programChanged = (command: IncrementalDiffCommand, record: PreviousReuseRecord): boolean =>
-  Boolean.and(isCompileErrorRecord(record), Boolean.not(matchingProgramKey(command, record)))
-
-const reasonAfterClosure = (command: IncrementalDiffCommand, record: PreviousReuseRecord): ReuseRefusalReason =>
-  Boolean.match(command.closureAnalysisFailed, {
-    onTrue: (): ReuseRefusalReason => 'closureAnalysisFailed',
-    onFalse: () =>
-      Boolean.match(closureDigestChanged(command, record), {
-        onTrue: (): ReuseRefusalReason => 'closureChanged',
-        onFalse: (): ReuseRefusalReason =>
-          Boolean.match(isUnreproducedWallClockTimeout(record), {
-            onTrue: () => 'timeoutUnreproduced',
-            onFalse: () => 'noPriorRecord',
-          }),
-      }),
-  })
-
-const reasonAfterRunInputs = (command: IncrementalDiffCommand, record: PreviousReuseRecord): ReuseRefusalReason =>
-  Boolean.match(record.runInputsDigest !== command.runInputsDigest, {
-    onTrue: (): ReuseRefusalReason => 'runInputsChanged',
-    onFalse: () =>
-      Boolean.match(programChanged(command, record), {
-        onTrue: (): ReuseRefusalReason => 'programChanged',
-        onFalse: () => reasonAfterClosure(command, record),
-      }),
-  })
-
-const reasonAfterPolicy = (command: IncrementalDiffCommand, record: PreviousReuseRecord): ReuseRefusalReason =>
-  Boolean.match(record.mutantSetPolicy !== command.mutantSetPolicy, {
-    onTrue: (): ReuseRefusalReason => 'policyChanged',
-    onFalse: () => reasonAfterRunInputs(command, record),
-  })
-
-const refusalOf = (command: IncrementalDiffCommand, record: PreviousReuseRecord): ReuseRefusalReason =>
-  Boolean.match(record.engineDigest !== command.engineDigest, {
-    onTrue: (): ReuseRefusalReason => 'semanticsChanged',
-    onFalse: () => reasonAfterPolicy(command, record),
-  })
-
-const newestMatchingOf = (
-  records: readonly PreviousReuseRecord[],
-  command: IncrementalDiffCommand,
-): Option.Option<PreviousReuseRecord> =>
-  Arr.reduce(
-    records,
-    Option.none<PreviousReuseRecord>(),
-    (found, record) =>
-      Option.match(Option.liftPredicate(record, isReusableRecord), {
-        onNone: () => found,
-        onSome: (reusable) =>
-          Boolean.match(matchingKey(command, reusable), {
-            onTrue: () => Option.some(reusable),
-            onFalse: () => found,
-          }),
-      }),
   )
 
 const rememberedOptionalFieldsOf = (record: PreviousReuseRecord) => ({
@@ -269,15 +148,6 @@ const rememberedOf = (mutant: Mutant.Mutant, record: PreviousReuseRecord): Mutan
   )
 }
 
-const refusalForMutant = (
-  command: IncrementalDiffCommand,
-  records: readonly PreviousReuseRecord[],
-): ReuseRefusalReason =>
-  Option.match(Arr.last(records), {
-    onNone: (): ReuseRefusalReason => 'noPriorRecord',
-    onSome: (newest) => refusalOf(command, newest),
-  })
-
 const priorTimeoutField = (
   refusal: ReuseRefusalReason,
   records: readonly PreviousReuseRecord[],
@@ -295,88 +165,26 @@ const priorTimeoutField = (
     onFalse: (): Readonly<Record<string, never>> => ({}),
   })
 
-const flakyMutantIdsOf = (command: IncrementalDiffCommand): readonly string[] =>
-  Option.getOrElse(Option.fromUndefinedOr(command.flakyMutantIds), (): readonly string[] => [])
-
-/**
- * A mutant is flaky-dependent when a flaky test covers it — or when it is static and any test is
- * flaky, because a static mutant runs every test in the suite and so inherits every flaky test's
- * instability even though it never appears in the per-test coverage.
- */
-const flakyDependent = (command: IncrementalDiffCommand, mutant: Mutant.Mutant): boolean => {
-  const flaky = flakyMutantIdsOf(command)
-  return Boolean.or(flaky.includes(mutant.id), Boolean.and(mutant.static === true, flaky.length > 0))
-}
-
-const flakyRefusedOf = (
-  mutant: Mutant.Mutant,
-  records: readonly PreviousReuseRecord[],
-): IncrementalDiffDecision =>
-  MutantToRun.make({
-    mutant,
-    refusal: 'flakyDependency',
-    ...priorTimeoutField('flakyDependency', records),
-  })
-
-const decidedPerRun = (mutant: Mutant.Mutant, records: readonly PreviousReuseRecord[]): boolean =>
-  Boolean.or(
-    mutant.subsumption !== undefined,
-    Option.exists(Arr.last(records), carriesSubsumptionReference),
+const decideChanged = (command: IncrementalDiffCommand): readonly IncrementalDiffDecision[] =>
+  incrementalDiffOutcomesOf({
+    currentMutants: command.currentMutants,
+    previousRecords: command.previousRecords,
+    closureDigestsByMutantId: command.closureDigestsByMutantId,
+    closureAnalysisFailed: command.closureAnalysisFailed,
+    engineDigest: command.engineDigest,
+    mutantSetPolicy: command.mutantSetPolicy,
+    runInputsDigest: command.runInputsDigest,
+    force: command.force,
+    flakyMutantIds: command.flakyMutantIds,
+    programDigest: command.programDigest,
+  }).map(({ mutant, records, outcome }) =>
+    outcome.kind === 'Remembered'
+      ? rememberedOf(mutant, outcome.record)
+      : MutantToRun.make({ mutant, refusal: outcome.refusal, ...priorTimeoutField(outcome.refusal, records) })
   )
-
-const toRunOf = (
-  mutant: Mutant.Mutant,
-  command: IncrementalDiffCommand,
-  records: readonly PreviousReuseRecord[],
-): IncrementalDiffDecision => {
-  const reason = refusalForMutant(command, records)
-  const refusal: ReuseRefusalReason = Boolean.match(
-    Boolean.and(reason === 'noPriorRecord', decidedPerRun(mutant, records)),
-    { onTrue: () => 'decidedPerRun', onFalse: () => reason },
-  )
-  return MutantToRun.make({ mutant, refusal, ...priorTimeoutField(refusal, records) })
-}
-
-const rememberableOf = (
-  mutant: Mutant.Mutant,
-  command: IncrementalDiffCommand,
-  records: readonly PreviousReuseRecord[],
-): Option.Option<PreviousReuseRecord> =>
-  Option.filter(newestMatchingOf(records, command), () => mutant.subsumption === undefined)
-
-const decideForMutant = (
-  mutant: Mutant.Mutant,
-  command: IncrementalDiffCommand,
-  recordsById: Record.ReadonlyRecord<Mutant.MutantId, readonly PreviousReuseRecord[]>,
-): IncrementalDiffDecision => {
-  const records = Option.getOrElse(Record.get(recordsById, mutant.id), () => NO_PREVIOUS_RECORDS)
-  return Boolean.match(flakyDependent(command, mutant), {
-    onTrue: () => flakyRefusedOf(mutant, records),
-    onFalse: () =>
-      Option.match(rememberableOf(mutant, command, records), {
-        onNone: () => toRunOf(mutant, command, records),
-        onSome: (record) => rememberedOf(mutant, record),
-      }),
-  })
-}
-
-const recordsByIdOf = (
-  records: readonly PreviousReuseRecord[],
-): Record.ReadonlyRecord<Mutant.MutantId, readonly PreviousReuseRecord[]> =>
-  Arr.groupBy(records, (record) => record.mutantId)
-
-const forcedRun = (mutant: Mutant.Mutant) => MutantToRun.make({ mutant, refusal: 'noPriorRecord' })
-
-const decideChanged = (command: IncrementalDiffCommand): readonly IncrementalDiffDecision[] => {
-  const recordsById = recordsByIdOf(command.previousRecords)
-  return command.currentMutants.map((mutant) => decideForMutant(mutant, command, recordsById))
-}
 
 const decide = (command: IncrementalDiffCommand): Result.Result<readonly IncrementalDiffDecision[], never> =>
-  Boolean.match(command.force, {
-    onTrue: () => Result.succeed(command.currentMutants.map(forcedRun)),
-    onFalse: () => Result.succeed(decideChanged(command)),
-  })
+  Result.succeed(decideChanged(command))
 
 export const incrementalDiff = Workflow.make({
   command: IncrementalDiffCommand,
