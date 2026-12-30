@@ -93,7 +93,7 @@ const drainReporterFactory: PluginInterface.Reporter.ReporterFactory = () => (ev
   Stream.runDrain(Stream.fromAsyncIterable(events, failAsProgress))
 
 export class ReporterService extends Context.Service<ReporterService, ReporterShape>()(
-  '@systemfsoftware/stryker-js/Reporter/reporter.service/Reporter',
+  '@systemfsoftware/stryker-js/Reporter/reporter.service/ReporterService',
 ) {
   static readonly layer: Layer.Layer<ReporterService, never, ReporterServices> = Layer.effect(
     ReporterService,
