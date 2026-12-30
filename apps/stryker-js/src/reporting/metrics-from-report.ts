@@ -4,7 +4,6 @@ import * as Match from 'effect/Match'
 
 import { MetricsResultFromReport } from './metrics-from-report.schema.js'
 
-type Files = Readonly<Record<string, Report.FileResult>>
 type Entries = ReadonlyArray<readonly [string, Report.FileResult]>
 
 const segmentOf = (fileName: string): string =>
@@ -40,7 +39,7 @@ const childResultsOf = (entries: Entries): ReadonlyArray<Report.MetricsResult> =
     .flatMap(([segment, grouped]) => groupResultsOf(segment, grouped))
     .sort((left, right) => left.name.localeCompare(right.name))
 
-export const metricsResultFromFiles = (files: Files): MetricsResultFromReport =>
+export const metricsResultFromFiles = (files: Readonly<Record<string, Report.FileResult>>): MetricsResultFromReport =>
   MetricsResultFromReport.make({
     name: 'All files',
     metrics: metricsOf(Object.entries(files)),

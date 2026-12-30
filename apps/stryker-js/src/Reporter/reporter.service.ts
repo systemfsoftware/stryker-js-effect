@@ -1,6 +1,7 @@
 import { Cell } from '@systemfsoftware/effect-cell-types'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
-import { type Options, Reporter as InterfaceReporter } from '@systemfsoftware/stryker-js-plugin-interface'
+import type { Options } from '@systemfsoftware/stryker-js-plugin-interface'
+import type * as PluginInterface from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -23,24 +24,24 @@ import { SarifReporterName } from './sarif-report.workflow.js'
 export interface BuiltinReporter {
   readonly name: string
   readonly stdout: boolean
-  readonly factory: InterfaceReporter.ReporterFactory
+  readonly factory: PluginInterface.Reporter.ReporterFactory
 }
 
 export interface ReporterShape {
   readonly builtin: readonly BuiltinReporter[]
 }
 
-type ReporterServices = ReporterOutput | FileSystem.FileSystem | Path.Path
+export type ReporterServices = ReporterOutput | FileSystem.FileSystem | Path.Path
 
 interface ReportInput {
   readonly options: Options.StrykerOptions
-  readonly events: AsyncIterable<InterfaceReporter.ReporterEvent>
+  readonly events: AsyncIterable<PluginInterface.Reporter.ReporterEvent>
 }
 
 const fromReportCell = <A = unknown>(
-  cell: Cell.Cell<ReportInput, A, InterfaceReporter.ReporterFailed, ReporterServices>,
+  cell: Cell.Cell<ReportInput, A, PluginInterface.Reporter.ReporterFailed, ReporterServices>,
   context: Context.Context<ReporterServices>,
-): InterfaceReporter.ReporterFactory => {
+): PluginInterface.Reporter.ReporterFactory => {
   const report = Cell.provideContext(cell, context)
   return (options) => (events) => Effect.asVoid(report.run({ options, events }))
 }
@@ -63,11 +64,13 @@ const INITIAL_PROGRESS: ProgressState = {
 
 const failAsProgress = failAsReporter(ProgressReporterName)
 
-const progressReporterFactory = (context: Context.Context<ReporterServices>): InterfaceReporter.ReporterFactory => {
+const progressReporterFactory = (
+  context: Context.Context<ReporterServices>,
+): PluginInterface.Reporter.ReporterFactory => {
   const step = Cell.provideContext(progressReportCell, context)
   const consumeEvent = Effect.fn(SpanTaxonomy.Spans.reportProgressConsumeEvent.name)(function*(
     state: Ref.Ref<ProgressState>,
-    event: InterfaceReporter.ReporterEvent,
+    event: PluginInterface.Reporter.ReporterEvent,
   ) {
     const current = yield* Ref.get(state)
     const next = yield* step.run({ state: current, event })
@@ -75,7 +78,7 @@ const progressReporterFactory = (context: Context.Context<ReporterServices>): In
   })
   return () =>
     Effect.fn(SpanTaxonomy.Spans.reportProgressConsume.name)(function*(
-      events: AsyncIterable<InterfaceReporter.ReporterEvent>,
+      events: AsyncIterable<PluginInterface.Reporter.ReporterEvent>,
     ) {
       const state = yield* Ref.make<ProgressState>(INITIAL_PROGRESS)
       yield* Stream.runForEach(
@@ -86,20 +89,20 @@ const progressReporterFactory = (context: Context.Context<ReporterServices>): In
     })
 }
 
-const drainReporterFactory: InterfaceReporter.ReporterFactory = () => (events) =>
+const drainReporterFactory: PluginInterface.Reporter.ReporterFactory = () => (events) =>
   Stream.runDrain(Stream.fromAsyncIterable(events, failAsProgress))
 
-export class Reporter extends Context.Service<Reporter, ReporterShape>()(
+export class ReporterService extends Context.Service<ReporterService, ReporterShape>()(
   '@systemfsoftware/stryker-js/Reporter/reporter.service/Reporter',
 ) {
-  static readonly layer: Layer.Layer<Reporter, never, ReporterServices> = Layer.effect(
-    Reporter,
+  static readonly layer: Layer.Layer<ReporterService, never, ReporterServices> = Layer.effect(
+    ReporterService,
     Effect.map(Effect.all([ReporterOutput, FileSystem.FileSystem, Path.Path]), ([output, fs, path]) => {
       const context = Context.make(ReporterOutput, ReporterOutput.of({ write: output.write })).pipe(
         Context.add(FileSystem.FileSystem, fs),
         Context.add(Path.Path, path),
       )
-      return Reporter.of({
+      return ReporterService.of({
         builtin: [
           { name: JsonReporterName, stdout: false, factory: fromReportCell(jsonReportCell, context) },
           { name: HumanStreamRole.literal, stdout: true, factory: fromReportCell(clearTextReportCell, context) },

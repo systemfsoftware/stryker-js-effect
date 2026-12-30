@@ -71,7 +71,13 @@ export { TestFileClosure } from '../import-closure.schema.js'
 export { FileMatcher } from '../matching.schema.js'
 export { forEachProjectDirectory } from '../project-directory.js'
 export { projectsOf } from '../project-directory.js'
-export type { ProjectFilesShape } from '../project-files.service.js'
+export type {
+  ContentPair,
+  InPlaceTarget,
+  PathPair,
+  ProjectFilesShape,
+  SandboxTarget,
+} from '../project-files.service.js'
 export { ProjectFiles } from '../project-files.service.js'
 export { ALWAYS_IGNORE } from '../project-ignores.js'
 export type { Project } from '../Project.schema.js'

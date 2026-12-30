@@ -11,7 +11,7 @@ import { GitDiff } from '../modules/files.js'
 import { ProjectFiles } from '../modules/files.js'
 import { SourceParser } from '../modules/files.js'
 import { MutationReporting } from '../modules/reporting.js'
-import { Reporter } from '../modules/reporting.js'
+import { ReporterService } from '../modules/reporting.js'
 import { RunEvents, WorkerReports } from '../modules/reporting.js'
 import { PhaseClock } from '../modules/reporting.js'
 import { EmptyDirectory } from '../modules/sandbox.js'
@@ -33,7 +33,7 @@ export type StageServices =
   | PhaseClock
   | ProjectFiles
   | SourceParser
-  | Reporter
+  | ReporterService
   | RunEnvironment
   | RunEvents
   | SecureRandom.SecureRandom
@@ -56,7 +56,7 @@ export type EnginePorts =
   | WorkerLauncher
 export type RunStageServices =
   | ProjectFiles
-  | Reporter
+  | ReporterService
   | RunEnvironment
   | RunEvents
   | WorkerReports

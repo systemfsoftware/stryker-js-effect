@@ -5,4 +5,10 @@ export {
   CheckerSkippedRequested,
 } from '../admit-checker-answer.workflow.js'
 export { checkGroupedCell } from './Checker.cell.js'
-export { type CheckerCrash, type CheckerResourceService } from './Checker.handle.js'
+export {
+  type CheckerCellError,
+  type CheckerCrash,
+  type CheckerRequest,
+  type CheckerResourceService,
+} from './Checker.handle.js'
+export type { CheckedPlansResult, CheckerPlans } from './Checker.schema.js'

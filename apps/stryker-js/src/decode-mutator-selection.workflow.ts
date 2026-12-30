@@ -5,6 +5,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
+import { MutatorSelectionTypeId } from './decode-mutator-selection.schema.js'
 import { type MergedCatalog, MergedCatalogSchema } from './plan-mutator-catalogs.workflow.js'
 
 export class DecodeMutatorSelectionCommand
@@ -19,9 +20,6 @@ export class DecodeMutatorSelectionCommand
 {
   static readonly [Workflow.InstrumentationBrand] = {} as const
 }
-
-const MutatorSelectionTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/MutatorSelection')
-type MutatorSelectionTypeId = typeof MutatorSelectionTypeId
 
 export class MutatorSelectionDecoded
   extends S.TaggedClass<MutatorSelectionDecoded, { readonly brand: unique symbol }>()('MutatorSelectionDecoded', {

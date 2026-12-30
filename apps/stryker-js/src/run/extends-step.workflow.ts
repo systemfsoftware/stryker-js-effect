@@ -7,6 +7,7 @@ import * as S from 'effect/Schema'
 import {
   type ConfigDocument,
   ConfigDocumentSchema,
+  ExtendsStepDecisionTypeId,
   type ExtendsStepDocument,
   type ExtendsStepState,
   ExtendsStepStateSchema,
@@ -17,9 +18,6 @@ const RELATIVE_SPECIFIER_PREFIXES: readonly string[] = ['./', '../', '/', '\\']
 
 const isModuleSpecifier = (value: string): boolean =>
   RELATIVE_SPECIFIER_PREFIXES.every((prefix) => value.startsWith(prefix) === false)
-
-const ExtendsStepDecisionTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/ExtendsStepDecision')
-type ExtendsStepDecisionTypeId = typeof ExtendsStepDecisionTypeId
 
 const configsMerge = mergeConfigs
 

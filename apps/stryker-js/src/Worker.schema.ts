@@ -40,8 +40,8 @@ export type ChildExit = typeof ChildExit.Type
 /**
  * The child process hosting a worker ended when it was not supposed to.
  */
-const WorkerExitTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/WorkerExit')
-type WorkerExitTypeId = typeof WorkerExitTypeId
+export const WorkerExitTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/WorkerExit')
+export type WorkerExitTypeId = typeof WorkerExitTypeId
 
 export class ChildProcessCrashedError
   extends S.TaggedError<ChildProcessCrashedError, { readonly brand: unique symbol }>()(
