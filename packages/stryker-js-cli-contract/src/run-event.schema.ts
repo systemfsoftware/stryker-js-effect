@@ -173,13 +173,20 @@ const eventFieldsOf = (line: typeof MutantWireCommon.Type) => ({
   subsumption: line.subsumption,
 })
 
-const MutantTestedWireSchema = S.TaggedStruct('mutant', {
+export const MutantTestedWireSchema = S.TaggedStruct('mutant', {
   ...mutantWireFields,
   status: Mutant.MutantStatusSchema,
   statusReason: S.NullOr(S.String),
 }).check(statusReasonCheck, subsumptionCheck)
 
-export const RunMutantTested: S.Codec<RunMutantTested, typeof MutantTestedWireSchema.Encoded> = MutantTestedWireSchema
+/**
+ * The encoded wire shape of the tested-mutant machine-stream line that
+ * `RunMutantTested` decodes and encodes: the `mutant` tag and the
+ * `file`/`mutator` keys are the published contract.
+ */
+export type MutantTestedWire = typeof MutantTestedWireSchema.Encoded
+
+export const RunMutantTested: S.Codec<RunMutantTested, MutantTestedWire> = MutantTestedWireSchema
   .pipe(
     S.decodeTo(S.toType(RunMutantTestedEvent), {
       decode: SchemaGetter.transform((line) =>

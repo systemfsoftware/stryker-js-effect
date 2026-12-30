@@ -49,7 +49,7 @@ export interface WorkerServerParams<Rpcs extends Rpc.Any, HE, R = never> {
 export const TypeId = Symbol.for('~systemfsoftware/stryker-js-plugin-runtime/WorkerServer')
 export type TypeId = typeof TypeId
 
-const workerServerLayerOf = <Rpcs extends Rpc.Any, HE, R>(params: WorkerServerParams<Rpcs, HE, R>) =>
+export const workerServerLayer = <Rpcs extends Rpc.Any, HE, R>(params: WorkerServerParams<Rpcs, HE, R>) =>
   restrictedSocket.pipe(
     Layer.flatMap(() =>
       RpcServer.layer(params.rpcs).pipe(
@@ -64,9 +64,7 @@ const workerServerLayerOf = <Rpcs extends Rpc.Any, HE, R>(params: WorkerServerPa
 
 const WorkerServers = Blueprint.make<WorkerServerParams<Rpc.Any, never, never>>()(TypeId).steps({
   steps: {},
-  targets: { layer: workerServerLayerOf },
+  targets: { layer: workerServerLayer },
 })
 
 export const isWorkerServer = WorkerServers.is
-
-export const workerServerLayer = workerServerLayerOf
