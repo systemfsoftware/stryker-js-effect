@@ -1021,6 +1021,7 @@
       {
         "from": "test/stryker-oracle",
         "allow": [
+          "app/stryker-js",
           "tool-settings",
           "contract/stryker-js-plugin-interface",
           "library/stryker-js-instrumenter",
