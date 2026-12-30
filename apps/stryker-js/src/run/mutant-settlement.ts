@@ -23,7 +23,7 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
-import { arrayOf, listOf, textOf, type TextTokens, textTokensOf } from '../core/bend-core.schema.js'
+import { arrayOf, listOf, textOf, type TextTokens, textTokensOf, tokenOfText } from '../core/bend-core.schema.js'
 import { scoped as checkerPoolsScoped } from '../modules/checker.js'
 import {
   type CheckedPlans,
@@ -116,9 +116,9 @@ const resultEntryCoreOf = (
   reasonTokens: TextTokens,
 ): ResultEntry => ({
   $: 'ResultEntry',
-  id: idTokens.tokens.get(result.id) ?? 0,
+  id: tokenOfText(idTokens, result.id),
   status: coreStatusByStatus[result.status],
-  reason: reasonTokens.tokens.get(result.statusReason ?? '') ?? 0,
+  reason: tokenOfText(reasonTokens, result.statusReason ?? ''),
 })
 
 const countIgnoredByReason = (
@@ -131,10 +131,10 @@ const countIgnoredByReason = (
       $: 'ResultEntry',
       id: 0,
       status: coreStatusByStatus[result.status],
-      reason: reasonTokens.tokens.get(result.statusReason ?? '') ?? 0,
+      reason: tokenOfText(reasonTokens, result.statusReason ?? ''),
     })),
   )
-  return core.ignored_reason_count(entries, reasonTokens.tokens.get(reason) ?? 0)
+  return core.ignored_reason_count(entries, tokenOfText(reasonTokens, reason))
 }
 
 export const asMutationTestError = (cause: PooledTestRunnerError | PlatformError | StageError): StageError =>
