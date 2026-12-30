@@ -57,7 +57,7 @@ const priorReportText = Effect.fnUntraced(function*(priorReportPath: string) {
 const priorMutantsOf = (
   text: string,
   basePath: string,
-  separator: '/' | '\\',
+  path: Path.Path,
 ): Result.Result<ReadonlyArray<typeof PriorMutantShape.Type>, S.SchemaError> =>
   Option.match(S.decodeOption(S.fromJsonString(PriorReportDocument))(text), {
     onNone: (): Result.Result<ReadonlyArray<typeof PriorMutantShape.Type>, S.SchemaError> => Result.succeed([]),
@@ -65,7 +65,8 @@ const priorMutantsOf = (
       Result.map(
         Result.all(
           Object.entries(document.files).map(([file, fileResult]) => {
-            const nativeFileName = `${basePath}/${file}`
+            const nativeFileName = path.join(basePath, file)
+            const separator = path.sep === '\\' ? '\\' : '/'
             const relativeFileName = relativeNormalizedFileName(nativeFileName, basePath)
             return Result.map(
               Mutant.canonicalFileNameOf(nativeFileName, separator),
@@ -89,7 +90,6 @@ const priorMutantsOf = (
 
 const readMutantRerun = Effect.fnUntraced(function*(input: MutantRerunInput) {
   const path = yield* Path.Path
-  const separator = path.sep === '\\' ? '\\' : '/'
   const resolvedOptions = yield* resolveRerunOptions({
     cliOptions: input.cliOptions,
     mode: input.mode,
@@ -97,7 +97,7 @@ const readMutantRerun = Effect.fnUntraced(function*(input: MutantRerunInput) {
   })
   const priorReportPath = path.resolve(input.basePath, DEFAULT_PRIOR_REPORT)
   const text = yield* priorReportText(priorReportPath)
-  const priorMutants = yield* Effect.fromResult(priorMutantsOf(text, input.basePath, separator)).pipe(
+  const priorMutants = yield* Effect.fromResult(priorMutantsOf(text, input.basePath, path)).pipe(
     Effect.mapError((cause) =>
       RerunRefused.make({
         exitClass: 'ConfigError',
