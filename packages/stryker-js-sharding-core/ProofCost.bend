@@ -1,6 +1,5 @@
 import Base
 import ./Core.bend as Core
-import ./LAWS.bend as Laws
 import ./ProofMutant.bend as P
 
 def hasCostKey(+keys: +List<Core.MutantEntry>, +query: Nat) -> Bool:
@@ -240,7 +239,7 @@ def mappedValueGo(+keys: +List<Core.MutantEntry>, +entries: +List<Core.CostEntry
       +eq = Nat.is_eq(key, query)
       mappedValueStep(eq, key, rest, entries, query, {==}, guard, tailGuard => mappedValueGo(rest, entries, query, tailGuard))
 
-def Laws.union_costs_preserves_measured(entries, mutant, guard):
+def proveUnionCostsPreservesMeasured(entries: +List<Core.CostEntry>, mutant: Nat, guard: {Nat.is_gt(Core.cost_measured_count(entries, mutant), 0n) == True{} : Bool}) -> {Core.cost_value_of(Core.union_costs(entries), mutant) == Core.first_measured_value(entries, mutant) : Nat}:
   +es = entries
   +mt = mutant
   +g = guard

@@ -1,6 +1,5 @@
 import Base
 import ./Core.bend as Core
-import ./LAWS.bend as Laws
 
 def FalseType(b: Bool) -> Type:
   match b:
@@ -176,7 +175,7 @@ def unionMutantsValueLoop(+entries: +List<Core.MutantEntry>, +acc: +List<Core.Mu
       %e : {Core.mutant_value_of(Core.union_mutants_loop(Core.MutantEntry{f, m, v} <> rest, acc), file, mutant) == lastMutantFrom(rest, file, mutant, _) : Nat}
       unionMutantsValueLoop(rest, Core.mutant_update(acc, f, m, v), file, mutant)
 
-def Laws.union_mutants_keeps_last_value(entries, file, mutant):
+def proveUnionMutantsKeepsLastValue(entries: +List<Core.MutantEntry>, file: Nat, mutant: Nat) -> {Core.mutant_value_of(Core.union_mutants(entries), file, mutant) == Core.last_mutant_value(entries, file, mutant) : Nat}:
   +es = entries
   +fl = file
   +mt = mutant
@@ -330,7 +329,7 @@ def unionMutantsCountLoop(+entries: +List<Core.MutantEntry>, +acc: +List<Core.Mu
         updatedCountChoose(qcond, present))
       unionMutantsCountLoop(rest, updated, file, mutant, Bool.or(qcond, present), h2)
 
-def Laws.union_mutants_conserves_keys(entries, file, mutant, guard):
+def proveUnionMutantsConservesKeys(entries: +List<Core.MutantEntry>, file: Nat, mutant: Nat, guard: {Nat.is_gt(Core.mutant_entry_count(entries, file, mutant), 0n) == True{} : Bool}) -> {Core.mutant_entry_count(Core.union_mutants(entries), file, mutant) == 1n : Nat}:
   +es = entries
   +fl = file
   +mt = mutant

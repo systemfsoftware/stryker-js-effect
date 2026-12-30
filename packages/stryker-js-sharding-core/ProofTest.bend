@@ -1,6 +1,5 @@
 import Base
 import ./Core.bend as Core
-import ./LAWS.bend as Laws
 
 def FalseType(b: Bool) -> Type:
   match b:
@@ -110,7 +109,7 @@ def unionTestsValueLoop(+entries: +List<Core.TestEntry>, +acc: +List<Core.TestEn
       %e : {Core.test_value_of(Core.union_tests_loop(Core.TestEntry{k, v} <> rest, acc), query) == lastTestFrom(rest, query, _) : Nat}
       unionTestsValueLoop(rest, Core.test_update(acc, k, v), query)
 
-def Laws.union_tests_keeps_last_value(entries, key):
+def proveUnionTestsKeepsLastValue(entries: +List<Core.TestEntry>, key: Nat) -> {Core.test_value_of(Core.union_tests(entries), key) == Core.last_test_value(entries, key) : Nat}:
   +es = entries
   +ky = key
   +e = lastTestFromIsLoop(es, ky, 0n)
