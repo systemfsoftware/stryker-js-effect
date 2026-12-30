@@ -1,5 +1,7 @@
 import type { List } from '@systemfsoftware/stryker-js-sharding-core'
 import { dual } from 'effect/Function'
+import * as Option from 'effect/Option'
+import * as S from 'effect/Schema'
 
 export type TextOrder = number
 
@@ -21,7 +23,20 @@ export const textTokensOf = (values: Iterable<string>): TextTokens => {
 export const textOf: {
   (token: number): (table: TextTokens) => string
   (table: TextTokens, token: number): string
-} = dual(2, (table: TextTokens, token: number): string => table.texts[token] ?? '')
+} = dual(2, (table: TextTokens, token: number): string =>
+  Option.getOrThrowWith(
+    Option.fromUndefinedOr(table.texts[token]),
+    () => new Error(`No text for token ${token}`),
+  ))
+
+export const tokenOfText: {
+  (text: string): (table: TextTokens) => number
+  (table: TextTokens, text: string): number
+} = dual(2, (table: TextTokens, text: string): number =>
+  Option.getOrThrowWith(
+    Option.fromUndefinedOr(table.tokens.get(text)),
+    () => new Error(`No token for text ${JSON.stringify(text)}`),
+  ))
 
 export type NumberTokens = ReadonlyMap<number, number>
 
@@ -29,6 +44,17 @@ export const numberTokensOf = (values: Iterable<number>): NumberTokens => {
   const numbers = [...new Set(values)].sort((left, right) => left - right)
   return new Map(numbers.map((value, token) => [value, token] as const))
 }
+
+export const tokenOfNumber: {
+  (value: number): (table: NumberTokens) => number
+  (table: NumberTokens, value: number): number
+} = dual(2, (table: NumberTokens, value: number): number =>
+  Option.getOrThrowWith(
+    Option.fromUndefinedOr(table.get(value)),
+    () => new Error(`No token for number ${value}`),
+  ))
+
+export const OpaqueToken = S.Int.pipe(S.check(S.isGreaterThanOrEqualTo(0)))
 
 export type BendList<T> = List<T>
 
