@@ -88,6 +88,7 @@ export interface MergedVerdict {
 export type Refusal =
   | { readonly $: 'RefusedGap'; readonly mutants: List<number> }
   | { readonly $: 'RefusedOverlap'; readonly mutants: List<number> }
+  | { readonly $: 'RefusedInvented'; readonly mutants: List<number> }
 
 export type Merge =
   | { readonly $: 'MergeAccepted'; readonly verdicts: List<MergedVerdict> }
