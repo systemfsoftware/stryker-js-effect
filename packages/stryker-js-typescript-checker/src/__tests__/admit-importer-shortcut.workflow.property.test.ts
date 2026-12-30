@@ -5,9 +5,9 @@ import * as Boolean from 'effect/Boolean'
 import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
-import type { SourceFile } from 'typescript/unstable/ast'
-import { createVirtualFileSystem } from 'typescript/unstable/fs'
-import { API } from 'typescript/unstable/sync'
+import type { SourceFile } from 'typescript/ast'
+import { createFileSystem } from 'typescript/fs'
+import { API } from 'typescript/sync'
 
 import { admitImporterShortcut } from '../admit-importer-shortcut.workflow.js'
 import { DecideImporterShortcutCommand } from '../CheckerCommands.schema.js'
@@ -232,10 +232,13 @@ const TSCONFIG_TEXT = JSON.stringify({
 const tsCompiled = new Map<string, Option.Option<SourceFile>>()
 
 const compileSite = (fileName: string, text: string): Option.Option<SourceFile> => {
-  const api = new API({ fs: createVirtualFileSystem({ [TSCONFIG]: TSCONFIG_TEXT, [fileName]: text }) })
-  const snapshot = api.updateSnapshot({ openProjects: [TSCONFIG] })
+  const api = new API()
+  const snapshot = api.createSnapshot({
+    openProjects: [TSCONFIG],
+    fileSystem: createFileSystem([[TSCONFIG, TSCONFIG_TEXT], [fileName, text]]),
+  })
   const sourceFile = Option.flatMap(
-    Option.fromUndefinedOr(snapshot.getProject(TSCONFIG)),
+    Option.fromUndefinedOr(snapshot.getConfiguredProject(TSCONFIG)),
     (project) => Option.fromUndefinedOr(project.program.getSourceFile(fileName)),
   )
   api.close()
@@ -430,12 +433,15 @@ describe('admitImporterShortcut', (it) => {
         pastZeroDelta: [(_offset, _kind, _header, delta) => typeof delta === 'number' && delta > 0, 0.05],
       },
     },
-    (subject, [offset, kind, header, delta]) =>
-      holdsRechecked(
-        subject(lengthDriftCommand(knobsOf([offset, kind, header, delta]))),
-        'outside-function-body',
-        'mutated',
-      ),
+    (subject, [offset, kind, header, delta]) => {
+      const knobs = knobsOf([offset, kind, header, delta])
+      const command = DecideImporterShortcutCommand.make({
+        compiledElsewhere: false,
+        original: originalSite(knobs, [outerOf(knobs, BODY_END)]),
+        mutated: mutatedSite(knobs, [outerOf(knobs, BODY_END + knobs.delta + 1)]),
+      })
+      return holdsRechecked(subject(command), 'outside-function-body', 'mutated')
+    },
   )
 
   it.prop(

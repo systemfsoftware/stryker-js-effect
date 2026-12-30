@@ -14,7 +14,7 @@ The TypeScript checker intercepts mutants _before_ they reach the test runner. I
 ## Prerequisites
 
 - Node.js `>=22.18.0`
-- TypeScript `>=7.0.0`
+- TypeScript `>=7.1.0`
 - `@systemfsoftware/stryker-js` `>=5.0.0`
 
 ## Install

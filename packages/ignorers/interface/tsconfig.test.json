@@ -1,6 +1,10 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": ["@systemfsoftware/tsconfig/tsc/dom/library-monorepo", "@systemfsoftware/tsconfig/effect/entrypoint"],
+  "extends": [
+    "@systemfsoftware/tsconfig/tsc/dom/library-monorepo",
+    "@systemfsoftware/tsconfig/effect/entrypoint",
+    "../../../tsconfig.effect-rules.json"
+  ],
   "compilerOptions": {
     "composite": true,
     "noEmit": false,

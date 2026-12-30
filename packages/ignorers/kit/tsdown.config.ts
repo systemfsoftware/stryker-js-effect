@@ -1,4 +1,4 @@
-import { sourceExports } from '@systemfsoftware/tsdown-config'
+import { sourceExports, tsgoDts } from '@systemfsoftware/tsdown-config'
 import { defineConfig } from 'tsdown'
 
 export default defineConfig({
@@ -8,7 +8,7 @@ export default defineConfig({
   },
   format: 'esm',
   sourcemap: true,
-  dts: true,
+  dts: tsgoDts,
   tsconfig: './tsconfig.build.json',
   clean: true,
   outExtensions: () => ({ js: '.mjs', dts: '.d.ts' }),

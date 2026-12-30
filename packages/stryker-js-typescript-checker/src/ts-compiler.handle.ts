@@ -20,17 +20,10 @@ import * as Ref from 'effect/Ref'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 import * as SynchronizedRef from 'effect/SynchronizedRef'
-import type { Node, SourceFile } from 'typescript/unstable/ast'
-import { SyntaxKind } from 'typescript/unstable/ast'
-import {
-  API,
-  type Diagnostic,
-  DiagnosticCategory,
-  type Program,
-  type Project,
-  type Snapshot,
-} from 'typescript/unstable/async'
-import type { FileSystem as TSFileSystem } from 'typescript/unstable/fs'
+import type { Node, SourceFile } from 'typescript/ast'
+import { SyntaxKind } from 'typescript/ast'
+import { API, type Diagnostic, DiagnosticCategory, type Program, type Project, type Snapshot } from 'typescript/async'
+import type { FileSystemCallbacks } from 'typescript/fs'
 
 import { admitImporterShortcut } from './admit-importer-shortcut.workflow.js'
 import { captureAliasSpecifier } from './capture-alias-specifier.workflow.js'
@@ -98,6 +91,7 @@ import {
   resetFile,
   type ScriptFile,
   setOverrides,
+  sourceTextOf,
   type TSFiles,
   tsFileSystem,
 } from './ts-files.handle.js'
@@ -169,7 +163,7 @@ interface TSCompilerRuntime {
   readonly pathService: Path.Path
   readonly spawner: ChildProcessSpawner.ChildProcessSpawner['Service']
   readonly files: TSFiles
-  readonly sourceFileSystem: TSFileSystem
+  readonly sourceFileSystem: FileSystemCallbacks
   readonly state: SynchronizedRef.SynchronizedRef<CompilerState>
   readonly tally: Ref.Ref<CheckTally>
 }
@@ -245,7 +239,7 @@ interface TypeScriptVersion {
   readonly patch: number
 }
 
-const minimumTypeScriptVersion: TypeScriptVersion = { major: 7, minor: 0, patch: 0 }
+const minimumTypeScriptVersion: TypeScriptVersion = { major: 7, minor: 1, patch: 0 }
 
 const versionComponent = (parts: readonly string[], index: number) => Number.parseInt(parts[index] ?? '0', 10)
 
@@ -971,12 +965,15 @@ const updateSnapshot = Effect.fnUntraced(function*(
   changedFiles: ReadonlyArray<string>,
 ) {
   const next = yield* Effect.promise(() =>
-    initialized.api.updateSnapshot({
+    initialized.snapshot.update({
       openProjects: Array.from(initialized.allTSConfigFiles),
-      fileChanges: { changed: [...changedFiles] },
+      fileNotifications: { changed: [...changedFiles] },
     })
   )
-  yield* Effect.promise(() => initialized.snapshot.dispose())
+  yield* Boolean.match(next !== initialized.snapshot, {
+    onTrue: () => Effect.promise(() => initialized.snapshot.dispose()),
+    onFalse: () => Effect.void,
+  })
   yield* SynchronizedRef.update(rt.state, (prev) => ({ ...prev, snapshot: next }))
   yield* Ref.update(rt.tally, (tally) => ({ ...tally, snapshotUpdates: tally.snapshotUpdates + 1 }))
 })
@@ -1114,7 +1111,7 @@ const resolveSpecifier = (
 }
 
 const readFileText = (rt: TSCompilerRuntime, fileName: string): Option.Option<string> =>
-  Option.liftPredicate(rt.sourceFileSystem.readFile?.(fileName), isString)
+  sourceTextOf(rt.files, fileName)
 
 const onlySourceOf = (sources: readonly string[]): Option.Option<string> =>
   Boolean.match(sources.length !== 1, {
@@ -1364,7 +1361,7 @@ export const init = Effect.fn(SpanTaxonomy.Spans.typescriptCheckerCompilerInit.n
     references: walk.references,
   }))
   const api = new API({ fs: rt.sourceFileSystem })
-  const snapshot = yield* Effect.promise(() => api.updateSnapshot({ openProjects: Array.from(walk.files) }))
+  const snapshot = yield* Effect.promise(() => api.createSnapshot({ openProjects: Array.from(walk.files) }))
   yield* SynchronizedRef.update(rt.state, (prev) => ({ ...prev, api, snapshot }))
   const programs = yield* programsOf(rt)
   yield* buildGraph(rt, programs)
@@ -1462,7 +1459,7 @@ const firstHolderOf = (
   })
 
 const listsAsRootFile = (fileName: string) => (project: Project): boolean =>
-  Arr.some(project.rootFiles, (rootFile) => normalizeFileName(rootFile) === fileName)
+  Arr.some(project.parsedCommandLine.fileNames, (rootFile) => normalizeFileName(rootFile) === fileName)
 
 const projectOfFile = (
   projects: ReadonlyArray<Project>,
@@ -1574,7 +1571,7 @@ const errorsOfOwned = (
         })),
   )
 
-const configKeyOf = (project: Project): string => normalizeFileName(project.configFileName)
+const configKeyOf = (project: Project): string => normalizeFileName(project.configFileName ?? String(project.id))
 
 const holdersOf = (projects: ReadonlyArray<Project>, fileName: string): Effect.Effect<ReadonlyArray<Project>> =>
   Effect.map(

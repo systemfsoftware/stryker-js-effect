@@ -4,7 +4,7 @@ import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
-import { SyntaxKind } from 'typescript/unstable/ast'
+import { SyntaxKind } from 'typescript/ast'
 
 import {
   type LinkSpec,
@@ -59,13 +59,26 @@ const onLink = (spec: LinkSpec, facts: ClassifyContextLinkCommand): Option.Optio
 describe('classifyContextLink', (it) => {
   it.prop(
     '∀command_LinkOutcome_∈PermittedForItsKindAndSlot',
-    { of: [ClassifyContextLinkCommand], subject: outcomeOf },
+    {
+      of: [ClassifyContextLinkCommand],
+      subject: outcomeOf,
+      cover: {
+        asserted: [(command) => command.constAssertion, 0.05],
+      },
+    },
     (subject, [command]) => Arr.contains(permittedOf(command), subject(command)),
   )
 
   it.prop(
     '∀link,facts_ListedLinkOutcome_∈PermittedForThatLink',
-    { of: [ListedLink, ClassifyContextLinkCommand], subject: outcomeOf },
+    {
+      of: [ListedLink, ClassifyContextLinkCommand],
+      subject: outcomeOf,
+      cover: {
+        binaryRight: [(link) => typeof link === 'string' && link === 'binary-right', 0.05],
+        otherLink: [(link) => typeof link === 'string' && link !== 'binary-right', 0.05],
+      },
+    },
     (subject, [link, facts]) =>
       Option.match(onLink(LISTED_LINKS[link], facts), {
         onNone: () => false,
@@ -79,6 +92,10 @@ describe('classifyContextLink', (it) => {
       of: [ListedOperator, S.Array(LeftOperandMember), S.Boolean, S.Boolean, ReturnTarget],
       subject: outcomeOf,
       runs: 500,
+      cover: {
+        unknownOperator: [(listed) => typeof listed === 'string' && listed === 'unknown', 0.05],
+        knownOperator: [(listed) => typeof listed === 'string' && listed !== 'unknown', 0.05],
+      },
     },
     (subject, [listed, leftOperand, constAssertion, annotated, returnTarget]) => {
       const policy = OPERATOR_POLICIES[listed]
@@ -102,6 +119,15 @@ describe('classifyContextLink', (it) => {
     {
       of: [ReturnTarget, S.Enum(SyntaxKind), S.Boolean, S.Boolean, S.Array(LeftOperandMember)],
       subject: outcomeOf,
+      cover: {
+        annotatedReturn: [(returnTarget) => typeof returnTarget === 'string' && returnTarget === 'annotated', 0.05],
+        unannotatedReturn: [
+          (returnTarget) =>
+            typeof returnTarget === 'string' &&
+            (returnTarget === 'unannotated-expression' || returnTarget === 'unannotated-declaration'),
+          0.05,
+        ],
+      },
     },
     (subject, [returnTarget, operator, constAssertion, annotated, leftOperand]) =>
       subject(

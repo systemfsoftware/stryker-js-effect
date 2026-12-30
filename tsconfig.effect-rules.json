@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": {
+          "missedPipeableOpportunity": "off",
+          "optionMatchBooleanToPredicate": "off",
+          "optionMatchToCombinator": "off"
+        }
+      }
+    ]
+  }
+}

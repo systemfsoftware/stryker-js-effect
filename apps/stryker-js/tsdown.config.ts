@@ -1,4 +1,4 @@
-import { sourceExports } from '@systemfsoftware/tsdown-config'
+import { sourceExports, tsgoDts } from '@systemfsoftware/tsdown-config'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'tsdown'
 
@@ -33,7 +33,7 @@ export default defineConfig([
       promises: './src/promises/mod.ts',
       events: './src/events/mod.ts',
     },
-    dts: true,
+    dts: tsgoDts,
     exports: sourceExports({ dtsExt: '.d.mts' }),
 
     deps: {
