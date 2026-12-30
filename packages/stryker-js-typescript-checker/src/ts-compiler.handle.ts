@@ -22,7 +22,14 @@ import * as S from 'effect/Schema'
 import * as SynchronizedRef from 'effect/SynchronizedRef'
 import type { Node, SourceFile } from 'typescript/ast'
 import { SyntaxKind } from 'typescript/ast'
-import { API, type Diagnostic, DiagnosticCategory, type Program, type Project, type Snapshot } from 'typescript/async'
+import {
+  type API,
+  type Diagnostic,
+  DiagnosticCategory,
+  type Program,
+  type Project,
+  type Snapshot,
+} from 'typescript/async'
 import type { FileSystemCallbacks } from 'typescript/fs'
 
 import { admitImporterShortcut } from './admit-importer-shortcut.workflow.js'
@@ -62,9 +69,11 @@ import {
   type TceClassification,
   type TceDecision,
 } from './classify-tce.workflow.js'
+import { type Compiler, select as selectCompiler } from './compiler.js'
 import {
   type CompilerError,
   CompilerFailed,
+  CompilerName,
   DuplicateMutantIds,
   InvalidCheckerOptions,
   UnsupportedTypeScriptVersionError,
@@ -138,6 +147,7 @@ type SourceFiles = HashMap.HashMap<string, SourceFileEntry>
 interface CompilerState {
   readonly api: API | undefined
   readonly snapshot: Snapshot | undefined
+  readonly compiler: Compiler | undefined
   readonly sourceFiles: SourceFiles
   readonly nodes: GraphNodes
   readonly lastMutants: ReadonlyArray<Checker.CheckerMutantWire>
@@ -179,6 +189,35 @@ const runtimeOf = (self: TSCompiler): TSCompilerRuntime => TSCompiler.slot(self)
 export const decided = <A>(result: Result.Result<A, never>): A =>
   Result.match(result, { onFailure: (refused) => refused, onSuccess: (decision) => decision })
 
+const compilerNameOfOptions = (
+  options: Options.StrykerOptions,
+): Effect.Effect<CompilerName, InvalidCheckerOptions> =>
+  Result.match(S.decodeResult(S.Struct({ compiler: S.optional(CompilerName) }))(options['typescriptChecker'] ?? {}), {
+    onFailure: (issue) => Effect.fail(InvalidCheckerOptions.make({ detail: issue.message })),
+    onSuccess: (block) =>
+      Effect.succeed(Option.getOrElse(Option.fromUndefinedOr(block.compiler), (): CompilerName => 'typescript')),
+  })
+
+export const compilerOf = Effect.fnUntraced(function*(
+  self: TSCompiler,
+): Effect.fn.Return<Compiler, CompilerError> {
+  const rt = runtimeOf(self)
+  const state = yield* SynchronizedRef.get(rt.state)
+  return yield* Option.match(Option.fromUndefinedOr(state.compiler), {
+    onNone: () =>
+      Effect.gen(function*() {
+        const name = yield* compilerNameOfOptions(rt.options)
+        const selected = yield* selectCompiler(name, {
+          host: rt.host,
+          pathService: rt.pathService,
+        })
+        yield* SynchronizedRef.update(rt.state, (prev) => ({ ...prev, compiler: selected }))
+        return selected
+      }),
+    onSome: (selected) => Effect.succeed(selected),
+  })
+})
+
 export const make: {
   (
     options: Options.StrykerOptions,
@@ -210,6 +249,7 @@ export const make: {
     const state = yield* SynchronizedRef.make<CompilerState>({
       api: undefined,
       snapshot: undefined,
+      compiler: undefined,
       sourceFiles: HashMap.empty(),
       nodes: HashMap.empty(),
       lastMutants: [],
@@ -271,9 +311,6 @@ const readPackageVersion = Effect.fnUntraced(function*(rt: TSCompilerRuntime, pa
     onSuccess: (pkg) => pkg.version,
   })
 })
-
-const readTypescriptVersion = (rt: TSCompilerRuntime) =>
-  readPackageVersion(rt, import.meta.resolve('typescript/package.json'))
 
 const readCheckerVersion = (rt: TSCompilerRuntime) =>
   readPackageVersion(rt, new URL('../package.json', import.meta.url))
@@ -374,7 +411,8 @@ export const programDigest = Effect.fn(SpanTaxonomy.Spans.typescriptCheckerCompi
   const rt = runtimeOf(self)
   const programs = yield* programsOf(rt)
   const state = yield* SynchronizedRef.get(rt.state)
-  const typescriptVersion = yield* readTypescriptVersion(rt)
+  const compiler = yield* compilerOf(self)
+  const typescriptVersion = compiler.version
   const checkerVersion = yield* readCheckerVersion(rt)
   yield* Boolean.match(Boolean.or(typescriptVersion === '', checkerVersion === ''), {
     onTrue: () =>
@@ -394,15 +432,12 @@ export const programDigest = Effect.fn(SpanTaxonomy.Spans.typescriptCheckerCompi
   )
 })
 
-const guardTypescriptVersion = (rt: TSCompilerRuntime): Effect.Effect<void, UnsupportedTypeScriptVersionError> =>
-  Effect.flatMap(
-    readTypescriptVersion(rt),
-    (version) =>
-      Boolean.match(isSupportedTypeScriptVersion(version), {
-        onFalse: () => Effect.fail(UnsupportedTypeScriptVersionError.make({ version })),
-        onTrue: () => Effect.void,
-      }),
-  )
+const guardTypescriptVersion = (compiler: Compiler): Effect.Effect<void, UnsupportedTypeScriptVersionError> =>
+  Boolean.match(isSupportedTypeScriptVersion(compiler.version), {
+    onFalse: () =>
+      Effect.fail(UnsupportedTypeScriptVersionError.make({ compiler: compiler.name, version: compiler.version })),
+    onTrue: () => Effect.void,
+  })
 
 const parseTsConfig = (
   fileName: string,
@@ -1328,7 +1363,8 @@ export const init = Effect.fn(SpanTaxonomy.Spans.typescriptCheckerCompilerInit.n
   self: TSCompiler,
 ): Effect.fn.Return<readonly Diagnostic[], CompilerError> {
   const rt = runtimeOf(self)
-  yield* guardTypescriptVersion(rt)
+  const compiler = yield* compilerOf(self)
+  yield* guardTypescriptVersion(compiler)
   const tsconfigFile = normalizeFileName(rt.pathService.resolve(rt.options.tsconfigFile))
   yield* SynchronizedRef.update(rt.state, (prev) => ({
     ...prev,
@@ -1360,7 +1396,7 @@ export const init = Effect.fn(SpanTaxonomy.Spans.typescriptCheckerCompilerInit.n
     aliases: walk.aliases,
     references: walk.references,
   }))
-  const api = new API({ fs: rt.sourceFileSystem })
+  const api = compiler.createAPI(rt.sourceFileSystem)
   const snapshot = yield* Effect.promise(() => api.createSnapshot({ openProjects: Array.from(walk.files) }))
   yield* SynchronizedRef.update(rt.state, (prev) => ({ ...prev, api, snapshot }))
   const programs = yield* programsOf(rt)
@@ -1673,11 +1709,13 @@ const tceCandidatesOf = (
 const emitForFile = (
   rt: TSCompilerRuntime,
   tsconfigFile: string,
+  cliPath: string,
   fileName: string,
   script: ScriptFile,
   entries: ReadonlyArray<TceEntry>,
 ) =>
   emitNormalized({
+    cliPath,
     tsconfigFile,
     sourceExtension: rt.pathService.extname(fileName),
     originalContent: script.originalContent,
@@ -1708,6 +1746,7 @@ const tceScriptOf = <A>(file: Option.Option<A>, fileName: string): Result.Result
 const decisionsOfFile = Effect.fnUntraced(function*(
   rt: TSCompilerRuntime,
   tsconfigFile: string,
+  cliPath: string,
   fileName: string,
   fileMutants: readonly Checker.CheckerMutantWire[],
 ): Effect.fn.Return<ReadonlyArray<TceDecision>, CompilerFailed> {
@@ -1716,7 +1755,7 @@ const decisionsOfFile = Effect.fnUntraced(function*(
   const entries = tceEntriesOf(script, fileMutants)
   const emitted = yield* Option.match(Option.liftPredicate(entries, (present) => present.length > 0), {
     onNone: () => Effect.succeedNone,
-    onSome: (present) => emitForFile(rt, tsconfigFile, fileName, script, present),
+    onSome: (present) => emitForFile(rt, tsconfigFile, cliPath, fileName, script, present),
   })
   return Option.match(emitted, {
     onNone: (): ReadonlyArray<TceDecision> => [],
@@ -1735,6 +1774,7 @@ const decisionsOfFile = Effect.fnUntraced(function*(
 const classifyBatchTce = Effect.fnUntraced(function*(
   rt: TSCompilerRuntime,
   tsconfigFile: string,
+  cliPath: string,
   mutants: readonly Checker.CheckerMutantWire[],
   checked: ReadonlyArray<MutantCheck>,
 ): Effect.fn.Return<ReadonlyArray<MutantCheck>, CompilerFailed> {
@@ -1749,6 +1789,7 @@ const classifyBatchTce = Effect.fnUntraced(function*(
       decisionsOfFile(
         rt,
         tsconfigFile,
+        cliPath,
         fileName,
         Arr.filter(passedMutants, (mutant) => resolveFileName(rt, mutant.fileName) === fileName),
       ),
@@ -2266,6 +2307,7 @@ export const check: {
     })
     yield* Ref.set(rt.tally, emptyTally)
     const state = yield* SynchronizedRef.get(rt.state)
+    const compiler = yield* compilerOf(self)
     const mode = yield* importerCheckOfOptions(rt.options)
     yield* steps.resetMutatedFiles(state.lastMutants)
     yield* steps.refreshSnapshot(Arr.dedupe([...state.lastMutatedFileNames, ...fileNamesOf(steps, mutants)]))
@@ -2282,6 +2324,7 @@ export const check: {
     const checked = yield* classifyBatchTce(
       rt,
       state.tsconfigFile,
+      compiler.emitCliPath,
       mutants,
       Arr.map(outcomes, (outcome) => outcome.check),
     )
