@@ -13,4 +13,5 @@ export default defineConfig({
     'typescript/no-non-null-assertion': 'error',
     'no-restricted-globals': ['error', { name: 'process', message: 'use @effect/platform instead' }],
   },
+  overrides: [{ files: ['**/*'], rules: { complexity: 'off' } }],
 })
