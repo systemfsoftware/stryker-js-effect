@@ -1,6 +1,6 @@
 # stryker-js-effect
 
-An Effect-based fork of StrykerJS: mutation testing for TypeScript, shipped as the `@systemfsoftware/stryker-*` npm packages and the flake's `stryker` package. Every mutant verdict this tool prints is a claim a consumer acts on, so a wrong verdict is the worst defect this repository can ship.
+An Effect-based fork of StrykerJS: mutation testing for TypeScript, shipped as a command and as libraries. The `stryker` command our own repositories run is the flake's `stryker` package, built by Nix with its own Node; the `@systemfsoftware/stryker-*` npm packages are for projects that install them. Every mutant verdict this tool prints is a claim a consumer acts on, so a wrong verdict is the worst defect this repository can ship.
 
 `AGENTS.md` is the canonical instruction file; `CLAUDE.md` includes it, `subtrees.toml` and `repos/constitution/WORKING.md`. Subtrees add their own `AGENTS.md` (`packages/`, `packages/frameworks/`, `packages/ignorers/`, `packages/toolchain/`, `test/`); the nearest one to a file applies on top of this one.
 
@@ -44,12 +44,19 @@ A check that fails prints what failed and the command that reproduces it locally
 
 ## Boundaries
 
-| Surface        | Target                                                                                 | Rule                                                                                                                     |
-| -------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Read-only      | `subtrees.toml`, `repos/**`, `commitlint.config.ts`                                    | Change only on an explicit request; `repos/` moves only through a subtree update                                         |
-| Dogfood        | The `@systemfsoftware/stryker-*` devDependencies the mutation runs install             | Caret ranges on released npm versions, never `workspace:^`: those runs test the released CLI; a release moves the ranges |
-| Human approval | Releases, publishing, credentials, `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` | Ask first                                                                                                                |
-| Editable       | Workspace source, tests, fixtures, workflows, documentation                            | Edit freely; see "CI" below before changing a workflow                                                                   |
+| Surface  | Target                                                                     | Rule                                                                                                                     |
+| -------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Dogfood  | The `@systemfsoftware/stryker-*` devDependencies the mutation runs install | Caret ranges on released npm versions, never `workspace:^`: those runs test the released CLI; a release moves the ranges |
+| Release  | Versions, changelogs and publishing                                        | The release workflow opens a pull request; it is reviewed and merged like any other, and the merge publishes             |
+| Editable | Workspace source, tests, fixtures, workflows, documentation                | Edit freely; see "CI" below before changing a workflow                                                                   |
+
+## Locked surfaces
+
+- `subtrees.toml`, `repos/**`: code vendored from other repositories; a subtree update moves it
+- `commitlint.config.ts`: judges commit messages
+- Credentials, and `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`: protect what gets installed and published
+
+A change to anything listed here is denied by default, and no approval is coming. If your work seems to need one, do not edit it, open a pull request for it, ask for it or wait. Finish everything else, then report `denied: <path>` with the change it would have needed. That part is then closed, not pending: name no approver and leave no step for after it changes. Only a task that asks for that change by name lifts this; make that change on its own.
 
 This repository is public. Nothing from a private repository enters it: no private repository, package or product name, host, path, person, private link or issue id, in files, commit messages or PR text (pack: public-repository).
 
@@ -66,5 +73,6 @@ This repository is public. Nothing from a private repository enters it: no priva
 ## CI
 
 - `ci.yml` calls the organization's shared CI workflow; its `checks / check` job runs `pnpm check:full` on a Mergify queue draft (`mergify/merge-queue/*`) and on a push to main, and is the required status check. A pull request head runs no checks: review alone admits a pull request to the queue, whose draft must pass `check` before merge. Renaming or splitting that job renames the required check in the same change.
+- `check:full` ends with `pnpm check:nix`, which builds the flake's `stryker` and runs it on a small project: a change that breaks the command our repositories run cannot merge.
 - The integration suite runs inside `check` as its package's `test` script. The mutation lane runs in its own workflow and never inside `check`: it needs a released CLI that `check` does not have.
 - What a CI job may check follows the ci-workflows pack.
