@@ -1,3 +1,4 @@
+export { canonicalFileNameOf, nativeFileNameOf } from '../file-name.js'
 export {
   IgnoreRuleId,
   IgnoreStatusReason,

@@ -1,11 +1,13 @@
 import { RunEvent, SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { Instrument, Mutator } from '@systemfsoftware/stryker-js-instrumenter'
+import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Boolean } from 'effect'
 import * as Array from 'effect/Array'
 import type * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import { absurd, dual } from 'effect/Function'
 import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import * as Queue from 'effect/Queue'
 import * as Result from 'effect/Result'
 
@@ -68,6 +70,7 @@ const mergeInstrumentedFile = (input: { readonly project: Project; readonly file
 const withInstrumentedFiles = (
   project: Project,
   instrumented: Iterable<{ readonly name: string; readonly content: string }>,
+  separator: '/' | '\\',
 ): Project =>
   Array.reduce(
     [...instrumented],
@@ -75,7 +78,7 @@ const withInstrumentedFiles = (
     (current, { name, content }) =>
       Option.getOrElse(
         Option.map(
-          Option.fromUndefinedOr(current.files.get(name)),
+          Option.fromUndefinedOr(current.files.get(Mutant.nativeFileNameOf(name, separator))),
           (existing) => mergeInstrumentedFile({ project: current, file: { ...existing, content } }),
         ),
         () => current,
@@ -120,8 +123,9 @@ export const instrumentFiles = Effect.fnUntraced(function*(
     readonly instrumentedProject: Project
   },
   StageError,
-  Digest.Digest | ProjectFiles
+  Digest.Digest | ProjectFiles | Path.Path
 > {
+  const path = yield* Path.Path
   const files = yield* ProjectFiles
   const filesToMutate = yield* Effect.map(
     files.readAll(command.project.filesToMutate.values()),
@@ -132,11 +136,12 @@ export const instrumentFiles = Effect.fnUntraced(function*(
     ),
   )
   const instrumentResult = yield* instrumentSources(command, filesToMutate)
+  const separator = path.sep === '\\' ? '\\' : '/'
 
   return {
     filesToMutate,
     instrumentResult,
-    instrumentedProject: withInstrumentedFiles(command.project, instrumentResult.files),
+    instrumentedProject: withInstrumentedFiles(command.project, instrumentResult.files, separator),
   }
 })
 
@@ -215,7 +220,7 @@ if (import.meta.vitest !== void 0) {
     instrumented: readonly { readonly name: string; readonly content: string }[],
   ): boolean => {
     const project = projectOf(seeds)
-    const folded = fold(project, instrumented)
+    const folded = fold(project, instrumented, '/')
     const updates = new Map(instrumented.map(({ name, content }) => [name, content]))
     const initial = [...project.files.values()]
     const mutatable = initial.filter((file) => file.mutate !== false)
