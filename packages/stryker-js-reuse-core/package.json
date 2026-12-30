@@ -16,6 +16,7 @@
     "core.d.mts"
   ],
   "scripts": {
-    "build": "mkdir -p dist && bend Core.bend -o dist/Core.mjs"
+    "build": "grep -qF $(sha256sum LAWS.bend | cut -c1-64) FREEZE.json && mkdir -p dist && bend Core.bend -o dist/Core.mjs",
+    "proof": "bend PROOF.bend --verdict"
   }
 }
