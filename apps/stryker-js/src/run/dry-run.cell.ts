@@ -12,6 +12,7 @@ import * as Match from 'effect/Match'
 import * as MutableHashSet from 'effect/MutableHashSet'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import * as Predicate from 'effect/Predicate'
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as Result from 'effect/Result'
@@ -66,7 +67,7 @@ interface DryRunExtras {
   readonly testFileModules: Readonly<Record<string, readonly string[]>> | undefined
   readonly flakyTestIds: readonly string[]
   readonly flakyMutantIds: readonly string[]
-  readonly testClosureDigest: string
+  readonly testClosureDigest?: string | undefined
   readonly runInputsDigest: string
   readonly projectRoot: string
 }
@@ -144,7 +145,7 @@ const sandboxOwnsPath = (command: InstrumentDone, value: string): boolean =>
 const originalModuleValuesOf = (
   command: InstrumentDone,
   values: readonly string[],
-): Effect.Effect<readonly string[], never, FileSystem.FileSystem> =>
+): Effect.Effect<readonly string[], PlatformError, FileSystem.FileSystem> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const kept = yield* Effect.forEach(
@@ -155,7 +156,7 @@ const originalModuleValuesOf = (
           onTrue: () => {
             const original = originalFileFor(command.sandbox, value)
             return Effect.map(
-              fs.exists(original).pipe(Effect.orElseSucceed(() => false)),
+              fs.exists(original),
               (exists) => (exists ? Option.some(original) : Option.none()),
             )
           },
@@ -168,7 +169,7 @@ const originalModuleValuesOf = (
 const testFileModulesEntriesOf = (
   command: InstrumentDone,
   modules: Readonly<Record<string, readonly string[]>>,
-): Effect.Effect<Option.Option<Readonly<Record<string, readonly string[]>>>, never, FileSystem.FileSystem> =>
+): Effect.Effect<Option.Option<Readonly<Record<string, readonly string[]>>>, PlatformError, FileSystem.FileSystem> =>
   Effect.map(
     Effect.forEach(
       Object.entries(modules),
@@ -185,7 +186,11 @@ const testFileModulesEntriesOf = (
 const originalTestFileModulesOf = (
   command: InstrumentDone,
   result: TestRunner.DryRunResult,
-): Effect.Effect<Readonly<Record<string, readonly string[]>> | undefined, never, FileSystem.FileSystem> =>
+): Effect.Effect<
+  Readonly<Record<string, readonly string[]>> | undefined,
+  PlatformError,
+  FileSystem.FileSystem
+> =>
   Effect.map(
     Option.match(
       Option.flatMap(
@@ -222,6 +227,9 @@ const rawOf = (
   }
 }
 
+const testClosureDigestFieldOf = (digest: string | undefined): { readonly testClosureDigest?: string } =>
+  digest === undefined ? {} : { testClosureDigest: digest }
+
 const reusedRawOf = (command: InstrumentDone, coverage: DryRunCoverage, projectRoot: string): DryRunRaw =>
   rawOf(
     command,
@@ -240,7 +248,7 @@ const reusedRawOf = (command: InstrumentDone, coverage: DryRunCoverage, projectR
       testFileModules: coverage.testFileModules,
       flakyTestIds: [...coverage.flakyTestIds],
       flakyMutantIds: [...coverage.flakyMutantIds],
-      testClosureDigest: coverage.testClosureDigest,
+      ...testClosureDigestFieldOf(coverage.testClosureDigest),
       runInputsDigest: coverage.runInputsDigest,
       projectRoot,
     },
@@ -405,7 +413,7 @@ const freshCoverageOf = (
   timeOverheadMs: overheadMillis,
   flakyTestIds: [...raw.flakyTestIds],
   flakyMutantIds: [...raw.flakyMutantIds],
-  testClosureDigest: raw.testClosureDigest,
+  ...testClosureDigestFieldOf(raw.testClosureDigest),
   runInputsDigest: raw.runInputsDigest,
   projectRoot: raw.projectRoot,
 })
@@ -465,7 +473,6 @@ const completeDryRunPassed = (raw: DryRunRaw) =>
 const runFreshDryRun = Effect.fnUntraced(function*(
   command: InstrumentDone,
   idGenerator: IdGeneratorShape,
-  currentTestClosureDigest: Option.Option<string>,
   runInputsDigest: string,
   projectRoot: string,
 ) {
@@ -548,17 +555,20 @@ const runFreshDryRun = Effect.fnUntraced(function*(
 
   const flakes = flakesOf(first, second)
   const globalTestInputs = originalGlobalInputsOf(command, first)
-  const testFileModules = yield* originalTestFileModulesOf(command, first)
-  const testClosureDigest = Option.getOrElse(
+  const testFileModules = yield* originalTestFileModulesOf(command, first).pipe(
+    Effect.mapError((cause) =>
+      StageError.make({ stage: 'dryRun', reason: 'Failed to resolve test file modules', cause })
+    ),
+  )
+  const testClosureDigest = Option.getOrUndefined(
     yield* testClosureDigestOf(command, env.basePath, globalTestInputs, testFileModules),
-    () => Option.getOrElse(currentTestClosureDigest, () => ''),
   )
   return rawOf(command, first, capabilities, gross, {
     globalTestInputs,
     testFileModules,
     flakyTestIds: flakes.flakyTestIds,
     flakyMutantIds: flakes.flakyMutantIds,
-    testClosureDigest,
+    ...testClosureDigestFieldOf(testClosureDigest),
     runInputsDigest,
     projectRoot,
   })
@@ -606,10 +616,11 @@ const staleLinesOf = (choice: DryRunChoice, reason: DryRunRunReason): readonly s
     Match.orElse(() => [
       refusalHeadOf(reason),
       `  prior closure digest:     ${
-        Option.getOrElse(
-          Option.map(choice.prior, (coverage) => coverage.testClosureDigest),
-          () => '(no prior coverage)',
-        )
+        Option.match(choice.prior, {
+          onNone: () => '(no prior coverage)',
+          onSome: (coverage) =>
+            Option.getOrElse(Option.fromUndefinedOr(coverage.testClosureDigest), () => '(unavailable)'),
+        })
       }`,
       `  current closure digest:   ${Option.getOrElse(choice.currentTestClosureDigest, () => '(unavailable)')}`,
       `  prior run-inputs digest:  ${
@@ -646,7 +657,7 @@ const readDryRun: (command: InstrumentDone) => Effect.Effect<
 
   const texts = yield* incrementalReportTextsOf({ basePath: env.basePath, options: command.options })
   const choice = yield* dryRunChoiceOf(command, env.basePath, texts)
-  const { prior, decision, currentRoot, currentTestClosureDigest, runInputsDigest } = choice
+  const { prior, decision, currentRoot, runInputsDigest } = choice
 
   yield* Match.value(decision).pipe(
     Match.tag(
@@ -667,7 +678,7 @@ const readDryRun: (command: InstrumentDone) => Effect.Effect<
       })),
     Match.tag(
       'DryRunCoverageStale',
-      () => runFreshDryRun(command, idGenerator, currentTestClosureDigest, runInputsDigest, currentRoot),
+      () => runFreshDryRun(command, idGenerator, runInputsDigest, currentRoot),
     ),
     Match.exhaustive,
   )
