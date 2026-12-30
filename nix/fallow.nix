@@ -1,4 +1,5 @@
 {
+  wrapSandboxed,
   stdenvNoCC,
   runCommand,
   fetchurl,
@@ -18,10 +19,16 @@ let
     url = "https://github.com/fallow-rs/fallow/releases/download/v3.59.1/fallow-${asset.name}";
     inherit (asset) hash;
   };
+  binary = runCommand "fallow-3.59.1" {
+    meta = {
+      mainProgram = "fallow";
+      platforms = [ "x86_64-linux" "aarch64-linux" ];
+    };
+  } "install -Dm755 ${release} $out/bin/fallow";
 in
-runCommand "fallow-3.59.1" {
-  meta = {
-    mainProgram = "fallow";
-    platforms = [ "x86_64-linux" "aarch64-linux" ];
-  };
-} "install -Dm755 ${release} $out/bin/fallow"
+wrapSandboxed {
+  name = "fallow";
+  binary = "${binary}/bin/fallow";
+  cwdRequired = true;
+  passEnv = [ "SANDBOX_WRAPPER_DEBUG" ];
+}
