@@ -1,5 +1,13 @@
 # @systemfsoftware/stryker-js-vitest-runner
 
+## 10.2.4
+
+### Patch Changes
+
+- Reuse decisions treat only a missing file as absent, record no closure digest when analysis fails instead of reusing a digest from other inputs, and the Vitest runner now ignores a project's `isolate: false` setting and runs each test file in an isolated worker, costing per-file worker startup so each file's module evidence is its own.
+
+- Test-runner and checker workers exit when the engine that started them is killed. A run ended by `SIGKILL` or the out-of-memory killer used to leave every worker running.
+
 ## 10.2.3
 
 ### Patch Changes

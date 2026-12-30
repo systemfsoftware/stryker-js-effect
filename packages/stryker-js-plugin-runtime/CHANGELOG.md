@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-js-plugin-runtime
 
+## 10.1.0
+
+### Minor Changes
+
+- Worker.workerServerLayer's declaration now spells out its full generic function signature instead of naming an unexported helper type.
+
 ## 10.0.1
 
 ### Patch Changes

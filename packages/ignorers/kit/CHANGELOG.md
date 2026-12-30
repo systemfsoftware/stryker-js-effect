@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-ignorer-kit
 
+## 0.1.9
+
+### Patch Changes
+
+- Remove the function complexity limit from the ignorer lint preset and its documentation, while keeping the other rules that bind ignorer packages.
+
 ## 0.1.8
 
 ### Patch Changes

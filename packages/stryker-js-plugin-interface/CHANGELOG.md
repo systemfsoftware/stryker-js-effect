@@ -1,5 +1,13 @@
 # @systemfsoftware/stryker-js-plugin-interface
 
+## 21.2.0
+
+### Minor Changes
+
+- Export MutatorCatalog.CatalogText, Trace.TraceparentPartsSchema, and the named RPC group types Plugin.CheckerRpcs, Plugin.ReporterRpcs and Plugin.TestRunnerRpcs instead of private RPC constants named through typeof.
+
+- Keep instrumented files, report sources, project paths and canonical file names aligned on Windows through one platform-aware conversion, refuse a POSIX file name holding a backslash at the instrumenter and rerun boundaries, fix the dry-run and mutation-test-plan file lookups, and open progress streams without truncating an append handle on Windows.
+
 ## 21.1.1
 
 ### Patch Changes
