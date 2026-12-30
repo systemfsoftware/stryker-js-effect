@@ -8,6 +8,7 @@ import * as MutableHashMap from 'effect/MutableHashMap'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
+import * as Predicate from 'effect/Predicate'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
@@ -98,6 +99,25 @@ interface ResolveInput {
 }
 
 const CONCURRENCY = 24
+
+const isEnotdirCause = (cause: unknown): cause is { readonly code: 'ENOTDIR' } =>
+  Predicate.hasProperty(cause, 'code') && cause.code === 'ENOTDIR'
+
+const isEnotdir = (cause: PlatformError): boolean =>
+  Predicate.isTagged(cause.reason, 'BadResource') && isEnotdirCause(cause.reason.cause)
+
+const absentReasonOf = (cause: PlatformError): boolean =>
+  Predicate.isTagged(cause.reason, 'NotFound') || isEnotdir(cause)
+
+const absentWith = <A, B, R>(
+  effect: Effect.Effect<A, PlatformError, R>,
+  fallback: B,
+): Effect.Effect<A | B, PlatformError, R> =>
+  Effect.catchTag(
+    effect,
+    'PlatformError',
+    (cause) => absentReasonOf(cause) ? Effect.succeed(fallback) : Effect.fail(cause),
+  )
 
 const PACKAGE_MANIFEST_FILE = 'package.json'
 
@@ -243,9 +263,9 @@ const candidateFileOf = Effect.fnUntraced(function*(realRoot: string, specifier:
   const path = yield* Path.Path
   const candidates = candidatesOf(specifier)
   const flags = yield* Effect.forEach(candidates, (candidate) =>
-    fs.stat(path.resolve(realRoot, candidate)).pipe(
-      Effect.map((info) => info.type === 'File'),
-      Effect.orElseSucceed(() => false),
+    absentWith(
+      fs.stat(path.resolve(realRoot, candidate)).pipe(Effect.map((info) => info.type === 'File')),
+      false,
     ))
   return firstFlaggedOf(candidates, flags)
 })
@@ -263,7 +283,7 @@ const candidateResolutionOf = Effect.fnUntraced(function*(realRoot: string, spec
 const memberResolutionOf = Effect.fnUntraced(function*(
   input: ResolveInput,
   specifier: string,
-): Effect.fn.Return<Resolution, never, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<Resolution, PlatformError, FileSystem.FileSystem | Path.Path> {
   const member = Option.fromUndefinedOr(memberOf(input.files, specifier))
   return yield* Option.match(member, {
     onSome: (present) => Effect.succeed(memberResolution(present)),
@@ -297,15 +317,13 @@ const packageDirectoryOf = Effect.fnUntraced(function*(input: ResolveInput, pack
 
 const realPathOf = Effect.fnUntraced(function*(absolute: string) {
   const fs = yield* FileSystem.FileSystem
-  return yield* fs.realPath(absolute).pipe(Effect.orElseSucceed(() => absolute))
+  return yield* absentWith(fs.realPath(absolute), absolute)
 })
 
 const manifestOf = Effect.fnUntraced(function*(packageDirectory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const content = yield* fs.readFileString(path.join(packageDirectory, 'package.json')).pipe(
-    Effect.orElseSucceed(() => ''),
-  )
+  const content = yield* absentWith(fs.readFileString(path.join(packageDirectory, 'package.json')), '')
   return Option.getOrUndefined(S.decodeOption(S.fromJsonString(PackageManifestSchema))(content))
 })
 
@@ -662,12 +680,14 @@ const globalInputKeysOf = (
 ): readonly string[] =>
   sortedKeys(roots, input.globalInputs ?? []).filter((key) => !HashSet.has(scannedKeysOf(scanned), key))
 
+const optionalLeafScanOf = (
+  roots: Roots,
+  key: string,
+): Effect.Effect<Option.Option<ModuleScan>, PlatformError, Digest.Digest | FileSystem.FileSystem | Path.Path> =>
+  absentWith(leafScanOf(roots, key).pipe(Effect.asSome), Option.none<ModuleScan>())
+
 const hashGlobalInputsOf = Effect.fnUntraced(function*(roots: Roots, keys: readonly string[]) {
-  const scans = yield* Effect.forEach(
-    keys,
-    (key) => Effect.option(leafScanOf(roots, key)),
-    { concurrency: CONCURRENCY },
-  )
+  const scans = yield* Effect.forEach(keys, (key) => optionalLeafScanOf(roots, key), { concurrency: CONCURRENCY })
   return Arr.getSomes(scans)
 })
 
@@ -675,7 +695,7 @@ const infoIsFile = (type: string | undefined): boolean => type === 'File'
 
 const statTypeOf = Effect.fnUntraced(function*(fs: FileSystem.FileSystem, path: Path.Path, value: string) {
   if (!path.isAbsolute(value)) return undefined
-  return yield* fs.stat(value).pipe(Effect.map((info) => info.type), Effect.orElseSucceed(() => undefined))
+  return yield* absentWith(fs.stat(value).pipe(Effect.map((info) => info.type)), undefined)
 })
 
 const observedRootOf = Effect.fnUntraced(function*(roots: Roots, value: string) {
@@ -719,11 +739,9 @@ const observedScansOf = Effect.fnUntraced(function*(
   const sourceKeys = pending.filter((key) => !isNodeModulesKey(key))
   const nodeKeys = pending.filter(isNodeModulesKey)
   const sourceScans = sourceKeys.length === 0 ? [] : yield* scanReachable(roots, files, memo, sourceKeys)
-  const leafScans = yield* Effect.forEach(
-    nodeKeys,
-    (key) => Effect.option(leafScanOf(roots, key)),
-    { concurrency: CONCURRENCY },
-  )
+  const leafScans = yield* Effect.forEach(nodeKeys, (key) => optionalLeafScanOf(roots, key), {
+    concurrency: CONCURRENCY,
+  })
   return [...sourceScans, ...Arr.getSomes(leafScans)]
 })
 
