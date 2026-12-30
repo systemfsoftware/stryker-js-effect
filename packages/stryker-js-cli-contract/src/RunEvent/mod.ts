@@ -16,6 +16,7 @@ export {
   MutantCost,
   MutantDetailReported,
   MutantSetPolicy,
+  MutantTestedWireSchema,
   PhaseDurations,
   PhaseEntered,
   PlanKnown,
@@ -47,5 +48,5 @@ export {
   WorkerReported,
   WorkerRole,
 } from '../run-event.schema.js'
-export type { RunTerminalEvent, VerdictCounts } from '../run-event.schema.js'
+export type { MutantTestedWire, RunTerminalEvent, VerdictCounts } from '../run-event.schema.js'
 export { StreamSchemaVersion } from '../stream-version.schema.js'
