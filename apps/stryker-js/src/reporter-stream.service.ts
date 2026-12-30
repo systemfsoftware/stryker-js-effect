@@ -1,6 +1,7 @@
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { ErrorText } from '@systemfsoftware/stryker-js-instrumenter'
-import { type Options, Plugin, type Report, Reporter, Trace } from '@systemfsoftware/stryker-js-plugin-interface'
+import * as PluginInterface from '@systemfsoftware/stryker-js-plugin-interface'
+import { type Options, Plugin, type Report, Trace } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Trace as RuntimeTrace } from '@systemfsoftware/stryker-js-plugin-runtime'
 import * as Boolean from 'effect/Boolean'
 import type * as Cause from 'effect/Cause'
@@ -39,13 +40,13 @@ interface ReporterChannelState {
 
 interface ReporterAttachment {
   readonly name: string
-  readonly channel: PubSub.PubSub<Reporter.ReporterEvent>
+  readonly channel: PubSub.PubSub<PluginInterface.Reporter.ReporterEvent>
   readonly state: SynchronizedRef.SynchronizedRef<ReporterChannelState>
-  readonly consumer: Fiber.Fiber<void, Reporter.ReporterFailed | Cause.YieldableError>
+  readonly consumer: Fiber.Fiber<void, PluginInterface.Reporter.ReporterFailed | Cause.YieldableError>
 }
 
 interface ReporterChannelPorts {
-  readonly channel: PubSub.PubSub<Reporter.ReporterEvent>
+  readonly channel: PubSub.PubSub<PluginInterface.Reporter.ReporterEvent>
   readonly state: SynchronizedRef.SynchronizedRef<ReporterChannelState>
 }
 
@@ -54,7 +55,7 @@ const portsOf = (attachment: ReporterAttachment): ReporterChannelPorts => ({
   state: attachment.state,
 })
 
-const ReporterStageTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/ReporterStage')
+export const ReporterStageTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/ReporterStage')
 
 /**
  * An attached reporter stage, opaque at the engine boundary: the published
@@ -92,11 +93,11 @@ export interface ReporterDrainSummary {
 
 export interface AttachReporterInput {
   readonly name: string
-  readonly factory: Reporter.ReporterFactory
+  readonly factory: PluginInterface.Reporter.ReporterFactory
 }
 
-export const isTerminalReportEvent = (event: Reporter.ReporterEvent): boolean =>
-  S.is(Reporter.MutationTestReportReady)(event)
+export const isTerminalReportEvent = (event: PluginInterface.Reporter.ReporterEvent): boolean =>
+  S.is(PluginInterface.Reporter.MutationTestReportReady)(event)
 
 const availableReporters = (available: readonly string[]): string =>
   Boolean.match(available.length === 0, {
@@ -125,7 +126,7 @@ export const validateReporterNames: {
   })
 })
 
-const reporterEvents = (ports: ReporterChannelPorts): AsyncIterable<Reporter.ReporterEvent> => {
+const reporterEvents = (ports: ReporterChannelPorts): AsyncIterable<PluginInterface.Reporter.ReporterEvent> => {
   const stream = Stream.fromPubSub(ports.channel).pipe(
     Stream.tap((event) =>
       Boolean.match(isTerminalReportEvent(event), {
@@ -136,7 +137,7 @@ const reporterEvents = (ports: ReporterChannelPorts): AsyncIterable<Reporter.Rep
     Stream.takeUntil(isTerminalReportEvent),
   )
   const iterable = Stream.toAsyncIterable(stream)
-  let iterator: AsyncIterator<Reporter.ReporterEvent> | undefined
+  let iterator: AsyncIterator<PluginInterface.Reporter.ReporterEvent> | undefined
   return {
     [Symbol.asyncIterator]: () => {
       iterator ??= iterable[Symbol.asyncIterator]()
@@ -159,9 +160,9 @@ const markDetachedEffect = (ports: ReporterChannelPorts): Effect.Effect<void> =>
 const attachOneReporter = Effect.fn(SpanTaxonomy.Spans.reporterStreamAttach.name)(function*(
   input: AttachReporterInput,
   options: Options.StrykerOptions,
-  init: Reporter.ReporterInit,
+  init: PluginInterface.Reporter.ReporterInit,
 ) {
-  const channel = yield* PubSub.bounded<Reporter.ReporterEvent>(REPORTER_STREAM_QUEUE_BOUND)
+  const channel = yield* PubSub.bounded<PluginInterface.Reporter.ReporterEvent>(REPORTER_STREAM_QUEUE_BOUND)
   const state = yield* SynchronizedRef.make<ReporterChannelState>({
     terminalSeen: false,
     terminalOffered: false,
@@ -191,37 +192,40 @@ const attachOneReporter = Effect.fn(SpanTaxonomy.Spans.reporterStreamAttach.name
 export const attachReporterFactories: {
   (
     options: Options.StrykerOptions,
-    init: Reporter.ReporterInit,
+    init: PluginInterface.Reporter.ReporterInit,
   ): (inputs: readonly AttachReporterInput[]) => Effect.Effect<ReporterStage, never, Scope.Scope>
   (
     inputs: readonly AttachReporterInput[],
     options: Options.StrykerOptions,
-    init: Reporter.ReporterInit,
+    init: PluginInterface.Reporter.ReporterInit,
   ): Effect.Effect<ReporterStage, never, Scope.Scope>
 } = dual(
   3,
-  (inputs: readonly AttachReporterInput[], options: Options.StrykerOptions, init: Reporter.ReporterInit) =>
-    Effect.forEach(inputs, (input) => attachOneReporter(input, options, init)).pipe(Effect.map(makeReporterStage)),
+  (
+    inputs: readonly AttachReporterInput[],
+    options: Options.StrykerOptions,
+    init: PluginInterface.Reporter.ReporterInit,
+  ) => Effect.forEach(inputs, (input) => attachOneReporter(input, options, init)).pipe(Effect.map(makeReporterStage)),
 )
 
 export const REPORTER_EVENT_BATCH_BOUND = 128
 
 export type ReporterWorkerClient = RpcClient.RpcClient<RpcGroup.Rpcs<typeof Plugin.ReporterRpcs>, RpcClientError>
 
-const workerStreamErrorOf = <E = unknown>(cause: E): Reporter.ReporterFailed =>
-  Reporter.ReporterFailed.make({
+const workerStreamErrorOf = <E = unknown>(cause: E): PluginInterface.Reporter.ReporterFailed =>
+  PluginInterface.Reporter.ReporterFailed.make({
     reporterName: 'worker',
     event: 'mutationTestReportReady',
     cause: Option.getOrElse(Option.map(ErrorText.errorTextOf(cause), (rendered) => rendered.text), () => ''),
   })
 
-const reporterInitPayload = (init: Reporter.ReporterInit): Plugin.ReporterInitOptions => ({
+const reporterInitPayload = (init: PluginInterface.Reporter.ReporterInit): Plugin.ReporterInitOptions => ({
   ...traceparentInit(init.traceparent),
   ...tracestateInit(init.tracestate),
 })
 
 export const reporterWorkerFactory =
-  (client: ReporterWorkerClient): Reporter.ReporterFactory => (_options, init) => (events) =>
+  (client: ReporterWorkerClient): PluginInterface.Reporter.ReporterFactory => (_options, init) => (events) =>
     client.init(reporterInitPayload(init)).pipe(
       Effect.andThen(
         Stream.runForEach(
@@ -231,7 +235,7 @@ export const reporterWorkerFactory =
       ),
       Effect.andThen(client.flush()),
       Effect.mapError((cause) =>
-        Reporter.ReporterFailed.make({
+        PluginInterface.Reporter.ReporterFailed.make({
           reporterName: 'worker',
           event: 'mutationTestReportReady',
           cause: Option.getOrElse(Option.map(ErrorText.errorTextOf(cause), (rendered) => rendered.text), () => ''),
@@ -281,7 +285,7 @@ const detachStalledReporter = (attachment: ReporterAttachment): Effect.Effect<vo
 
 const noteTerminalOffered = (
   attachment: ReporterAttachment,
-  event: Reporter.ReporterEvent,
+  event: PluginInterface.Reporter.ReporterEvent,
 ): Effect.Effect<void> =>
   Boolean.match(isTerminalReportEvent(event), {
     onTrue: () => SynchronizedRef.update(attachment.state, (state) => ({ ...state, terminalOffered: true })),
@@ -290,7 +294,7 @@ const noteTerminalOffered = (
 
 const offerToChannel = Effect.fn(SpanTaxonomy.Spans.reporterStreamOfferToChannel.name)(function*(
   attachment: ReporterAttachment,
-  event: Reporter.ReporterEvent,
+  event: PluginInterface.Reporter.ReporterEvent,
 ) {
   const offered = yield* PubSub.publish(attachment.channel, event).pipe(
     Effect.timeoutOption(REPORTER_STALL_TIMEOUT),
@@ -305,7 +309,10 @@ const offerToChannel = Effect.fn(SpanTaxonomy.Spans.reporterStreamOfferToChannel
   })
 })
 
-const deliverReporterEvent = (attachment: ReporterAttachment, event: Reporter.ReporterEvent): Effect.Effect<void> =>
+const deliverReporterEvent = (
+  attachment: ReporterAttachment,
+  event: PluginInterface.Reporter.ReporterEvent,
+): Effect.Effect<void> =>
   Effect.flatMap(
     SynchronizedRef.get(attachment.state),
     (state) =>
@@ -313,11 +320,11 @@ const deliverReporterEvent = (attachment: ReporterAttachment, event: Reporter.Re
   )
 
 export const offerReporterEvent: {
-  (event: Reporter.ReporterEvent): (stage: ReporterStage) => Effect.Effect<void, never>
-  (stage: ReporterStage, event: Reporter.ReporterEvent): Effect.Effect<void, never>
+  (event: PluginInterface.Reporter.ReporterEvent): (stage: ReporterStage) => Effect.Effect<void, never>
+  (stage: ReporterStage, event: PluginInterface.Reporter.ReporterEvent): Effect.Effect<void, never>
 } = dual(
   2,
-  (stage: ReporterStage, event: Reporter.ReporterEvent): Effect.Effect<void, never> =>
+  (stage: ReporterStage, event: PluginInterface.Reporter.ReporterEvent): Effect.Effect<void, never> =>
     Effect.flatMap(
       stageAttachments(stage),
       (attachments) =>
@@ -345,7 +352,10 @@ export const offerTerminalReport: {
     metrics: Report.MetricsResult,
     staticSummary: Report.StaticClassSummary | undefined,
   ): Effect.Effect<void, never> =>
-    offerReporterEvent(stage, Reporter.MutationTestReportReady.make({ report, metrics, static: staticSummary })),
+    offerReporterEvent(
+      stage,
+      PluginInterface.Reporter.MutationTestReportReady.make({ report, metrics, static: staticSummary }),
+    ),
 )
 
 export const terminalDrainClass = (summary: ReporterDrainSummary): Plugin.ExitClass | null =>
@@ -466,17 +476,17 @@ const headerTraceparentInit = (traceparent: string | undefined): { readonly trac
     onSome: (present) => ({ traceparent: present }),
   })
 
-const hasTraceFields = (init: Reporter.ReporterInit): boolean =>
+const hasTraceFields = (init: PluginInterface.Reporter.ReporterInit): boolean =>
   Option.isSome(Option.fromUndefinedOr(init.traceparent)) ||
   Option.isSome(Option.fromUndefinedOr(init.tracestate))
 
-const initFromParts = (parts: Trace.TraceContextParts): Option.Option<Reporter.ReporterInit> =>
-  Option.map(S.encodeOption(Trace.Traceparent)(parts), (traceparent): Reporter.ReporterInit => ({
+const initFromParts = (parts: Trace.TraceContextParts): Option.Option<PluginInterface.Reporter.ReporterInit> =>
+  Option.map(S.encodeOption(Trace.Traceparent)(parts), (traceparent): PluginInterface.Reporter.ReporterInit => ({
     traceparent,
     ...tracestateInit(parts.traceState),
   }))
 
-const initFromPhaseSpan = (span: PhaseSpan | undefined): Reporter.ReporterInit | undefined =>
+const initFromPhaseSpan = (span: PhaseSpan | undefined): PluginInterface.Reporter.ReporterInit | undefined =>
   Option.fromNullishOr(span).pipe(
     Option.flatMap(S.decodeOption(RuntimeTrace.TraceContextPartsFromEffectSpan)),
     Option.flatMap(initFromParts),
@@ -498,7 +508,7 @@ const environmentTraceInit = Effect.fn(SpanTaxonomy.Spans.reporterStreamEnvironm
   }
 })
 
-const initFromEnvironment = (): Effect.Effect<Reporter.ReporterInit | undefined> =>
+const initFromEnvironment = (): Effect.Effect<PluginInterface.Reporter.ReporterInit | undefined> =>
   Effect.map(
     environmentTraceInit(),
     (init) => Option.getOrUndefined(Option.filter(Option.some(init), hasTraceFields)),

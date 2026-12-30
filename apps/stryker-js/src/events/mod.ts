@@ -1,1 +1,1 @@
-export { PrepareError, StageError } from '../modules/core.js'
+export { PrepareError, StageError, StageErrorTypeId } from '../modules/core.js'

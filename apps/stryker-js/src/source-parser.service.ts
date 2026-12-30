@@ -4,6 +4,9 @@ import type * as S from 'effect/Schema'
 
 import type { ScriptLanguage } from './import-closure.schema.js'
 
+export { ScriptLanguageSchema } from './import-closure.schema.js'
+export type { ScriptLanguage } from './import-closure.schema.js'
+
 export interface ParsedSource {
   readonly program: S.Json
   readonly parseFailed: boolean
