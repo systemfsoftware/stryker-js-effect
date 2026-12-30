@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-ignorer-effect-schema-declarations
 
+## 0.3.6
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
 ## 0.3.5
 
 ### Patch Changes

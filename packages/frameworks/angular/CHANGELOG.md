@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-js-angular
 
+## 0.0.7
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@0.0.7
+
 ## 0.0.6
 
 ### Patch Changes
