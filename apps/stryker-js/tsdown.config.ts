@@ -44,6 +44,7 @@ export default defineConfig([
         '@systemfsoftware/stryker-js-cli-contract',
         '@systemfsoftware/stryker-js-html-reporter',
         '@systemfsoftware/stryker-js-instrumenter',
+        '@systemfsoftware/stryker-js-mutant-core',
         '@systemfsoftware/stryker-js-plugin-interface',
         '@systemfsoftware/stryker-js-plugin-runtime',
         '@systemfsoftware/stryker-js-sharding-core',
