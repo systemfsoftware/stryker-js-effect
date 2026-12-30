@@ -1,12 +1,21 @@
 import { Workflow } from '@systemfsoftware/effect-cell-types'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
-import * as Match from 'effect/Match'
-import * as Option from 'effect/Option'
 import * as Order from 'effect/Order'
 import * as Record from 'effect/Record'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
+
+import {
+  arrayOf,
+  listOf,
+  numberTokensOf,
+  textOf,
+  textTokensOf,
+  tokenOfNumber,
+  tokenOfText,
+} from '../core/bend-core.schema.js'
+import { mergeShardReportsCore } from './merge-shard-reports.schema.js'
 
 const MergeShardReportsTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/MergeShardReports')
 type MergeShardReportsTypeId = typeof MergeShardReportsTypeId
@@ -83,50 +92,12 @@ export class ShardReportOverlap
   }
 }
 
-const ShardReportsComplete = S.TaggedStruct('ShardReportsComplete', {})
-
-const sortedIds = (ids: Iterable<string>): readonly string[] => Arr.sort(Arr.dedupe([...ids]), Order.String)
-
 const idOrder: Order.Order<ShardMutantVerdict> = Order.mapInput(Order.String, (mutant: ShardMutantVerdict) => mutant.id)
-
-const mutantIdOf = (mutant: ShardMutantVerdict): string => mutant.id
 
 const reportsOfProject = (
   command: MergeShardReportsCommand,
   project: string,
 ): readonly ReportedShardProject[] => command.reports.filter((report) => report.project === project)
-
-const reportedIdsOf = (
-  command: MergeShardReportsCommand,
-  shard: number,
-  project: string,
-): readonly string[] =>
-  reportsOfProject(command, project)
-    .filter((report) => report.shard === shard)
-    .flatMap((report) => report.mutants.map(mutantIdOf))
-
-const plannedEntriesOf = (command: MergeShardReportsCommand) =>
-  command.shards.flatMap((shard) =>
-    shard.projects.map((project) => ({ shard: shard.index, project: project.project, mutants: project.mutants }))
-  )
-
-const gapIdsOf = (command: MergeShardReportsCommand): readonly string[] =>
-  sortedIds(
-    plannedEntriesOf(command).flatMap((entry) =>
-      entry.mutants.filter((id) => !Arr.contains(reportedIdsOf(command, entry.shard, entry.project), id))
-    ),
-  )
-
-const occurrencesOf = (command: MergeShardReportsCommand, project: string, id: string): number =>
-  reportsOfProject(command, project).filter((report) => Arr.some(report.mutants, (mutant) => mutant.id === id)).length
-
-const overlapIdsOf = (command: MergeShardReportsCommand): readonly string[] =>
-  sortedIds(
-    command.reports
-      .flatMap((report) => report.mutants.map((mutant) => ({ project: report.project, id: mutant.id })))
-      .filter((entry) => occurrencesOf(command, entry.project, entry.id) > 1)
-      .map((entry) => entry.id),
-  )
 
 const byIdOf = (
   command: MergeShardReportsCommand,
@@ -144,17 +115,49 @@ const mergedProjectsOf = (command: MergeShardReportsCommand): readonly MergedSha
     mutants: Arr.sort(Record.values(byIdOf(command, project)), idOrder),
   }))
 
-const Completeness = S.Union([ShardReportOverlap, ShardReportGap, ShardReportsComplete])
-
-const completenessOf = (command: MergeShardReportsCommand): S.Schema.Type<typeof Completeness> =>
-  Option.match(Option.liftPredicate(overlapIdsOf(command), (ids) => ids.length > 0), {
-    onSome: (mutants) => ShardReportOverlap.make({ mutants }),
-    onNone: () =>
-      Option.match(Option.liftPredicate(gapIdsOf(command), (ids) => ids.length > 0), {
-        onSome: (mutants) => ShardReportGap.make({ mutants }),
-        onNone: () => ShardReportsComplete.make({}),
-      }),
-  })
+const mergeDecisionOf = (
+  command: MergeShardReportsCommand,
+): Result.Result<MergedShardReports, ShardReportGap | ShardReportOverlap> => {
+  const shardTokens = numberTokensOf([
+    ...command.shards.map((shard) => shard.index),
+    ...command.reports.map((report) => report.shard),
+  ])
+  const textTokens = textTokensOf([
+    ...command.shards.flatMap((shard) => shard.projects.flatMap((project) => [project.project, ...project.mutants])),
+    ...command.reports.flatMap((
+      report,
+    ) => [report.project, ...report.mutants.flatMap((mutant) => [mutant.id, mutant.status])]),
+  ])
+  const textToken = (text: string): number => tokenOfText(textTokens, text)
+  const shardToken = (shard: number): number => tokenOfNumber(shardTokens, shard)
+  const shards = listOf(command.shards.map((shard) => ({
+    $: 'PlannedShard' as const,
+    shard: shardToken(shard.index),
+    projects: listOf(shard.projects.map((project) => ({
+      $: 'PlannedShardProject' as const,
+      project: textToken(project.project),
+      mutants: listOf(project.mutants.map(textToken)),
+    }))),
+  })))
+  const reports = listOf(command.reports.map((report) => ({
+    $: 'ReportedProject' as const,
+    shard: shardToken(report.shard),
+    project: textToken(report.project),
+    mutants: listOf(report.mutants.map((mutant) => ({
+      $: 'Verdict' as const,
+      id: textToken(mutant.id),
+      status: textToken(mutant.status),
+    }))),
+  })))
+  const decision = mergeShardReportsCore({ shards, reports })
+  if (decision.$ === 'MergeAccepted') {
+    return Result.succeed(MergedShardReports.make({ projects: mergedProjectsOf(command) }))
+  }
+  const mutants = arrayOf(decision.refusal.mutants).map((token) => textOf(textTokens, token))
+  return decision.refusal.$ === 'RefusedGap'
+    ? Result.fail(ShardReportGap.make({ mutants }))
+    : Result.fail(ShardReportOverlap.make({ mutants }))
+}
 
 export const mergeShardReports = Workflow.make({
   command: MergeShardReportsCommand,
@@ -162,14 +165,5 @@ export const mergeShardReports = Workflow.make({
   error: S.Union([ShardReportGap, ShardReportOverlap]),
   decide: (
     command: MergeShardReportsCommand,
-  ): Result.Result<MergedShardReports, ShardReportGap | ShardReportOverlap> =>
-    Match.value(completenessOf(command)).pipe(
-      Match.tag('ShardReportOverlap', (overlap) => Result.fail(overlap)),
-      Match.tag('ShardReportGap', (gap) => Result.fail(gap)),
-      Match.tag(
-        'ShardReportsComplete',
-        () => Result.succeed(MergedShardReports.make({ projects: mergedProjectsOf(command) })),
-      ),
-      Match.exhaustive,
-    ),
+  ): Result.Result<MergedShardReports, ShardReportGap | ShardReportOverlap> => mergeDecisionOf(command),
 })
