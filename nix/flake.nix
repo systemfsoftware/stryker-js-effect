@@ -9,6 +9,8 @@
     };
     gritlint.url = "github:systemfsoftware/gritlint";
     dprint.url = "github:systemfsoftware/dprint";
+    # The proof kernel and compiler the workspace bend cores build with.
+    bend.url = "github:systemfsoftware/bend/5838603c692e02cd8c368b988394e34bf328cb0e";
     tool-sandbox = {
       url = "github:systemfsoftware/tool-sandbox/d5defc77d1bf20678fb65f045ccf863dea2eab85";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -19,7 +21,7 @@
     };
   };
 
-  outputs = { nixpkgs, comment-checker, gritlint, dprint, tool-sandbox, pnpm-release-management, ... }:
+  outputs = { nixpkgs, comment-checker, gritlint, dprint, bend, tool-sandbox, pnpm-release-management, ... }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forEachSystem = fn: nixpkgs.lib.genAttrs systems (system: fn nixpkgs.legacyPackages.${system});
@@ -36,6 +38,7 @@
           default = pkgs.mkShell {
             packages = [
               dprint.packages.${system}.default
+              bend.packages.${system}.default
               comment-checker.packages.${system}.comment-checker
               gritlint.packages.${system}.gritlint-unwrapped
               fallow

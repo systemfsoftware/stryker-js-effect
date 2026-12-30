@@ -5,6 +5,7 @@
   pnpm_12,
   iplConfigHook,
   makeWrapper,
+  bend,
   src,
   mitmCache,
 }:
@@ -33,7 +34,7 @@ stdenvNoCC.mkDerivation {
   '';
   pnpm_config_manage_package_manager_versions = "false";
 
-  nativeBuildInputs = [ nodejs_26 pnpm_12 iplConfigHook makeWrapper ];
+  nativeBuildInputs = [ nodejs_26 pnpm_12 iplConfigHook makeWrapper bend ];
 
   buildPhase = ''
     runHook preBuild

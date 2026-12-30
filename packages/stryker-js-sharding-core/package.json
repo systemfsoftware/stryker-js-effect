@@ -1,0 +1,23 @@
+{
+  "name": "@systemfsoftware/stryker-js-sharding-core",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The proved shard-planning and shard-report rules of the Stryker engine, compiled from Bend.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./core.d.mts",
+      "default": "./dist/Core.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "core.d.mts"
+  ],
+  "scripts": {
+    "build": "grep -qF $(sha256sum LAWS.bend | cut -c1-64) FREEZE.json && mkdir -p dist && bend Core.bend -o dist/Core.mjs",
+    "proof": "bend PROOF.bend --verdict",
+    "verify": "bend-laws-tools verify --dir . --ask-id 20261230T070801Z-ef8b7db8"
+  }
+}
