@@ -27,6 +27,8 @@ import {
   textOf,
   type TextTokens,
   textTokensOf,
+  tokenOfNumber,
+  tokenOfText,
 } from './core/bend-core.schema.js'
 import { PlannedMutantRunOptions } from './MutantTestPlan.schema.js'
 import { MutantTestPlanCommand } from './MutantTestPlanCommand.schema.js'
@@ -309,8 +311,8 @@ const testInputCoreOf = (
   position: number,
 ): TestInput => ({
   $: 'TestInput',
-  id: tokens.tests.tokens.get(testId) ?? 0,
-  time_rank: tokens.timeRanks.get(timeOfTestOf(command, testId)) ?? 0,
+  id: tokenOfText(tokens.tests, testId),
+  time_rank: tokenOfNumber(tokens.timeRanks, timeOfTestOf(command, testId)),
   position,
 })
 
@@ -327,8 +329,7 @@ const priorKillersCoreOf = (
   command: MutantTestPlanCommand,
   mutant: Mutant.Mutant,
   tokens: PlanTokens,
-): List<number> =>
-  listOf(priorKillerTestIdsOf(command, mutant.id).map((testId) => tokens.tests.tokens.get(testId) ?? 0))
+): List<number> => listOf(priorKillerTestIdsOf(command, mutant.id).map((testId) => tokenOfText(tokens.tests, testId)))
 
 const mutantPlanInputCoreOf = (
   command: MutantTestPlanCommand,
@@ -336,7 +337,7 @@ const mutantPlanInputCoreOf = (
   tokens: PlanTokens,
 ): MutantPlanInput => ({
   $: 'MutantPlanInput',
-  id: tokens.mutants.tokens.get(mutant.id) ?? 0,
+  id: tokenOfText(tokens.mutants, mutant.id),
   closed: isClosedMutant(mutant),
   status: resultStatusCoreOf(mutant.status),
   static: mutantIsStatic(command, mutant.id),
@@ -355,7 +356,7 @@ const planCommandCoreOf = (command: MutantTestPlanCommand, tokens: PlanTokens): 
     onNone: (): GlobalFilter => ({ $: 'NoFilter' }),
     onSome: (tests): GlobalFilter => ({
       $: 'HasFilter',
-      tests: listOf(tests.map((testId) => tokens.tests.tokens.get(testId) ?? 0)),
+      tests: listOf(tests.map((testId) => tokenOfText(tokens.tests, testId))),
     }),
   }),
 })
