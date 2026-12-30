@@ -4,6 +4,13 @@ export { MetricsResultFromReport } from '../modules/reporting.js'
 export { staticVerdictOf } from '../modules/reporting.js'
 export { buildVerdictEnvelope } from '../modules/reporting.js'
 export { VerdictEnvelope } from '../modules/reporting.js'
-export { makeRunEventStream, type ResolvedModeInput, RunEventDrain, type RunEventStream } from '../modules/reporting.js'
+export {
+  type FramedDrain,
+  makeRunEventStream,
+  type ResolvedModeInput,
+  RunEventDrain,
+  type RunEventDrainShape,
+  type RunEventStream,
+} from '../modules/reporting.js'
 export { RunEvents, RunIdentity } from '../modules/reporting.js'
 export type { RunIdentityShape } from '../modules/reporting.js'

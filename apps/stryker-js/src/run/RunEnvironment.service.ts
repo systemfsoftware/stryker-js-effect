@@ -1,5 +1,5 @@
 import { RunEvent, SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
-import type { Reporter as InterfaceReporter } from '@systemfsoftware/stryker-js-plugin-interface'
+import type * as PluginInterface from '@systemfsoftware/stryker-js-plugin-interface'
 import type * as Cause from 'effect/Cause'
 import * as Clock from 'effect/Clock'
 import * as Context from 'effect/Context'
@@ -19,7 +19,7 @@ import { ProjectFiles } from '../modules/files.js'
 import { MutationReporting } from '../modules/reporting.js'
 import type { ResolvedMode } from '../modules/reporting.js'
 import { ReporterOutput } from '../modules/reporting.js'
-import { Reporter } from '../modules/reporting.js'
+import { ReporterService } from '../modules/reporting.js'
 import type { RunEventStream } from '../modules/reporting.js'
 import { RunEvents, WorkerReports } from '../modules/reporting.js'
 import { PhaseClock } from '../modules/reporting.js'
@@ -31,7 +31,7 @@ export interface RunEnvironmentShape {
   readonly resolvedMode: ResolvedMode
   readonly runStartedAt: number
   readonly basePath: string
-  readonly builtinReporters: Readonly<Record<string, InterfaceReporter.ReporterFactory>>
+  readonly builtinReporters: Readonly<Record<string, PluginInterface.Reporter.ReporterFactory>>
   readonly allowConsoleColors: boolean
 }
 
@@ -60,14 +60,14 @@ export class RunEnvironment extends Context.Service<RunEnvironment, RunEnvironme
       stream: RunEventStream,
       host: {
         readonly noColor?: string | undefined
-        readonly builtinReporters: Readonly<Record<string, InterfaceReporter.ReporterFactory>>
+        readonly builtinReporters: Readonly<Record<string, PluginInterface.Reporter.ReporterFactory>>
       },
     ): Effect.Effect<RunEnvironmentShape, PlatformError, FileSystem.FileSystem>
     (
       stream: RunEventStream,
       host: {
         readonly noColor?: string | undefined
-        readonly builtinReporters: Readonly<Record<string, InterfaceReporter.ReporterFactory>>
+        readonly builtinReporters: Readonly<Record<string, PluginInterface.Reporter.ReporterFactory>>
       },
     ): (mode: ResolvedMode) => Effect.Effect<RunEnvironmentShape, PlatformError, FileSystem.FileSystem>
   } = dual(
@@ -77,7 +77,7 @@ export class RunEnvironment extends Context.Service<RunEnvironment, RunEnvironme
       stream: RunEventStream,
       host: {
         readonly noColor?: string | undefined
-        readonly builtinReporters: Readonly<Record<string, InterfaceReporter.ReporterFactory>>
+        readonly builtinReporters: Readonly<Record<string, PluginInterface.Reporter.ReporterFactory>>
       },
     ): Effect.Effect<RunEnvironmentShape, PlatformError, FileSystem.FileSystem> =>
       Effect.map(
@@ -125,7 +125,7 @@ const stageLayerOf = (
   return Layer.mergeAll(
     stageLayer,
     MutationReporting.layer.pipe(Layer.provide(stageLayer)),
-    Reporter.layer.pipe(Layer.provide(ReporterOutput.layer), Layer.provide(stageLayer)),
+    ReporterService.layer.pipe(Layer.provide(ReporterOutput.layer), Layer.provide(stageLayer)),
   )
 }
 

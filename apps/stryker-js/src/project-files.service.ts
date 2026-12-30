@@ -12,9 +12,9 @@ import type { ProjectFile } from './Project.schema.js'
 
 const CONCURRENCY = 24
 
-type ContentPair = readonly [ProjectFile, string]
+export type ContentPair = readonly [ProjectFile, string]
 
-type PathPair = readonly [string, string]
+export type PathPair = readonly [string, string]
 
 export interface InPlaceTarget {
   readonly backupDirectory: string

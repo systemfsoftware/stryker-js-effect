@@ -3,10 +3,7 @@ import * as Boolean from 'effect/Boolean'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { ChildExitCode, ProcessId } from './Worker.schema.js'
-
-const WorkerExitTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/WorkerExit')
-type WorkerExitTypeId = typeof WorkerExitTypeId
+import { ChildExitCode, ProcessId, WorkerExitTypeId } from './Worker.schema.js'
 
 export class ClassifyWorkerExitCommand
   extends S.TaggedClass<ClassifyWorkerExitCommand, { readonly brand: unique symbol }>()(

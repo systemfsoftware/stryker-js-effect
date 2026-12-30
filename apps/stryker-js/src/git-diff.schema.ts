@@ -3,8 +3,8 @@ import * as S from 'effect/Schema'
 
 const NonNegativeInt = S.Int.pipe(S.check(S.isGreaterThanOrEqualTo(0)))
 
-const DiffScopeTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/DiffScopeDecision')
-type DiffScopeTypeId = typeof DiffScopeTypeId
+export const DiffScopeTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/DiffScopeDecision')
+export type DiffScopeTypeId = typeof DiffScopeTypeId
 
 export const DiffHunk = S.Struct({
   file: S.String,

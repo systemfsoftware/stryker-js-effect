@@ -27,7 +27,7 @@ import {
   withPhaseSpan,
 } from '../modules/reporting.js'
 import { reporterInputsOf } from '../modules/reporting.js'
-import { Reporter } from '../modules/reporting.js'
+import { ReporterService } from '../modules/reporting.js'
 import { RunEvents } from '../modules/reporting.js'
 import type { EmptyDirectory } from '../modules/sandbox.js'
 import { TemporaryDirectory } from '../modules/sandbox.js'
@@ -120,7 +120,7 @@ export const prepareCell: Cell.Cell<
   | FileSystem.FileSystem
   | NodeHost
   | Path.Path
-  | Reporter
+  | ReporterService
 > = Sandwich.named(SpanTaxonomy.Spans.prepare.name)(readPrepare)
   .decide(planPrepare)
   .write({

@@ -4,10 +4,7 @@ import * as Boolean from 'effect/Boolean'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { ConfigDocumentSchema } from '../Config.schema.js'
-
-const LoadConfigDecisionTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/LoadConfigDecision')
-type LoadConfigDecisionTypeId = typeof LoadConfigDecisionTypeId
+import { ConfigDocumentSchema, LoadConfigDecisionTypeId } from '../Config.schema.js'
 
 const DecodedOptions = S.toType(Options.StrykerOptionsSchema)
 

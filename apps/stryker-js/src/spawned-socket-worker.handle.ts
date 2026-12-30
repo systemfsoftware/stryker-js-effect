@@ -9,13 +9,9 @@ import type { WorkerExit } from './Worker.schema.js'
 export const TypeId: unique symbol = Symbol.for('~systemfsoftware/stryker-js/SpawnedSocketWorker')
 export type TypeId = typeof TypeId
 
-interface SpawnedSocketWorkerSlot {
-  readonly clientLayer: Layer.Layer<RpcClient.Protocol, Socket.SocketError>
-}
-
 const SpawnedSocketWorker = Handle.make<
   { readonly pid: number; readonly exited: Effect.Effect<never, WorkerExit> },
-  SpawnedSocketWorkerSlot
+  { readonly clientLayer: Layer.Layer<RpcClient.Protocol, Socket.SocketError> }
 >()(TypeId)
 
 export type SpawnedSocketWorker = Handle.Of<typeof SpawnedSocketWorker>
