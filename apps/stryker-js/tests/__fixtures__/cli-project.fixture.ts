@@ -129,8 +129,25 @@ const decodeEvent = S.decodeOption(S.fromJsonString(RunEvent.RunEvent))
 
 const isMutantEvent = (line: string): boolean => Option.exists(decodeEvent(line), S.is(RunEvent.RunMutantTested))
 
+const workersOf = (root: string): Effect.Effect<number, never, FileSystem.FileSystem> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const names = yield* fs.readDirectory('/proc')
+    const owned = yield* Effect.forEach(
+      names.filter((name) => /^\d+$/u.test(name)),
+      (name) =>
+        fs.readFileString(`/proc/${name}/environ`).pipe(
+          Effect.map((environ) => environ.includes(`STRYKER_SANDBOX_DIR=${root}`)),
+          Effect.orElseSucceed(() => false),
+        ),
+      { concurrency: 'unbounded' },
+    )
+    return owned.filter((isWorker) => isWorker).length
+  }).pipe(Effect.orDie)
+
+/** Kills the run once it has scored a mutant, and reports the workers it had running just before. */
 export const runCliKilledAtFirstMutant = ({ root, args, mode = 'machine' }: Omit<CliRun, 'cli'>): Effect.Effect<
-  boolean,
+  { readonly sawMutant: boolean; readonly workers: number },
   never,
   ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
 > =>
@@ -145,11 +162,24 @@ export const runCliKilledAtFirstMutant = ({ root, args, mode = 'machine' }: Omit
         Stream.runHead,
         Effect.map(Option.isSome),
       )
+      const workers = yield* workersOf(root)
       yield* Effect.when(handle.kill({ killSignal: 'SIGKILL' }), Effect.succeed(sawMutant))
       yield* Effect.ignore(handle.exitCode)
-      return sawMutant
+      return { sawMutant, workers }
     }),
   ).pipe(Effect.orDie)
+
+const workersAfter = (root: string, tries: number): Effect.Effect<number, never, FileSystem.FileSystem> =>
+  workersOf(root).pipe(
+    Effect.filterOrElse(
+      (count) => count === 0 || tries <= 0,
+      () => Effect.flatMap(Effect.sleep('100 millis'), () => workersAfter(root, tries - 1)),
+    ),
+  )
+
+/** The workers of a run on `root` still alive once they have had ten seconds to exit. */
+export const workersLeftBy = (root: string): Effect.Effect<number, never, FileSystem.FileSystem> =>
+  workersAfter(root, 100)
 
 const decodeReport = S.decodeUnknownOption(S.fromJsonString(Report.MutationTestResult))
 

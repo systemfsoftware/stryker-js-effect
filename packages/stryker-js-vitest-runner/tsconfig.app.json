@@ -27,12 +27,14 @@
           "@effect/opentelemetry/NodeSdk",
           "@effect/platform-node-shared/NodeCrypto",
           "@effect/platform-node-shared/NodeSocketServer",
+          "@effect/platform-node/NodeStdio",
           "@effect/platform-node/NodeFileSystem",
           "@effect/platform-node/NodePath",
           "@effect/platform-node/NodeRuntime",
           "effect/FileSystem",
           "effect/Path",
-          "effect/crypto/SecureRandom"
+          "effect/crypto/SecureRandom",
+          "effect/Stdio"
         ]
       }
     ]

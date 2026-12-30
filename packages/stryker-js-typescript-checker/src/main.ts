@@ -1,5 +1,5 @@
 import * as NodeSdk from '@effect/opentelemetry/NodeSdk'
-import { NodeCrypto, NodeFileSystem, NodePath, NodeSocketServer } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath, NodeSocketServer, NodeStdio } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
@@ -11,6 +11,8 @@ import * as Config from 'effect/Config'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Logger from 'effect/Logger'
+import * as Stdio from 'effect/Stdio'
+import * as Stream from 'effect/Stream'
 
 import { checkerHandlers } from './CheckerWorker.js'
 import { layer as typescriptCheckerRuntime } from './typescript-checker-runtime.js'
@@ -51,6 +53,16 @@ const workerRootLayer = checkerRuntimeLayer.pipe(
   Layer.provideMerge(Worker.WorkerOptions.layerConfig.pipe(Layer.provideMerge(servedPlatformLayer))),
 )
 
+/**
+ * Ends once the engine that spawned this worker is gone. The engine holds the other end of stdin open and writes nothing
+ * to it, so only its exit ends the stream; a killed engine runs no finalizer, and the worker's own socket never reports it.
+ * A failed read says nothing about the engine, so the worker then keeps serving.
+ */
+const engineGone = Stdio.Stdio.use(({ stdin }) => Stream.runDrain(stdin)).pipe(
+  Effect.catch(() => Effect.never),
+  Effect.provide(NodeStdio.layer),
+)
+
 NodeRuntime.runMain(
   Worker.workerServerLayer({
     rpcs: Plugin.CheckerRpcs,
@@ -59,6 +71,7 @@ NodeRuntime.runMain(
   }).pipe(
     Layer.provideMerge(workerRootLayer),
     Layer.launch,
+    Effect.raceFirst(engineGone),
     Effect.provideService(Logger.LogToStderr, true),
   ),
 )
