@@ -13,6 +13,10 @@
   intents:
     - dark-yaks-search
     - smart-insects-shake
+"@systemfsoftware/oxlint-ignorer-config@0.3.1":
+  dir: packages/toolchain/oxlint-ignorer-config
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-framework-interface@0.0.0":
   dir: packages/frameworks/interface
   intents:
@@ -25,6 +29,10 @@
   dir: packages/frameworks/interface
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-framework-interface@0.0.7":
+  dir: packages/frameworks/interface
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-ignorer-angular@0.1.0":
   dir: packages/ignorers/angular
   intents:
@@ -46,6 +54,10 @@
   dir: packages/ignorers/angular
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-ignorer-angular@0.1.9":
+  dir: packages/ignorers/angular
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-ignorer-effect-schema-declarations@0.1.0":
   dir: packages/ignorers/effect-schema-declarations
   intents:
@@ -68,6 +80,10 @@
   dir: packages/ignorers/effect-schema-declarations
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-ignorer-effect-schema-declarations@0.3.6":
+  dir: packages/ignorers/effect-schema-declarations
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-ignorer-in-source-vitest-block@0.1.0":
   dir: packages/ignorers/in-source-vitest-block
   intents:
@@ -86,6 +102,10 @@
   dir: packages/ignorers/in-source-vitest-block
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-ignorer-in-source-vitest-block@0.1.8":
+  dir: packages/ignorers/in-source-vitest-block
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-ignorer-interface@0.1.0":
   dir: packages/ignorers/interface
   intents:
@@ -103,6 +123,11 @@
   dir: packages/ignorers/interface
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-ignorer-interface@0.2.2":
+  dir: packages/ignorers/interface
+  intents:
+    - library-test-folders
+    - quiet-otters-update
 "@systemfsoftware/stryker-ignorer-kit@0.1.0":
   dir: packages/ignorers/kit
   intents:
@@ -120,6 +145,11 @@
   dir: packages/ignorers/kit
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-ignorer-kit@0.1.8":
+  dir: packages/ignorers/kit
+  intents:
+    - library-test-folders
+    - quiet-otters-update
 "@systemfsoftware/stryker-js-angular@0.0.0":
   dir: packages/frameworks/angular
   intents:
@@ -132,6 +162,10 @@
   dir: packages/frameworks/angular
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-angular@0.0.7":
+  dir: packages/frameworks/angular
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-js-cli-contract@0.1.0":
   dir: packages/stryker-js-cli-contract
   intents:
@@ -159,6 +193,10 @@
   dir: packages/stryker-js-cli-contract
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-cli-contract@4.1.1":
+  dir: packages/stryker-js-cli-contract
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-js-cli@9.0.0":
   dir: apps/stryker-js-cli
   intents:
@@ -226,6 +264,10 @@
   intents:
     - calm-mice-turn
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-html-reporter@8.1.1":
+  dir: packages/stryker-js-html-reporter
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-js-instrumenter@10.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -260,6 +302,12 @@
   intents:
     - calm-mice-turn
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-instrumenter@18.0.0":
+  dir: packages/stryker-js-instrumenter
+  intents:
+    - calm-digests-share
+    - library-test-folders
+    - quiet-otters-update
 "@systemfsoftware/stryker-js-instrumenter@7.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -351,6 +399,10 @@
   intents:
     - gentle-hens-sing
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-plugin-interface@21.1.1":
+  dir: packages/stryker-js-plugin-interface
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-js-plugin-interface@5.0.0":
   dir: packages/stryker-js-plugin-interface
   intents:
@@ -404,6 +456,10 @@
     - brave-owls-hum
     - calm-mice-turn
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-plugin-runtime@10.0.1":
+  dir: packages/stryker-js-plugin-runtime
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-js-plugin-runtime@5.0.0":
   dir: packages/stryker-js-plugin-runtime
   intents:
@@ -463,6 +519,10 @@
   dir: packages/frameworks/svelte
   intents:
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-svelte@0.0.8":
+  dir: packages/frameworks/svelte
+  intents:
+    - library-test-folders
 "@systemfsoftware/stryker-js-typescript-checker@10.0.5":
   dir: packages/stryker-js-typescript-checker
   intents:
@@ -473,6 +533,13 @@
   intents:
     - calm-mice-turn
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-typescript-checker@11.0.0":
+  dir: packages/stryker-js-typescript-checker
+  intents:
+    - calm-digests-share
+    - library-test-folders
+    - quiet-otters-update
+    - tough-apes-mix
 "@systemfsoftware/stryker-js-typescript-checker@6.0.0":
   dir: packages/stryker-js-typescript-checker
   intents:
@@ -549,6 +616,12 @@
   intents:
     - calm-mice-turn
     - quiet-pans-rise
+"@systemfsoftware/stryker-js-vitest-runner@10.2.3":
+  dir: packages/stryker-js-vitest-runner
+  intents:
+    - calm-digests-share
+    - library-test-folders
+    - quiet-otters-update
 "@systemfsoftware/stryker-js-vitest-runner@5.0.0":
   dir: packages/stryker-js-vitest-runner
   intents:
@@ -799,6 +872,13 @@
     - gentle-hens-sing
     - quiet-pans-rise
     - witty-moons-resume
+"@systemfsoftware/stryker-js@24.0.0":
+  dir: apps/stryker-js
+  intents:
+    - calm-digests-share
+    - checker-pool-lazy
+    - config-base-path
+    - quiet-otters-update
 "@systemfsoftware/stryker-js@5.0.0":
   dir: packages/stryker-js
   intents:

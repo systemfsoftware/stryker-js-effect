@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-js-plugin-interface
 
+## 21.1.1
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
 ## 21.1.0
 
 ### Minor Changes

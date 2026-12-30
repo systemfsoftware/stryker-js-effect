@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-js-html-reporter
 
+## 8.1.1
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-js-instrumenter@18.0.0
+
 ## 8.1.0
 
 ### Minor Changes

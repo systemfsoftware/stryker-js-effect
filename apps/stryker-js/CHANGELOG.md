@@ -1,5 +1,19 @@
 # @systemfsoftware/stryker-js
 
+## 24.0.0
+
+### Major Changes
+
+- Hash and draw random bytes through Effect's `Digest` and `SecureRandom` services instead of `@noble/hashes` or Node's crypto module. Digests stay byte for byte identical, so saved reports and incremental cache keys remain valid. Public functions and layers that hash now require `Digest`; `Engine.nodePlatformLayer` and the CLI provide it. A run whose checker cannot compute its program digest now fails with that error instead of finishing without some verdicts.
+
+- Stryker resolves configuration discovery, relative config paths, default prior-report paths, and the relative option paths for incremental inputs, the progress stream, reporters, and the temp directory from the run's base path instead of the process working directory, and `Configuration.readConfig` callers pass `basePath` in the config invocation.
+
+### Patch Changes
+
+- Stryker no longer starts more checker processes than there are plans to check.
+
+- Upgrade `oxc-parser` and `@oxc-project/types` to 0.164.
+
 ## 23.4.0
 
 ### Minor Changes

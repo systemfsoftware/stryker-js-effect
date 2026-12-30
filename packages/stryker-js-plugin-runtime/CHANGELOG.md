@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-js-plugin-runtime
 
+## 10.0.1
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
 ## 10.0.0
 
 ### Major Changes
