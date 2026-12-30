@@ -1,7 +1,10 @@
+import core from '@systemfsoftware/stryker-js-sharding-core'
 import * as Arr from 'effect/Array'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as S from 'effect/Schema'
+
+import { arrayOf, listOf, OpaqueToken, textOf, textTokensOf, tokenOfText } from '../core/bend-core.schema.js'
 
 export const INCREMENTAL_PART_NAME = /^stryker-incremental.*\.json$/
 
@@ -35,11 +38,41 @@ const mutantEntriesOf = (mutants: readonly Json[]): readonly (readonly [string, 
     Option.toArray(Option.map(Option.fromUndefinedOr(mutantIdOf(mutant)), (id) => [id, mutant] as const))
   )
 
+const opaqueValueOf = (tokens: ReadonlyMap<number, Json>, token: number): Json => {
+  const validToken = Option.getOrThrowWith(
+    S.decodeOption(OpaqueToken)(token),
+    () => new Error(`Invalid opaque token ${token}`),
+  )
+  return Option.getOrThrowWith(
+    Option.fromUndefinedOr(tokens.get(validToken)),
+    () => new Error(`Unknown opaque token ${validToken}`),
+  )
+}
+
+const opaqueValuesOf = (values: readonly Json[]): ReadonlyMap<number, Json> => {
+  const tokens = new Map<number, Json>()
+  for (const [token, value] of values.entries()) {
+    if (tokens.has(token)) {
+      throw new Error(`Opaque token collision at ${token}`)
+    }
+    tokens.set(token, value)
+  }
+  return tokens
+}
+
 const unionFileOf = (reports: readonly Record<string, Json>[], name: string): readonly [string, Json] => {
   const files = reports.flatMap((report) => Option.toArray(objectOptionOf(filesOf(report)[name])))
-  const byMutantId = new Map(files.flatMap((file) => mutantEntriesOf(mutantsOfFile(file))))
+  const entries = files.flatMap((file) => mutantEntriesOf(mutantsOfFile(file)))
+  const idTokens = textTokensOf(entries.map(([id]) => id))
+  const opaque = opaqueValuesOf(entries.map(([, mutant]) => mutant))
+  const kept = arrayOf(core.union_mutants(listOf(entries.map(([id], token) => ({
+    $: 'MutantEntry' as const,
+    file: 0,
+    mutant: tokenOfText(idTokens, id),
+    value: token,
+  })))))
   const base = Option.getOrElse(Arr.last(files), (): Record<string, Json> => ({}))
-  return [name, { ...base, mutants: [...byMutantId.values()] }]
+  return [name, { ...base, mutants: kept.map((entry) => opaqueValueOf(opaque, entry.value)) }]
 }
 
 const unionFilesOf = (reports: readonly Record<string, Json>[]): Record<string, Json> =>
@@ -49,8 +82,19 @@ const unionFilesOf = (reports: readonly Record<string, Json>[]): Record<string, 
     ),
   )
 
-const unionTestFilesOf = (reports: readonly Record<string, Json>[]): Record<string, Json> =>
-  Object.fromEntries(reports.flatMap((report) => Object.entries(objectOf(fieldOf(report, 'testFiles')) ?? {})))
+const unionTestFilesOf = (reports: readonly Record<string, Json>[]): Record<string, Json> => {
+  const entries = reports.flatMap((report) => Object.entries(objectOf(fieldOf(report, 'testFiles')) ?? {}))
+  const keyTokens = textTokensOf(entries.map(([key]) => key))
+  const opaque = opaqueValuesOf(entries.map(([, value]) => value))
+  const kept = arrayOf(core.union_tests(listOf(entries.map(([key], token) => ({
+    $: 'TestEntry' as const,
+    key: tokenOfText(keyTokens, key),
+    value: token,
+  })))))
+  return Object.fromEntries(
+    kept.map((entry) => [textOf(keyTokens, entry.key), opaqueValueOf(opaque, entry.value)]),
+  )
+}
 
 const costsOf = (report: Record<string, Json>): Record<string, Json> =>
   Option.getOrElse(Option.fromUndefinedOr(objectOf(fieldOf(report, 'costs'))), (): Record<string, Json> => ({}))
@@ -64,27 +108,20 @@ const hasActualMs = (entry: Json): boolean =>
     () => false,
   )
 
-const preferMeasuredCost = (left: Json | undefined, right: Json): Json =>
-  Option.getOrElse(
-    Option.orElse(
-      Option.orElse(Option.filter(Option.fromUndefinedOr(left), hasActualMs), () =>
-        Option.filter(Option.fromUndefinedOr(right), hasActualMs)),
-      () =>
-        Option.fromUndefinedOr(left),
-    ),
-    () => right,
+const unionCostsOf = (reports: readonly Record<string, Json>[]): Record<string, Json> => {
+  const entries = reports.flatMap((report) => Object.entries(costsOf(report)))
+  const mutantTokens = textTokensOf(entries.map(([mutantId]) => mutantId))
+  const opaque = opaqueValuesOf(entries.map(([, entry]) => entry))
+  const kept = arrayOf(core.union_costs(listOf(entries.map(([mutantId, entry], token) => ({
+    $: 'CostEntry' as const,
+    mutant: tokenOfText(mutantTokens, mutantId),
+    measured: hasActualMs(entry),
+    value: token,
+  })))))
+  return Object.fromEntries(
+    kept.map((entry) => [textOf(mutantTokens, entry.mutant), opaqueValueOf(opaque, entry.value)]),
   )
-
-const unionCostsOf = (reports: readonly Record<string, Json>[]): Record<string, Json> =>
-  Object.fromEntries(
-    reports
-      .flatMap((report) => Object.entries(costsOf(report)))
-      .reduce<Map<string, Json>>(
-        (byMutantId, [mutantId, entry]) =>
-          byMutantId.set(mutantId, preferMeasuredCost(byMutantId.get(mutantId), entry)),
-        new Map<string, Json>(),
-      ),
-  )
+}
 
 const decodedReportOf = (text: string): Option.Option<Record<string, Json>> =>
   S.decodeOption(S.fromJsonString(S.Json))(text).pipe(Option.flatMap(objectOptionOf))
