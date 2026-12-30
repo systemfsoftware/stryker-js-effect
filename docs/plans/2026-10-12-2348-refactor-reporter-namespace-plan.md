@@ -62,7 +62,7 @@ execution: code
 - **D4. `ReporterPlanCommand` gains `stdout: S.Array(S.String)`.** `STDOUT_REPORTERS` goes; the roles come from the role schema.
 - **D5. Sarif gets `Reporter/sarif-report.cell.ts`** under a new span `stryker.report.sarif`. Whether a report arrived is a tagged variant, not an optional field (pack: schema-laws, `tagged-unions-over-state-by-presence.md`): `SarifReportCommand.reported` is `SarifReported { report, survivors } | SarifNotReported {}` (Q10), the read builds it with `Stream.runFold` seeded with `SarifNotReported` (Q9), and `sarifReport` dispatches with `Match.tag` to its outcomes, a new `SarifReportSuppressed` for `SarifNotReported`.
 - **D6. Files move with `git mv`**, keeping stems, so each property test keeps its stem. `render-clear-text-report.workflow.ts` moves too; U11 rewrites it in place.
-- **D7. The two moved services take path-derived keys** (Q12): `@systemfsoftware/stryker-js/Reporter/reporter.service/Reporter` and `.../Reporter/reporter-output.service/ReporterOutput`. Both are package-internal.
+- **D7. The two moved services take path-derived keys** (Q12): `@systemfsoftware/stryker-js/Reporter/reporter.service/ReporterService` and `.../Reporter/reporter-output.service/ReporterOutput`. Both are package-internal.
 - **D8. Changesets:** cli-contract `minor` for the added span, following #277's `rpc.typeQuery` precedent; stryker-js `patch`.
 
 ### Files (paths under `packages/stryker-js/`)

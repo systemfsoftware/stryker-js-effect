@@ -36,18 +36,7 @@ export default defineConfig([
     dts: tsgoDts,
     exports: sourceExports({ dtsExt: '.d.mts' }),
 
-    deps: {
-      alwaysBundle: [
-        '@std/jsonc',
-        '@systemfsoftware/stryker-framework-interface',
-        '@systemfsoftware/stryker-ignorer-interface',
-        '@systemfsoftware/stryker-js-cli-contract',
-        '@systemfsoftware/stryker-js-html-reporter',
-        '@systemfsoftware/stryker-js-instrumenter',
-        '@systemfsoftware/stryker-js-plugin-interface',
-        '@systemfsoftware/stryker-js-plugin-runtime',
-      ],
-    },
+    deps: { alwaysBundle: ['@std/jsonc'] },
   },
   {
     ...shared,

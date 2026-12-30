@@ -6,17 +6,17 @@
 
 // @public (undocumented)
 export namespace Checker {
-    export { CheckerAnsweredUnrequested, CheckerContractBroken, CheckerCrash, CheckerIgnoredWithoutRule, CheckerResourceService, CheckerSkippedRequested, checkGroupedCell };
+    export { CheckedPlansResult, CheckerAnsweredUnrequested, CheckerCellError, CheckerContractBroken, CheckerCrash, CheckerIgnoredWithoutRule, CheckerPlans, CheckerRequest, CheckerResourceService, CheckerSkippedRequested, checkGroupedCell };
 }
 
 // @public (undocumented)
 export namespace Configuration {
-    export { ConfigDocumentSchema, ConfigError, ConfigFileInvalidError, ConfigFileNotFoundError, ConfigFileUnreadableError, ConfigFileUnsupportedError, ConfigInvocation, ExtendsRefusalReason, ExtendsStepDecision, ExtendsStepDocument, ExtendsStepDocumentSchema, ExtendsStepDone, ExtendsStepRead, ExtendsStepRefused, ExtendsStepResolve, ExtendsStepState, ExtendsStepStateSchema, FileMatcher, Immutable, ImmutablePrimitive, ImportedModuleSchema, MergeCommand, MergeResult, Primitive, ReadConfigCommand, ValidationSchemaDocument, createDefaultOptions, decideExtendsStep, defaultOptions, describeErrors, extendsPropertySchema, forkCoreSchema, forkOptionsSchema, importModule, initialExtendsStepState, loadConfigCell, mergeConfigs, readConfig, survivorsPriorReport, validateOptions };
+    export { ConfigDocumentReadError, ConfigDocumentSchema, ConfigEnvSchema, ConfigError, ConfigFileInvalidError, ConfigFileNotFoundError, ConfigFileUnreadableError, ConfigFileUnsupportedError, ConfigFromDefaults, ConfigFromFile, ConfigInvocation, ExtendsRefusalReason, ExtendsStepCommand, ExtendsStepDecision, ExtendsStepDecisionTypeId, ExtendsStepDocument, ExtendsStepDocumentSchema, ExtendsStepDone, ExtendsStepRead, ExtendsStepRefused, ExtendsStepResolve, ExtendsStepState, ExtendsStepStateSchema, FileMatcher, Immutable, ImmutablePrimitive, ImportedModuleSchema, LoadConfigDecisionTypeId, MergeCommand, MergeResult, Primitive, ReadConfigCommand, ValidationSchemaDocument, createDefaultOptions, decideExtendsStep, defaultOptions, describeErrors, extendsPropertySchema, forkCoreSchema, forkOptionsSchema, importModule, initialExtendsStepState, loadConfigCell, mergeConfigs, readConfig, survivorsPriorReport, validateOptions };
 }
 
 // @public (undocumented)
 export namespace Engine {
-    export { DryRunDone, EnginePorts, IdGenerator, IdGeneratorShape, IncrementalReportSchema, InstrumentDone, MutationTestDone, PlanChannel, PlanRequestInput, PlanShardsRefused, PlanShardsRequest, PrepareDone, PrepareExecutorArgs, Project, ProjectFile, RunEnvironment, RunEnvironmentShape, RunStageServices, SandboxHandle, StageError, StageServices, StrykerError, StrykerRun, TestCoverage, WiredRunLayer, mutationTestCell, nodePlatformLayer, planRequest, strykerCell };
+    export { BuiltinReporter, CheckerBusyReading, CheckerBusyReadingSchema, ContentPair, DryRunCoverage, DryRunCoverageSchema, DryRunDone, EmptyDirectory, EmptyDirectoryShape, EnginePorts, HostServices, IdGenerator, IdGeneratorShape, InPlaceTarget, IncrementalReport, IncrementalReportSchema, InstrumentDone, MergedCatalog, MergedCatalogSchema, MutationReporting, MutationReportingInput, MutationReportingService, MutationTestDone, MutatorSelectionDecoded, MutatorSelectionTypeId, NodeHost, NodeHostShape, OutputChannel, PathPair, PhaseClock, PhaseClockShape, PlanChannel, PlanRequestInput, PlanShardsRefused, PlanShardsRequest, PrepareDone, PrepareExecutorArgs, Project, ProjectFile, ProjectFiles, ProjectFilesShape, ReporterOutput, ReporterOutputShape, ReporterService, ReporterServices, ReporterShape, RunEnvironment, RunEnvironmentShape, RunStageServices, SandboxHandle, SandboxTarget, TypeId as SandboxTypeId, StageError, StageErrorTypeId, StageServices, StrykerError, StrykerRun, TestBasis, TestCoverage, TimeoutEvidence, TimeoutEvidenceSchema, WiredRunLayer, WorkerReports, WorkerReportsShape, mutationTestCell, nodePlatformLayer, planRequest, strykerCell };
 }
 
 // @public (undocumented)
@@ -26,7 +26,7 @@ export namespace GitDiff {
 
 // @public (undocumented)
 export namespace GitDiffSchema {
-    export { ChangedSince, DiffHunk, DiffScopeCommand, DiffScopeDecision, DiffScoped, FullScope, GitCommandFailed, GitDiffError, GitDiffResult, GitRefUnresolved, PlannedDiff, StageInput, WholeProject };
+    export { ChangedSince, DiffHunk, DiffScopeCommand, DiffScopeDecision, DiffScopeTypeId, DiffScoped, FullScope, GitCommandFailed, GitDiffError, GitDiffResult, GitRefUnresolved, PlannedDiff, StageInput, WholeProject };
 }
 
 // @public (undocumented)
@@ -36,17 +36,17 @@ export namespace ImportClosure {
 
 // @public (undocumented)
 export namespace Mcp {
-    export { McpServerOptions, MutantDetail, MutantUnusable, RerunMutantFailure, ShowMutantFailure, mcpServerLayer, mcpToolkit };
+    export { FeedbackUnusable, McpServerOptions, MutantDetail, MutantUnusable, RerunMutantFailure, RerunUnusable, ShowMutantFailure, mcpServerLayer, mcpToolkit };
 }
 
 // @public (undocumented)
 export namespace Plugin {
-    export { AnyPluginDescriptor, AnyWorkerPluginDescriptor, AnyWorkerPluginSource, EvaluatorPluginDescriptor, EvaluatorPluginSource, Framework, Ignorer, LoadedPlugins, Node, PluginDescriptor, PluginDescriptorOf, PluginKind, PluginSource, PooledTestRunner, PooledTestRunnerError, REPORTER_EVENT_BATCH_BOUND, ReporterStage, ReporterWorkerClient, SpawnReporterWorkerParams, TestRunnerBuildContext, WorkerPluginDescriptor, WorkerPluginSource, buildTestRunner, isCommandRunner, isVmRunner, makeChildProcessTestRunner, reporterWorkerFactory, spawnReporterWorker, testRunnerConfigOf, vmRunnerPluginUrl, vmTestRunnerConfig };
+    export { AnyPluginDescriptor, AnyWorkerPluginDescriptor, AnyWorkerPluginSource, ChildProcessTestRunnerParams, EvaluatorPluginDescriptor, EvaluatorPluginSource, Framework$1 as Framework, FrameworkClaimant, Ignorer$1 as Ignorer, LoadedMutatorProvider, LoadedPlugins, Node, PluginDescriptor, PluginDescriptorOf, PluginKind, PluginSource, PooledTestRunner, PooledTestRunnerError, TypeId$1 as PooledTestRunnerTypeId, REPORTER_EVENT_BATCH_BOUND, ReporterStage, ReporterStageTypeId, ReporterWorkerClient, SpawnReporterWorkerParams, TestRunnerBuildContext, WorkerPluginDescriptor, WorkerPluginSource, buildTestRunner, isCommandRunner, isVmRunner, makeChildProcessTestRunner, reporterWorkerFactory, spawnReporterWorker, testRunnerConfigOf, vmRunnerName, vmRunnerPluginUrl, vmTestRunnerConfig };
 }
 
 // @public (undocumented)
 export namespace RunEvent {
-    export { MetricsResultFromReport, ResolvedMode, ResolvedModeInput, RunEventDrain, RunEventStream, RunEvents, RunIdentity, RunIdentityShape, VerdictEnvelope, buildVerdictEnvelope, makeRunEventStream, metricsResultFromFiles, staticVerdictOf };
+    export { FramedDrain, MetricsResultFromReport, ResolvedMode, ResolvedModeInput, RunEventDrain, RunEventDrainShape, RunEventStream, RunEvents, RunIdentity, RunIdentityShape, VerdictEnvelope, buildVerdictEnvelope, makeRunEventStream, metricsResultFromFiles, staticVerdictOf };
 }
 
 // @public (undocumented)
@@ -56,12 +56,12 @@ export namespace Serve {
 
 // @public (undocumented)
 export namespace SourceParser {
-    export { ParsedSource, SourceParser, SourceParserShape };
+    export { ParsedSource, ScriptLanguage, ScriptLanguageSchema, SourceParser, SourceParserShape };
 }
 
 // @public (undocumented)
 export namespace Worker {
-    export { ChildProcessCrashedError, ClassifyWorkerExitCommand, ClassifyWorkerExitDecision, OutOfMemoryError, SpawnedSocketWorker, WorkerBootError, WorkerBootTimeoutError, WorkerClientParams, WorkerExit, WorkerLauncher, WorkerLauncherShape, WorkerSpawnParams, classifyWorkerExit, layerWorkerProtocol, make as makeSpawnedSocketWorker, makeWorkerClient };
+    export { ChildProcessCrashedError, ClassifyWorkerExitCommand, ClassifyWorkerExitDecision, OutOfMemoryError, SpawnedSocketWorker, TypeId$2 as SpawnedSocketWorkerTypeId, WorkerBootError, WorkerBootTimeoutError, WorkerClientParams, WorkerCrashed, WorkerExit, WorkerExitTypeId, WorkerLauncher, WorkerLauncherShape, WorkerOutOfMemory, WorkerSpawnParams, classifyWorkerExit, layerWorkerProtocol, make as makeSpawnedSocketWorker, makeWorkerClient };
 }
 
 // (No @packageDocumentation comment for this package)

@@ -44,6 +44,12 @@ export type ExtendsStepState = typeof ExtendsStepStateSchema.Type
 
 export type ExtendsRefusalReason = 'cycle' | 'non-string-extends'
 
+export const ExtendsStepDecisionTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/ExtendsStepDecision')
+export type ExtendsStepDecisionTypeId = typeof ExtendsStepDecisionTypeId
+
+export const LoadConfigDecisionTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/LoadConfigDecision')
+export type LoadConfigDecisionTypeId = typeof LoadConfigDecisionTypeId
+
 export const mutantIds = S.String.pipe(
   S.Array,
   S.annotate({

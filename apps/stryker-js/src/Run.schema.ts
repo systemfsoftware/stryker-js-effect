@@ -2,15 +2,18 @@ import type { Plugin } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Match from 'effect/Match'
 import * as S from 'effect/Schema'
 
-const TypeId = '~stryker/mutation-run/StageError' as const
+export type StageErrorTypeId = '~stryker/mutation-run/StageError'
+export const StageErrorTypeId: StageErrorTypeId = '~stryker/mutation-run/StageError'
 
-export class StageError extends S.TaggedError<StageError, { readonly brand: unique symbol }>(TypeId)('StageError', {
-  stage: S.Literals(['prepare', 'instrument', 'dryRun', 'dryRunNoTests', 'mutationTest']),
-  reason: S.String,
-  cause: S.optional(S.Defect()),
-  command: S.optional(S.String),
-}) {
-  readonly [TypeId] = TypeId
+export class StageError
+  extends S.TaggedError<StageError, { readonly brand: unique symbol }>(StageErrorTypeId)('StageError', {
+    stage: S.Literals(['prepare', 'instrument', 'dryRun', 'dryRunNoTests', 'mutationTest']),
+    reason: S.String,
+    cause: S.optional(S.Defect()),
+    command: S.optional(S.String),
+  })
+{
+  readonly [StageErrorTypeId] = StageErrorTypeId
 
   get exitClass(): Plugin.ExitClass {
     return STAGE_PRESENTATION[this.stage].exitClass
