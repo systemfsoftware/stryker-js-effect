@@ -130,8 +130,12 @@ const priorChoiceOf = (
     runInputsDigest,
     force,
   })
+  const prior = outcome.priorIndex === undefined ? undefined : kept[outcome.priorIndex]
+  if (outcome.priorIndex !== undefined && prior === undefined) {
+    throw new Error(`Reuse core selected prior index ${outcome.priorIndex} outside ${kept.length} candidates`)
+  }
   return {
-    prior: outcome.priorIndex === undefined ? Option.none() : Option.fromUndefinedOr(kept[outcome.priorIndex]),
+    prior: Option.fromUndefinedOr(prior),
     decision: decisionOfOutcome(outcome.decision),
   }
 }
