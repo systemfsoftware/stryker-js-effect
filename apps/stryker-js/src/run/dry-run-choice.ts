@@ -84,7 +84,9 @@ export const testClosureDigestOf = Effect.fnUntraced(function*(
   observedModules: Readonly<Record<string, readonly string[]>> | undefined,
 ) {
   const digest = yield* Digest.Digest
-  const debugClosure = target.project.testFiles.some((file) => file.endsWith('/test/killing.test.mjs'))
+  const debugClosure = target.project.testFiles.some((file) =>
+    file === 'test/killing.test.mjs' || file.endsWith('/test/killing.test.mjs')
+  )
   const analysis = yield* analyzeImportClosure({
     rootDir,
     projectFiles: Arr.dedupe([...target.project.files.keys(), ...target.project.testFiles]),
