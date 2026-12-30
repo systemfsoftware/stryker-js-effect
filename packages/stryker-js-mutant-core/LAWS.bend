@@ -1,15 +1,7 @@
 # What holds for mutant test planning, the covering test order, checked plan partition,
 # settlement conservation and ignored-reason counting.
-# Gemini Auto drafts 20261230T121945Z-4aa945ac (all laws), 20261230T122722Z-22a3e9e2 (replacement
-# for settlements_checked_ignored_preserves_reason after the first draft called
-# entry_status_reason_occurrences with an id argument the stub helper does not take), and
-# 20261230T125332Z-fbf402bd (Round 2 narrow verdict replacing the three kernel-falsified laws
-# plan_open_no_static_map_whole_suite_no_filter, plan_open_per_test_no_coverage_run and
-# partition_checked_plans_passed_binding), frozen with syntax-only normalization: Bool constructor
-# spelling True{}/False{}, Nat count guards in proposition form {count != 0n : Nat} / {count == 0n : Nat},
-# and the verdict's `{i < count : Bool}` in-bounds guards written as {Nat.is_lt(i, count) == True{} : Bool}
-# (the in-bounds guard on law 1 was added per the verdict's own note; the kernel confirmed the printed
-# law 1 was still false on out-of-bounds default mutants).
+# Frozen with syntax-only normalization: guarded implications, Bool constructors
+# True{}/False{}, and Nat count guards in proposition form {count != 0n : Nat} / {count == 0n : Nat}.
 
 import Base
 import ./Core.bend as Core
