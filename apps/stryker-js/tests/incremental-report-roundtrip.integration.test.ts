@@ -160,6 +160,41 @@ const runToCompletionRecordingContents = (
       .pipe(Effect.provide(layer), Effect.scoped, Effect.orDie)
   }).pipe(Effect.orDie, Effect.provide(filePorts))
 
+const closureDigestOf = (text: string): string => {
+  const report = S.decodeOption(
+    S.fromJsonString(S.Struct({ dryRunCoverage: S.Struct({ testClosureDigest: S.String }) })),
+  )(text)
+  return Option.match(report, {
+    onNone: () => 'no closure digest',
+    onSome: (decoded) => decoded.dryRunCoverage.testClosureDigest,
+  })
+}
+
+/** Runs twice, putting back in between the temporary file a kill would have stranded just before the first run's rename. */
+const rerunAfterStrandedWrite = (root: string, command: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const target = path.join(root, 'reports', 'main.json')
+    const ops: RecordedFsOp[] = []
+    yield* runToCompletionRecordingWrites(root, command, ops)
+    const besideReport = yield* fs.readDirectory(path.dirname(target))
+    const before = closureDigestOf(yield* fs.readFileString(target))
+    const stranded = renamesTo(ops, target).map((op) => op.path)
+    yield* Effect.forEach(stranded, (file) =>
+      Effect.andThen(
+        fs.makeDirectory(path.dirname(file), { recursive: true }),
+        fs.writeFileString(file, ''),
+      ), { discard: true })
+    const after = closureDigestOf(yield* runToCompletion(root, command))
+    return {
+      strandedAny: stranded.length > 0,
+      temporaries: besideReport.filter((name) => name.startsWith('main.json.')),
+      sameProject: before === after,
+      before,
+    }
+  }).pipe(Effect.orDie, Effect.provide(filePorts))
+
 interface RecordedMutant {
   readonly id: string
   readonly file: string
@@ -322,6 +357,28 @@ Feature('Reading the incremental report the engine writes')
         ),
         Then('the incremental report path is only ever produced by renaming a completed temporary file')(
           (s, expect) => expect(s.observed).toEqual({ directWrites: 0, renamed: true }),
+        ),
+      ),
+    )
+
+    scenario(
+      'A report write cut short by a kill does not count as a change to the project',
+      Gherkin.Do.pipe(
+        Given('a completed run, and a second run that finds the temporary file of an unfinished write')(
+          'observed',
+          () =>
+            Effect.gen(function*() {
+              const root = yield* writeFixture([['src/math.ts', SOURCE]])
+              return yield* Effect.ensuring(rerunAfterStrandedWrite(root, 'true'), removeFixture(root))
+            }).pipe(Effect.orDie, Effect.provide(filePorts)),
+        ),
+        Then('the completed run left no temporary behind, and the second run sees the same project')((s, expect) =>
+          expect(s.observed).toEqual({
+            strandedAny: true,
+            temporaries: [],
+            sameProject: true,
+            before: expect.stringMatching(/^[0-9a-f]{64}$/u),
+          })
         ),
       ),
     )

@@ -43,7 +43,12 @@ const STRYKER_OUTPUTS: ReadonlyArray<StrykerOutput> = [
   fixedOutput(REPRODUCERS_FILE),
 ]
 
-export const strykerOutputFilesOf = (options: OutputOptions): readonly string[] =>
-  STRYKER_OUTPUTS.map((output) => output.fileOf(options))
+/** `writeFileAtomic` renames its temporary file into place, so a run killed before the rename leaves the temporary behind. */
+const unfinishedWriteOf = (file: string): string => `${file}.*/*.tmp`
+
+export const strykerOutputFilesOf = (options: OutputOptions): readonly string[] => [
+  ...STRYKER_OUTPUTS.map((output) => output.fileOf(options)),
+  unfinishedWriteOf(options.incrementalFile),
+]
 
 export const strykerOutputSources: readonly string[] = STRYKER_OUTPUTS.map((output) => output.label)
