@@ -7793,7 +7793,7 @@ snapshots:
       '@systemfsoftware/stryker-js-plugin-interface': 19.0.0(effect@4.2.2)
       '@systemfsoftware/stryker-js-plugin-runtime': 9.0.0(effect@4.2.2)
       effect: 4.2.2
-      typescript: 7.1.2
+      typescript: 7.0.2
     transitivePeerDependencies:
       - '@opentelemetry/api'
       - '@opentelemetry/api-logs'
@@ -7819,7 +7819,7 @@ snapshots:
       '@systemfsoftware/stryker-js-plugin-interface': 19.0.0(effect@4.2.2)
       '@systemfsoftware/stryker-js-plugin-runtime': 9.0.0(effect@4.2.2)
       effect: 4.2.2
-      typescript: 7.1.2
+      typescript: 7.0.2
     transitivePeerDependencies:
       - '@opentelemetry/api'
       - '@opentelemetry/api-logs'
