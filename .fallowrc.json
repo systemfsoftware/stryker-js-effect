@@ -126,6 +126,7 @@
           "apps/stryker-js/src/modules/core.ts",
           "apps/stryker-js/src/mutant-cost-model.ts",
           "apps/stryker-js/src/mutant-cost.ts",
+          "apps/stryker-js/src/reuse-core.schema.ts",
           "apps/stryker-js/src/stryker-error.schema.ts",
           "apps/stryker-js/src/stryker-outputs.ts"
         ],
@@ -135,6 +136,7 @@
           "apps/stryker-js/src/IncrementalDiff.schema.ts",
           "apps/stryker-js/src/IncrementalReport.schema.ts",
           "apps/stryker-js/src/RunOutcomeCommand.schema.ts",
+          "apps/stryker-js/src/reuse-core.schema.ts",
           "apps/stryker-js/src/stryker-error.schema.ts"
         ]
       },
@@ -618,6 +620,15 @@
         ]
       },
       {
+        "name": "library/stryker-js-reuse-core",
+        "patterns": [
+          "packages/stryker-js-reuse-core/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-reuse-core/core.d.mts"
+        ]
+      },
+      {
         "name": "library/stryker-js-typescript-checker",
         "patterns": [
           "packages/stryker-js-typescript-checker/**"
@@ -829,7 +840,8 @@
         "from": "engine/core",
         "allow": [
           "contract/stryker-js-plugin-interface",
-          "contract/stryker-js-cli-contract"
+          "contract/stryker-js-cli-contract",
+          "library/stryker-js-reuse-core"
         ],
         "allowTypeOnly": [
           "library/stryker-js-sharding-core"
@@ -899,6 +911,7 @@
           "engine/files",
           "contract/stryker-js-cli-contract",
           "engine/configuration",
+          "library/stryker-js-reuse-core",
           "library/stryker-js-sharding-core"
         ],
         "allowTypeOnly": [
