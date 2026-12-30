@@ -7,8 +7,8 @@
     "min_soak_hours": 168,
     "min_clean_runs": 5,
     "min_workload_runs": 10,
-    "started_at": "2026-12-30T18:25:47.346Z",
-    "started_commit": "e8fa147a19a9ed10fdc7998539a5720705047858"
+    "started_at": "2026-12-30T18:48:27.246Z",
+    "started_commit": "6f1da9989bc3cc3ca8471c3efab651a70ef0f514"
   },
   "freeze": null,
   "declarations": [
@@ -1043,6 +1043,606 @@
       "kind": "def",
       "name": "union_tests",
       "text": "def union_tests(+entries: +List<TestEntry>) -> +List<TestEntry>:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "hasCostKey",
+      "text": "def hasCostKey(+keys: +List<Core.MutantEntry>, +query: Nat) -> Bool:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "hasCostEntry",
+      "text": "def hasCostEntry(+entries: +List<Core.CostEntry>, +query: Nat) -> Bool:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "hasCostMeasured",
+      "text": "def hasCostMeasured(+entries: +List<Core.CostEntry>, +query: Nat) -> Bool:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "orComm",
+      "text": "def orComm(+a: Bool, +b: Bool) -> {Bool.or(a, b) == Bool.or(b, a) : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "orAssoc",
+      "text": "def orAssoc(+a: Bool, +b: Bool, +c: Bool) -> {Bool.or(Bool.or(a, b), c) == Bool.or(a, Bool.or(b, c)) : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "orSelf",
+      "text": "def orSelf(+a: Bool, +b: Bool) -> {Bool.or(a, Bool.or(a, b)) == Bool.or(a, b) : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "positiveOrRest",
+      "text": "def positiveOrRest(+cond: Bool, +tail: Nat, +restHas: Bool, +guard: {Nat.is_gt(Core.mutant_count_add(cond, tail), 0n) == True{} : Bool}, ih: {Nat.is_gt(tail, 0n) == True{} : Bool} -> {restHas == True{} : Bool}) -> {Bool.or(cond, restHas) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "measuredPositiveHasMeasured",
+      "text": "def measuredPositiveHasMeasured(+entries: +List<Core.CostEntry>, +query: Nat, +guard: {Nat.is_gt(Core.cost_measured_count(entries, query), 0n) == True{} : Bool}) -> {hasCostMeasured(entries, query) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "measuredEntryPresenceStep",
+      "text": "def measuredEntryPresenceStep(+condEntry: Bool, +measured: Bool, +restMeasured: Bool, +restEntry: Bool, +guard: {Bool.or(Bool.and(condEntry, measured), restMeasured) == True{} : Bool}, ih: {restMeasured == True{} : Bool} -> {restEntry == True{} : Bool}) -> {Bool.or(condEntry, restEntry) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "hasMeasuredImpliesEntry",
+      "text": "def hasMeasuredImpliesEntry(+entries: +List<Core.CostEntry>, +query: Nat, +hMeasured: {hasCostMeasured(entries, query) == True{} : Bool}) -> {hasCostEntry(entries, query) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "hasKeyEntriesEq",
+      "text": "def hasKeyEntriesEq(+entries: +List<Core.CostEntry>, +query: Nat) -> {hasCostKey(Core.cost_key_entries(entries), query) == hasCostEntry(entries, query) : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "mutantUpdatePresenceStep",
+      "text": "def mutantUpdatePresenceStep(+same: Bool, +file: Nat, +mutant: Nat, +value: Nat, +f: Nat, +m: Nat, +v: Nat, +rest: +List<Core.MutantEntry>, +updatedRest: +List<Core.MutantEntry>, +query: Nat, +hs: {Bool.and(Nat.is_eq(f, file), Nat.is_eq(m, mutant)) == same : Bool}, +ih: {hasCostKey(updatedRest, query) == Bool.or(Nat.is_eq(file, query), hasCostKey(rest, query)) : Bool}) -> {hasCostKey(Core.mutant_update_here(same, file, mutant, value, f, m, v, rest, updatedRest), query) == Bool.or(Nat.is_eq(file, query), Bool.or(Nat.is_eq(f, query), hasCostKey(rest, query))) : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "mutantUpdatePresence",
+      "text": "def mutantUpdatePresence(+acc: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat, +value: Nat, +query: Nat) -> {hasCostKey(Core.mutant_update(acc, file, mutant, value), query) == Bool.or(Nat.is_eq(file, query), hasCostKey(acc, query)) : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "unionMutantsLoopPresence",
+      "text": "def unionMutantsLoopPresence(+entries: +List<Core.MutantEntry>, +acc: +List<Core.MutantEntry>, +query: Nat) -> {hasCostKey(Core.union_mutants_loop(entries, acc), query) == Bool.or(hasCostKey(entries, query), hasCostKey(acc, query)) : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "unionPresence",
+      "text": "def unionPresence(+entries: +List<Core.MutantEntry>, +query: Nat, +present: {hasCostKey(entries, query) == True{} : Bool}) -> {hasCostKey(Core.union_mutants(entries), query) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "chosenCost",
+      "text": "def chosenCost(+entries: +List<Core.CostEntry>, +query: Nat) -> Nat:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "mappedValueStep",
+      "text": "def mappedValueStep(+eq: Bool, +key: Nat, +rest: +List<Core.MutantEntry>, +entries: +List<Core.CostEntry>, +query: Nat, +hEq: {Nat.is_eq(key, query) == eq : Bool}, +guard: {Bool.or(eq, hasCostKey(rest, query)) == True{} : Bool}, ih: {hasCostKey(rest, query) == True{} : Bool} -> {Core.cost_value_of(Core.union_costs_map(rest, entries), query) == chosenCost(entries, query) : Nat}) -> {Core.cost_value_of(Core.union_costs_map(Core.MutantEntry{key, 0n, 0n} <> rest, entries), query) == chosenCost(entries, query) : Nat}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "mappedValueGo",
+      "text": "def mappedValueGo(+keys: +List<Core.MutantEntry>, +entries: +List<Core.CostEntry>, +query: Nat, +guard: {hasCostKey(keys, query) == True{} : Bool}) -> {Core.cost_value_of(Core.union_costs_map(keys, entries), query) == chosenCost(entries, query) : Nat}:"
+    },
+    {
+      "file": "ProofCost.bend",
+      "kind": "def",
+      "name": "proveUnionCostsPreservesMeasured",
+      "text": "def proveUnionCostsPreservesMeasured(entries: +List<Core.CostEntry>, mutant: Nat, guard: {Nat.is_gt(Core.cost_measured_count(entries, mutant), 0n) == True{} : Bool}) -> {Core.cost_value_of(Core.union_costs(entries), mutant) == Core.first_measured_value(entries, mutant) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "FalseType",
+      "text": "def FalseType(b: Bool) -> Type:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "noFalseTrue",
+      "text": "def noFalseTrue(e: {False{} == True{} : Bool}) -> Empty:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "natAddZeroRight",
+      "text": "def natAddZeroRight(+a: Nat) -> {Nat.add(a, 0n) == a : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "natAddSuccRight",
+      "text": "def natAddSuccRight(+a: Nat, +n: Nat) -> {Nat.add(a, 1n+n) == 1n+Nat.add(a, n) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "natAddAssoc",
+      "text": "def natAddAssoc(+a: Nat, +b: Nat, +c: Nat) -> {Nat.add(Nat.add(a, b), c) == Nat.add(a, Nat.add(b, c)) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "natAddComm",
+      "text": "def natAddComm(+a: Nat, +b: Nat) -> {Nat.add(a, b) == Nat.add(b, a) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "addIfAssoc",
+      "text": "def addIfAssoc(+cond: Bool, +base: Nat, +tail: Nat) -> {Nat.add(Core.add_if(cond, base), tail) == Nat.add(base, Nat.add(Core.add_if(cond, 0n), tail)) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "addCountZero",
+      "text": "def addCountZero(+cond: Bool, +base: Nat) -> {Core.add_count_if(cond, 0n, base) == base : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "mergedCountAddBase",
+      "text": "def mergedCountAddBase(+verdicts: +List<Core.MergedVerdict>, +project: Nat, +id: Nat, +base: Nat) -> {Core.merged_verdicts_count(verdicts, project, id, base) == Nat.add(base, Core.merged_verdicts_count(verdicts, project, id, 0n)) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "countIdsAddBase",
+      "text": "def countIdsAddBase(+verdicts: +List<Core.Verdict>, +id: Nat, +base: Nat) -> {Core.count_verdict_ids(verdicts, id, base) == Nat.add(base, Core.count_verdict_ids(verdicts, id, 0n)) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "acceptedStepArithmetic",
+      "text": "def acceptedStepArithmetic(+p: Bool, +v: Bool, +base: Nat, +c: Nat, +accCount: Nat) -> {Nat.add(Core.add_count_if(p, c, base), Nat.add(Core.add_if(Bool.and(p, v), 0n), accCount)) == Nat.add(Core.add_count_if(p, Nat.add(Core.add_if(v, 0n), c), base), accCount) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "acceptedListCount",
+      "text": "def acceptedListCount(+verdicts: +List<Core.Verdict>, +project: Nat, +acc: +List<Core.MergedVerdict>, +queryProject: Nat, +queryId: Nat, +base: Nat) -> {Core.merged_verdicts_count(Core.accepted_verdicts_list(verdicts, project, acc), queryProject, queryId, base) == Nat.add(Core.add_count_if(Nat.is_eq(project, queryProject), Core.count_verdict_ids(verdicts, queryId, 0n), base), Core.merged_verdicts_count(acc, queryProject, queryId, 0n)) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "natAddSwap",
+      "text": "def natAddSwap(+a: Nat, +m: Nat, +b: Nat) -> {Nat.add(a, Nat.add(m, b)) == Nat.add(Nat.add(m, a), b) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "countReverseGo",
+      "text": "def countReverseGo(+xs: +List<Core.MergedVerdict>, +acc: +List<Core.MergedVerdict>, +project: Nat, +id: Nat) -> {Core.merged_verdicts_count(List.reverse.go(&2, Core.MergedVerdict, xs, acc), project, id, 0n) == Nat.add(Core.merged_verdicts_count(xs, project, id, 0n), Core.merged_verdicts_count(acc, project, id, 0n)) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "mergedCountReverseZero",
+      "text": "def mergedCountReverseZero(+xs: +List<Core.MergedVerdict>, +project: Nat, +id: Nat) -> {Core.merged_verdicts_count(List.reverse(&2, Core.MergedVerdict, xs), project, id, 0n) == Core.merged_verdicts_count(xs, project, id, 0n) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "mergedCountReverse",
+      "text": "def mergedCountReverse(+xs: +List<Core.MergedVerdict>, +project: Nat, +id: Nat, +base: Nat) -> {Core.merged_verdicts_count(List.reverse(&2, Core.MergedVerdict, xs), project, id, base) == Core.merged_verdicts_count(xs, project, id, base) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "addCountCommute",
+      "text": "def addCountCommute(+cond: Bool, +k: Nat, +base: Nat, +accCount: Nat) -> {Nat.add(Core.add_count_if(cond, k, base), accCount) == Core.add_count_if(cond, k, Nat.add(base, accCount)) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "acceptedReportsCount",
+      "text": "def acceptedReportsCount(+reports: +List<Core.ReportedProject>, +acc: +List<Core.MergedVerdict>, +queryProject: Nat, +queryId: Nat, +base: Nat) -> {Core.merged_verdicts_count(Core.accepted_verdicts(reports, acc), queryProject, queryId, base) == Core.reported_project_count_loop(reports, queryProject, queryId, Core.merged_verdicts_count(acc, queryProject, queryId, base)) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "acceptedVerdictsCount",
+      "text": "def acceptedVerdictsCount(+reports: +List<Core.ReportedProject>, +project: Nat, +id: Nat) -> {Core.merged_verdicts_count(Core.accepted_verdicts(reports, Nil{}), project, id, 0n) == Core.reported_project_count(reports, project, id) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "mergeByFlagsCount",
+      "text": "def mergeByFlagsCount(+overlap: Bool, +gap: Bool, +shards: +List<Core.PlannedShard>, +reports: +List<Core.ReportedProject>, +project: Nat, +id: Nat, accepted: {Core.merge_accepted(Core.merge_by_flags(overlap, gap, shards, reports)) == True{} : Bool}) -> {Core.merged_count(Core.merge_by_flags(overlap, gap, shards, reports), project, id) == Core.reported_project_count(reports, project, id) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "proveMergeReportsAcceptsExactPartition",
+      "text": "def proveMergeReportsAcceptsExactPartition(shards: +List<Core.PlannedShard>, reports: +List<Core.ReportedProject>, project: Nat, id: Nat, accepted: {Core.merge_accepted(Core.merge_reports(shards, reports)) == True{} : Bool}) -> {Core.merged_count(Core.merge_reports(shards, reports), project, id) == Core.reported_project_count(reports, project, id) : Nat}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "mergeStrictRefused",
+      "text": "def mergeStrictRefused(+overlap: Bool, +gap: Bool, +shards: +List<Core.PlannedShard>, +reports: +List<Core.ReportedProject>) -> {Core.merge_accepted(Core.merge_strict_by_flags(overlap, gap, True{}, shards, reports)) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofMerge.bend",
+      "kind": "def",
+      "name": "proveMergeReportsRefusesInvented",
+      "text": "def proveMergeReportsRefusesInvented(shards: +List<Core.PlannedShard>, reports: +List<Core.ReportedProject>, project: Nat, id: Nat, invented: {Core.has_invented(shards, reports) == True{} : Bool}) -> {Core.merge_accepted(Core.merge_reports_strict(shards, reports)) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "FalseType",
+      "text": "def FalseType(b: Bool) -> Type:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "noFalseTrue",
+      "text": "def noFalseTrue(e: {False{} == True{} : Bool}) -> Empty:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "natEqTrue",
+      "text": "def natEqTrue(+a: Nat, +b: Nat, +h: {Nat.is_eq(a, b) == True{} : Bool}) -> {a == b : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "natEqRefl",
+      "text": "def natEqRefl(+a: Nat) -> {Nat.is_eq(a, a) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "natEqTrueOfEq",
+      "text": "def natEqTrueOfEq(+a: Nat, +b: Nat, +e: {a == b : Nat}) -> {Nat.is_eq(a, b) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "andTrueLeft",
+      "text": "def andTrueLeft(+a: Bool, +b: Bool, +h: {Bool.and(a, b) == True{} : Bool}) -> {a == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "andTrueRight",
+      "text": "def andTrueRight(+a: Bool, +b: Bool, +h: {Bool.and(a, b) == True{} : Bool}) -> {b == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "andTrueBoth",
+      "text": "def andTrueBoth(+a: Bool, +b: Bool, +ha: {a == True{} : Bool}, +hb: {b == True{} : Bool}) -> {Bool.and(a, b) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "pickSameIdem",
+      "text": "def pickSameIdem(+q: Bool, +outer: Nat, +inner: Nat, +fallback: Nat) -> {Core.pick_value(q, outer, Core.pick_value(q, inner, fallback)) == Core.pick_value(q, outer, fallback) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "pickSwapMutantGo",
+      "text": "def pickSwapMutantGo(+kq: Bool, +q: Bool, +ef: Nat, +em: Nat, +uf: Nat, +um: Nat, +qf: Nat, +qm: Nat, +v: Nat, +value: Nat, +fallback: Nat, +hs: {Bool.and(Nat.is_eq(ef, uf), Nat.is_eq(em, um)) == False{} : Bool}, +hkq: {Bool.and(Nat.is_eq(ef, qf), Nat.is_eq(em, qm)) == kq : Bool}, +hq: {Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)) == q : Bool}) -> {Core.pick_value(kq, v, Core.pick_value(q, value, fallback)) == Core.pick_value(q, value, Core.pick_value(kq, v, fallback)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "pickSwapMutant",
+      "text": "def pickSwapMutant(+ef: Nat, +em: Nat, +uf: Nat, +um: Nat, +qf: Nat, +qm: Nat, +v: Nat, +value: Nat, +fallback: Nat, +hs: {Bool.and(Nat.is_eq(ef, uf), Nat.is_eq(em, um)) == False{} : Bool}) -> {Core.pick_value(Bool.and(Nat.is_eq(ef, qf), Nat.is_eq(em, qm)), v, Core.pick_value(Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)), value, fallback)) == Core.pick_value(Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)), value, Core.pick_value(Bool.and(Nat.is_eq(ef, qf), Nat.is_eq(em, qm)), v, fallback)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "mutantQueryEqFromEntry",
+      "text": "def mutantQueryEqFromEntry(+ef: Nat, +em: Nat, +uf: Nat, +um: Nat, +qf: Nat, +qm: Nat, +h: {Bool.and(Nat.is_eq(ef, uf), Nat.is_eq(em, um)) == True{} : Bool}) -> {Bool.and(Nat.is_eq(ef, qf), Nat.is_eq(em, qm)) == Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)) : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "mutantUpdateValueStep",
+      "text": "def mutantUpdateValueStep(+same: Bool, +ef: Nat, +em: Nat, +v: Nat, +rest: +List<Core.MutantEntry>, +uf: Nat, +um: Nat, +value: Nat, +qf: Nat, +qm: Nat, +hs: {Bool.and(Nat.is_eq(ef, uf), Nat.is_eq(em, um)) == same : Bool}, +ih: {Core.mutant_value_of(Core.mutant_update(rest, uf, um, value), qf, qm) == Core.pick_value(Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)), value, Core.mutant_value_of(rest, qf, qm)) : Nat}) -> {Core.mutant_value_of(Core.mutant_update_here(same, uf, um, value, ef, em, v, rest, Core.mutant_update(rest, uf, um, value)), qf, qm) == Core.pick_value(Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)), value, Core.pick_value(Bool.and(Nat.is_eq(ef, qf), Nat.is_eq(em, qm)), v, Core.mutant_value_of(rest, qf, qm))) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "mutantUpdateValue",
+      "text": "def mutantUpdateValue(+occ: +List<Core.MutantEntry>, +uf: Nat, +um: Nat, +value: Nat, +qf: Nat, +qm: Nat) -> {Core.mutant_value_of(Core.mutant_update(occ, uf, um, value), qf, qm) == Core.pick_value(Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)), value, Core.mutant_value_of(occ, qf, qm)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "pickIsChoose",
+      "text": "def pickIsChoose(+c: Bool, +a: Nat, +b: Nat) -> {Core.pick_value(c, a, b) == Core.choose_nat(c, a, b) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "lastMutantFrom",
+      "text": "def lastMutantFrom(+entries: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat, +fallback: Nat) -> Nat:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "lastMutantFromIsLoop",
+      "text": "def lastMutantFromIsLoop(+entries: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat, +fallback: Nat) -> {Core.last_mutant_loop(entries, file, mutant, fallback) == lastMutantFrom(entries, file, mutant, fallback) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "unionMutantsValueLoop",
+      "text": "def unionMutantsValueLoop(+entries: +List<Core.MutantEntry>, +acc: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat) -> {Core.mutant_value_of(Core.union_mutants_loop(entries, acc), file, mutant) == lastMutantFrom(entries, file, mutant, Core.mutant_value_of(acc, file, mutant)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "proveUnionMutantsKeepsLastValue",
+      "text": "def proveUnionMutantsKeepsLastValue(entries: +List<Core.MutantEntry>, file: Nat, mutant: Nat) -> {Core.mutant_value_of(Core.union_mutants(entries), file, mutant) == Core.last_mutant_value(entries, file, mutant) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "ensureOne",
+      "text": "def ensureOne(+n: Nat) -> Nat:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "updatedCount",
+      "text": "def updatedCount(+cond: Bool, +n: Nat) -> Nat:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "chooseOne",
+      "text": "def chooseOne(+b: Bool) -> Nat:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "countAfterReplaceSame",
+      "text": "def countAfterReplaceSame(+q: Bool, +kq: Bool, +restCount: Nat, +h: {kq == q : Bool}) -> {Core.mutant_count_add(q, restCount) == updatedCount(q, Core.mutant_count_add(kq, restCount)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "countAfterUpdateFalse",
+      "text": "def countAfterUpdateFalse(+kq: Bool, +q: Bool, +restCount: Nat, +ef: Nat, +em: Nat, +uf: Nat, +um: Nat, +qf: Nat, +qm: Nat, +hs: {Bool.and(Nat.is_eq(ef, uf), Nat.is_eq(em, um)) == False{} : Bool}, +hkq: {Bool.and(Nat.is_eq(ef, qf), Nat.is_eq(em, qm)) == kq : Bool}, +hq: {Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)) == q : Bool}) -> {Core.mutant_count_add(kq, updatedCount(q, restCount)) == updatedCount(q, Core.mutant_count_add(kq, restCount)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "countAddZero",
+      "text": "def countAddZero(+cond: Bool) -> {Core.mutant_count_add(cond, 0n) == chooseOne(cond) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "updatedCountChoose",
+      "text": "def updatedCountChoose(+q: Bool, +p: Bool) -> {updatedCount(q, chooseOne(p)) == chooseOne(Bool.or(q, p)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "mutantUpdateCountStep",
+      "text": "def mutantUpdateCountStep(+same: Bool, +ef: Nat, +em: Nat, +ev: Nat, +rest: +List<Core.MutantEntry>, +uf: Nat, +um: Nat, +value: Nat, +qf: Nat, +qm: Nat, +hs: {Bool.and(Nat.is_eq(ef, uf), Nat.is_eq(em, um)) == same : Bool}, +ih: {Core.mutant_entry_count(Core.mutant_update(rest, uf, um, value), qf, qm) == updatedCount(Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)), Core.mutant_entry_count(rest, qf, qm)) : Nat}) -> {Core.mutant_entry_count(Core.mutant_update_here(same, uf, um, value, ef, em, ev, rest, Core.mutant_update(rest, uf, um, value)), qf, qm) == updatedCount(Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)), Core.mutant_entry_count(Core.MutantEntry{ef, em, ev} <> rest, qf, qm)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "mutantUpdateCount",
+      "text": "def mutantUpdateCount(+occ: +List<Core.MutantEntry>, +uf: Nat, +um: Nat, +value: Nat, +qf: Nat, +qm: Nat) -> {Core.mutant_entry_count(Core.mutant_update(occ, uf, um, value), qf, qm) == updatedCount(Bool.and(Nat.is_eq(uf, qf), Nat.is_eq(um, qm)), Core.mutant_entry_count(occ, qf, qm)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "orTrueRight",
+      "text": "def orTrueRight(+a: Bool) -> {Bool.or(a, True{}) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "hasMutantFrom",
+      "text": "def hasMutantFrom(+entries: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat, +present: Bool) -> Bool:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "hasFromTrue",
+      "text": "def hasFromTrue(+entries: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat) -> {hasMutantFrom(entries, file, mutant, True{}) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "countPositiveFrom",
+      "text": "def countPositiveFrom(+cond: Bool, +rest: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat, guard: {Nat.is_gt(Core.mutant_count_add(cond, Core.mutant_entry_count(rest, file, mutant)), 0n) == True{} : Bool}, ih: {Nat.is_gt(Core.mutant_entry_count(rest, file, mutant), 0n) == True{} : Bool} -> {hasMutantFrom(rest, file, mutant, False{}) == True{} : Bool}) -> {hasMutantFrom(rest, file, mutant, Bool.or(cond, False{})) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "countPositiveImpliesHas",
+      "text": "def countPositiveImpliesHas(+entries: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat, guard: {Nat.is_gt(Core.mutant_entry_count(entries, file, mutant), 0n) == True{} : Bool}) -> {hasMutantFrom(entries, file, mutant, False{}) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "unionMutantsCountLoop",
+      "text": "def unionMutantsCountLoop(+entries: +List<Core.MutantEntry>, +acc: +List<Core.MutantEntry>, +file: Nat, +mutant: Nat, +present: Bool, +hAcc: {Core.mutant_entry_count(acc, file, mutant) == chooseOne(present) : Nat}) -> {Core.mutant_entry_count(Core.union_mutants_loop(entries, acc), file, mutant) == chooseOne(hasMutantFrom(entries, file, mutant, present)) : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "proveUnionMutantsConservesKeys",
+      "text": "def proveUnionMutantsConservesKeys(entries: +List<Core.MutantEntry>, file: Nat, mutant: Nat, guard: {Nat.is_gt(Core.mutant_entry_count(entries, file, mutant), 0n) == True{} : Bool}) -> {Core.mutant_entry_count(Core.union_mutants(entries), file, mutant) == 1n : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "addOneEqOneZero",
+      "text": "def addOneEqOneZero(+n: Nat, +e: {Nat.add(1n, n) == 1n : Nat}) -> {n == 0n : Nat}:"
+    },
+    {
+      "file": "ProofMutant.bend",
+      "kind": "def",
+      "name": "addOneNotZero",
+      "text": "def addOneNotZero(+n: Nat, +e: {Nat.add(1n, n) == 0n : Nat}) -> Empty:"
+    },
+    {
+      "file": "ProofPlan.bend",
+      "kind": "def",
+      "name": "placedMutantsCount",
+      "text": "def placedMutantsCount(+mutants: +List<Core.Mutant>, +project: Nat, +id: Nat, +acc: Nat) -> {Core.placed_mutant_count(Core.place_mutants(mutants), project, id, acc) == Core.mutant_dep_count(mutants, project, id, acc) : Nat}:"
+    },
+    {
+      "file": "ProofPlan.bend",
+      "kind": "def",
+      "name": "shardPlacedCountMake",
+      "text": "def shardPlacedCountMake(+groups: +List<Core.PlannedGroup>, +count: Nat, +project: Nat, +id: Nat, +acc: Nat) -> {Core.shard_placed_count(Core.make_shards(groups, count), project, id, acc) == Core.group_planned_count(groups, project, id, acc) : Nat}:"
+    },
+    {
+      "file": "ProofPlan.bend",
+      "kind": "def",
+      "name": "provePlanConserves",
+      "text": "def provePlanConserves(request: Core.PlanRequest, project: Nat, id: Nat) -> {Core.placed_count(Core.plan_shards(request), project, id) == Core.planned_count(request, project, id) : Nat}:"
+    },
+    {
+      "file": "ProofPlan.bend",
+      "kind": "def",
+      "name": "mergeGapRefused",
+      "text": "def mergeGapRefused(+overlap: Bool, +shards: +List<Core.PlannedShard>, +reports: +List<Core.ReportedProject>) -> {Core.merge_accepted(Core.merge_by_flags(overlap, True{}, shards, reports)) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofPlan.bend",
+      "kind": "def",
+      "name": "proveMergeRefusesGap",
+      "text": "def proveMergeRefusesGap(shards: +List<Core.PlannedShard>, reports: +List<Core.ReportedProject>, shard: Nat, project: Nat, id: Nat, gapTrue: {Core.has_gap(shards, reports) == True{} : Bool}) -> {Core.merge_accepted(Core.merge_reports(shards, reports)) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofPlan.bend",
+      "kind": "def",
+      "name": "proveMergeRefusesOverlap",
+      "text": "def proveMergeRefusesOverlap(shards: +List<Core.PlannedShard>, reports: +List<Core.ReportedProject>, project: Nat, id: Nat, overlapTrue: {Core.has_overlap(shards, reports) == True{} : Bool}) -> {Core.merge_accepted(Core.merge_reports(shards, reports)) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "FalseType",
+      "text": "def FalseType(b: Bool) -> Type:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "noFalseTrue",
+      "text": "def noFalseTrue(e: {False{} == True{} : Bool}) -> Empty:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "natEqTrue",
+      "text": "def natEqTrue(+a: Nat, +b: Nat, +h: {Nat.is_eq(a, b) == True{} : Bool}) -> {a == b : Nat}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "natEqRefl",
+      "text": "def natEqRefl(+a: Nat) -> {Nat.is_eq(a, a) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "natEqTrueOfEq",
+      "text": "def natEqTrueOfEq(+a: Nat, +b: Nat, +e: {a == b : Nat}) -> {Nat.is_eq(a, b) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "sameKeyCompare",
+      "text": "def sameKeyCompare(+k: Nat, +key: Nat, +query: Nat, +h: {Nat.is_eq(k, key) == True{} : Bool}) -> {Nat.is_eq(k, query) == Nat.is_eq(key, query) : Bool}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "pickSameIdem",
+      "text": "def pickSameIdem(+q: Bool, +outer: Nat, +inner: Nat, +fallback: Nat) -> {Core.pick_value(q, outer, Core.pick_value(q, inner, fallback)) == Core.pick_value(q, outer, fallback) : Nat}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "pickSwapBlocked",
+      "text": "def pickSwapBlocked(+kq: Bool, +q: Bool, +v: Nat, +value: Nat, +fallback: Nat, +k: Nat, +key: Nat, +query: Nat, +hs: {Nat.is_eq(k, key) == False{} : Bool}, +hkq: {Nat.is_eq(k, query) == kq : Bool}, +hq: {Nat.is_eq(key, query) == q : Bool}) -> {Core.pick_value(kq, v, Core.pick_value(q, value, fallback)) == Core.pick_value(q, value, Core.pick_value(kq, v, fallback)) : Nat}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "testUpdateStep",
+      "text": "def testUpdateStep(+same: Bool, +k: Nat, +v: Nat, +rest: +List<Core.TestEntry>, +key: Nat, +value: Nat, +query: Nat, +hs: {Nat.is_eq(k, key) == same : Bool}, +ih: {Core.test_value_of(Core.test_update(rest, key, value), query) == Core.pick_value(Nat.is_eq(key, query), value, Core.test_value_of(rest, query)) : Nat}) -> {Core.test_value_of(Core.test_update_here(same, key, value, k, v, rest, Core.test_update(rest, key, value)), query) == Core.pick_value(Nat.is_eq(key, query), value, Core.pick_value(Nat.is_eq(k, query), v, Core.test_value_of(rest, query))) : Nat}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "testUpdateValue",
+      "text": "def testUpdateValue(+occ: +List<Core.TestEntry>, +key: Nat, +value: Nat, +query: Nat) -> {Core.test_value_of(Core.test_update(occ, key, value), query) == Core.pick_value(Nat.is_eq(key, query), value, Core.test_value_of(occ, query)) : Nat}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "pickIsChoose",
+      "text": "def pickIsChoose(+c: Bool, +a: Nat, +b: Nat) -> {Core.pick_value(c, a, b) == Core.choose_nat(c, a, b) : Nat}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "lastTestFrom",
+      "text": "def lastTestFrom(+entries: +List<Core.TestEntry>, +key: Nat, +fallback: Nat) -> Nat:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "lastTestFromIsLoop",
+      "text": "def lastTestFromIsLoop(+entries: +List<Core.TestEntry>, +key: Nat, +fallback: Nat) -> {Core.last_test_loop(entries, key, fallback) == lastTestFrom(entries, key, fallback) : Nat}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "unionTestsValueLoop",
+      "text": "def unionTestsValueLoop(+entries: +List<Core.TestEntry>, +acc: +List<Core.TestEntry>, +query: Nat) -> {Core.test_value_of(Core.union_tests_loop(entries, acc), query) == lastTestFrom(entries, query, Core.test_value_of(acc, query)) : Nat}:"
+    },
+    {
+      "file": "ProofTest.bend",
+      "kind": "def",
+      "name": "proveUnionTestsKeepsLastValue",
+      "text": "def proveUnionTestsKeepsLastValue(entries: +List<Core.TestEntry>, key: Nat) -> {Core.test_value_of(Core.union_tests(entries), key) == Core.last_test_value(entries, key) : Nat}:"
     }
   ]
 }
