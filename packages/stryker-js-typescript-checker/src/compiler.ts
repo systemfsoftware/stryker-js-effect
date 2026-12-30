@@ -17,20 +17,18 @@ export interface CompilerApi {
 }
 
 export interface Compiler extends CompilerApi {
-  readonly packageName: CompilerName
   readonly version: string
   readonly emitCliPath: string
 }
 
-const TypeScriptInstallCommand = 'pnpm add -D typescript@^7.1.2'
-const TsrsInstallCommand = 'pnpm add -D tsrs@7.1.0'
-const TsrsPackageName = 'tsrs'
-const TsrsBinaryName = 'tsrs'
+const installCommandOf = (name: CompilerName): string =>
+  name === 'tsrs' ? 'pnpm add -D tsrs@7.1.0' : 'pnpm add -D typescript@^7.1.2'
 
-const unavailable = (name: CompilerName): CompilerUnavailableError =>
+const unavailable = <A = unknown>(name: CompilerName, cause: A, install: boolean): CompilerUnavailableError =>
   CompilerUnavailableError.make({
     compiler: name,
-    installCommand: name === 'tsrs' ? TsrsInstallCommand : TypeScriptInstallCommand,
+    cause,
+    installCommand: install ? installCommandOf(name) : undefined,
   })
 
 export const typeScriptCompiler: CompilerApi = {
@@ -44,9 +42,33 @@ const resolvePackageJsonPath = (
 ): Effect.Effect<string, CompilerUnavailableError> =>
   Effect.try({
     try: () => import.meta.resolve(`${name}/package.json`),
-    catch: () => unavailable(name),
+    catch: (cause) => unavailable(name, cause, true),
   }).pipe(
-    Effect.flatMap((url) => pathService.fromFileUrl(new URL(url)).pipe(Effect.mapError(() => unavailable(name)))),
+    Effect.flatMap((resolved) =>
+      Effect.try({
+        try: () => new URL(resolved),
+        catch: (cause) => unavailable(name, cause, false),
+      }).pipe(
+        Effect.flatMap((url) =>
+          pathService.fromFileUrl(url).pipe(Effect.mapError((cause) => unavailable(name, cause, false)))
+        ),
+      )
+    ),
+  )
+
+const realPathOrSelfOf = (
+  name: CompilerName,
+  host: FileSystem.FileSystem,
+  fileName: string,
+): Effect.Effect<string, CompilerUnavailableError> =>
+  host.exists(fileName).pipe(
+    Effect.mapError((cause) => unavailable(name, cause, false)),
+    Effect.flatMap((present) =>
+      Boolean.match(present, {
+        onTrue: () => host.realPath(fileName).pipe(Effect.mapError((cause) => unavailable(name, cause, false))),
+        onFalse: () => Effect.succeed(fileName),
+      })
+    ),
   )
 
 const readManifest = (
@@ -55,31 +77,48 @@ const readManifest = (
   host: FileSystem.FileSystem,
 ): Effect.Effect<PackageManifest, CompilerUnavailableError> =>
   host.readFileString(packageJsonPath).pipe(
-    Effect.mapError(() => unavailable(name)),
+    Effect.mapError((cause) => unavailable(name, cause, false)),
     Effect.flatMap((text) =>
       S.decodeEffect(S.fromJsonString(PackageManifest))(text).pipe(
-        Effect.mapError(() => unavailable(name)),
+        Effect.mapError((cause) => unavailable(name, cause, false)),
       )
     ),
   )
 
-const isFileOf = (host: FileSystem.FileSystem, fileName: string): Effect.Effect<boolean> =>
-  host.stat(fileName).pipe(
-    Effect.map((info) => info.type === 'File'),
-    Effect.orElseSucceed(() => false),
+const statIfPresentOf = (
+  name: CompilerName,
+  host: FileSystem.FileSystem,
+  fileName: string,
+): Effect.Effect<Option.Option<FileSystem.File.Info>, CompilerUnavailableError> =>
+  host.exists(fileName).pipe(
+    Effect.mapError((cause) => unavailable(name, cause, false)),
+    Effect.flatMap((present) =>
+      Boolean.match(present, {
+        onTrue: () =>
+          host.stat(fileName).pipe(
+            Effect.asSome,
+            Effect.mapError((cause) => unavailable(name, cause, false)),
+          ),
+        onFalse: () => Effect.succeedNone,
+      })
+    ),
   )
 
 const firstExistingFileOf = (
   host: FileSystem.FileSystem,
   candidates: ReadonlyArray<string>,
-): Effect.Effect<string | undefined> =>
+): Effect.Effect<Option.Option<string>, CompilerUnavailableError> =>
   Option.match(Arr.head(candidates), {
-    onNone: () => Effect.undefined,
+    onNone: () => Effect.succeedNone,
     onSome: (candidate) =>
-      Effect.flatMap(isFileOf(host, candidate), (present) =>
-        Boolean.match(present, {
-          onTrue: () => Effect.succeed(candidate),
-          onFalse: () => firstExistingFileOf(host, Arr.drop(candidates, 1)),
+      Effect.flatMap(statIfPresentOf('tsrs', host, candidate), (found) =>
+        Option.match(found, {
+          onNone: () => firstExistingFileOf(host, Arr.drop(candidates, 1)),
+          onSome: (info) =>
+            Boolean.match(info.type === 'File', {
+              onTrue: () => Effect.succeedSome(candidate),
+              onFalse: () => firstExistingFileOf(host, Arr.drop(candidates, 1)),
+            }),
         })),
   })
 
@@ -120,7 +159,7 @@ const platformPackageNamesOf = (manifest: PackageManifest): ReadonlyArray<string
   )
 }
 
-const binaryNameOf = (): string => globalThis.process.platform === 'win32' ? 'tsrs.exe' : TsrsBinaryName
+const binaryNameOf = (): string => globalThis.process.platform === 'win32' ? 'tsrs.exe' : 'tsrs'
 
 const tsrsBinaryOf = (
   host: FileSystem.FileSystem,
@@ -129,19 +168,25 @@ const tsrsBinaryOf = (
   dependencies: ReadonlyArray<string>,
 ): Effect.Effect<string, CompilerUnavailableError> =>
   Option.match(Arr.head(dependencies), {
-    onNone: () => Effect.fail(unavailable('tsrs')),
+    onNone: () => Effect.fail(unavailable('tsrs', new Error('tsrs lists no native package for this platform'), true)),
     onSome: (dependency) =>
       Effect.flatMap(
         firstExistingFileOf(host, dependencyPackageJsonCandidatesOf(pathService, tsrsPackageJsonPath, dependency)),
         (packageJsonPath) =>
-          Option.match(Option.fromUndefinedOr(packageJsonPath), {
+          Option.match(packageJsonPath, {
             onNone: () => tsrsBinaryOf(host, pathService, tsrsPackageJsonPath, Arr.drop(dependencies, 1)),
             onSome: (found) => {
               const binaryPath = pathService.join(pathService.dirname(found), binaryNameOf())
-              return Effect.flatMap(isFileOf(host, binaryPath), (present) =>
-                Boolean.match(present, {
-                  onTrue: () => Effect.succeed(binaryPath),
-                  onFalse: () => tsrsBinaryOf(host, pathService, tsrsPackageJsonPath, Arr.drop(dependencies, 1)),
+              return Effect.flatMap(statIfPresentOf('tsrs', host, binaryPath), (info) =>
+                Option.match(info, {
+                  onNone: () =>
+                    Effect.fail(unavailable('tsrs', new Error(`native binary '${binaryPath}' is missing`), true)),
+                  onSome: (present) =>
+                    Boolean.match(present.type === 'File', {
+                      onTrue: () => Effect.succeed(binaryPath),
+                      onFalse: () =>
+                        Effect.fail(unavailable('tsrs', new Error(`'${binaryPath}' is not a file`), false)),
+                    }),
                 }))
             },
           }),
@@ -160,7 +205,6 @@ const typescriptCompilerOf = (
     const manifest = yield* readManifest('typescript', packageJsonPath, host)
     return {
       name: 'typescript',
-      packageName: 'typescript',
       version: manifest.version,
       emitCliPath: pathService.join(pathService.dirname(packageJsonPath), 'bin', 'tsc'),
       createAPI: typeScriptCompiler.createAPI,
@@ -173,7 +217,7 @@ const tsrsCompilerOf = (
 ): Effect.Effect<Compiler, CompilerUnavailableError> =>
   Effect.gen(function*() {
     const packageJsonPath = yield* resolvePackageJsonPath('tsrs', pathService)
-    const resolvedPath = yield* host.realPath(packageJsonPath).pipe(Effect.orElseSucceed(() => packageJsonPath))
+    const resolvedPath = yield* realPathOrSelfOf('tsrs', host, packageJsonPath)
     const manifest = yield* readManifest('tsrs', resolvedPath, host)
     const binaryPath = yield* tsrsBinaryOf(
       host,
@@ -183,7 +227,6 @@ const tsrsCompilerOf = (
     )
     return {
       name: 'tsrs',
-      packageName: 'tsrs',
       version: manifest.version,
       emitCliPath: pathService.join(pathService.dirname(resolvedPath), 'bin', 'tsrs'),
       createAPI: createAPIWith(binaryPath),
@@ -201,7 +244,7 @@ export const select: {
 } = dual(
   2,
   (name: CompilerName, services: CompilerServices): Effect.Effect<Compiler, CompilerUnavailableError> =>
-    name === TsrsPackageName
+    name === 'tsrs'
       ? tsrsCompilerOf(services.host, services.pathService)
       : typescriptCompilerOf(services.host, services.pathService),
 )

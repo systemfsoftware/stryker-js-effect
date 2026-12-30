@@ -18,18 +18,26 @@ export const PackageManifest = S.Struct({
 })
 export type PackageManifest = typeof PackageManifest.Type
 
-/** The configured compiler package is not installed, or its platform binary is missing. */
+const causeTextOf = <A = unknown>(cause: A): string =>
+  Match.value(cause).pipe(
+    Match.when(Match.instanceOf(Error), (error) => error.message),
+    Match.orElse(() => 'unknown error'),
+  )
+
+/** The configured compiler could not be loaded, or its package or platform binary is missing. */
 export class CompilerUnavailableError
   extends S.TaggedError<CompilerUnavailableError, { readonly brand: unique symbol }>()(
     'CompilerUnavailableError',
     {
       compiler: CompilerName,
-      installCommand: S.String,
+      cause: S.Defect(),
+      installCommand: S.optional(S.String),
     },
   )
 {
   override get message(): string {
-    return `typescript checker: compiler '${this.compiler}' is not available. Install it with: ${this.installCommand}`
+    const install = this.installCommand === undefined ? '' : ` Install it with: ${this.installCommand}`
+    return `typescript checker: compiler '${this.compiler}' is not available: ${causeTextOf(this.cause)}.${install}`
   }
 }
 

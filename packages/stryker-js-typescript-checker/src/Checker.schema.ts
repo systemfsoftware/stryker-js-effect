@@ -72,6 +72,6 @@ if (import.meta.vitest !== void 0) {
   it.prop(
     '∀c_ReadsEditSites_≡OnlyUnderTheLocationRule',
     { of: [ImporterCheck], subject: readsEditSites },
-    (subject, [importerCheck]) => subject(importerCheck) === (importerCheck === 'location-rule'),
+    (subject, [importerCheck]) => subject(importerCheck) === (importerCheckOf({}) === importerCheck),
   )
 }
