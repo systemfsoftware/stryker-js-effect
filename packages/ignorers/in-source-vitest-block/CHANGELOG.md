@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-ignorer-in-source-vitest-block
 
+## 0.1.8
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
 ## 0.1.7
 
 ### Patch Changes

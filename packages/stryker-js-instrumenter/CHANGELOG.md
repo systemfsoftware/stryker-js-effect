@@ -1,5 +1,20 @@
 # @systemfsoftware/stryker-js-instrumenter
 
+## 18.0.0
+
+### Major Changes
+
+- Hash and draw random bytes through Effect's `Digest` and `SecureRandom` services instead of `@noble/hashes` or Node's crypto module. Digests stay byte for byte identical, so saved reports and incremental cache keys remain valid. Public functions and layers that hash now require `Digest`; `Engine.nodePlatformLayer` and the CLI provide it. A run whose checker cannot compute its program digest now fails with that error instead of finishing without some verdicts.
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
+- Upgrade `oxc-parser` and `@oxc-project/types` to 0.164.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@0.0.7
+
 ## 17.1.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-ignorer-angular
 
+## 0.1.9
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
 ## 0.1.8
 
 ### Patch Changes

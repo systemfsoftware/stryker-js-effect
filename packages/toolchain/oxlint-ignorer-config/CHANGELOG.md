@@ -1,5 +1,11 @@
 # @systemfsoftware/oxlint-ignorer-config
 
+## 0.3.1
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
 ## 0.3.0
 
 ### Minor Changes

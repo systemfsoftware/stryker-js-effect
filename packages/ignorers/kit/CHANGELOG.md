@@ -1,5 +1,13 @@
 # @systemfsoftware/stryker-ignorer-kit
 
+## 0.1.8
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
+- Upgrade `oxc-parser` and `@oxc-project/types` to 0.164.
+
 ## 0.1.7
 
 ### Patch Changes
