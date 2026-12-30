@@ -1,10 +1,7 @@
 # Laws for the reuse core (dry-run coverage reuse and incremental diff reuse).
-# Drafted by Gemini (Helium High: design) in ask 20261230T080741Z-1d187669.
-# Extracted from that reply's `bend_law` blocks with syntax-only normalization
-# (imports; constructor spelling only where Bend requires the bare form).
-# Ask 20261230T083747Z-e92b13c5 (Round 2 Helium Medium: verdict) replaced laws 9 and 10, which the
-# kernel showed false without a disequality premise; their guard `{Bool.not(...) : Bool} -> {...}`
-# is written in the only guard form Bend accepts, a named hypothesis `for h: {Bool.not(...) == True{} : Bool}`.
+# Drafted and reviewed with syntax-only normalization: imports, constructor spelling where Bend
+# requires the bare form, and the guarded implication written as a named hypothesis
+# `for h: {Bool.not(...) == True{} : Bool}`.
 
 import Base
 import ./Core.bend as Core
