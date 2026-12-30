@@ -2,26 +2,20 @@ name: CI
 
 on:
   push:
-    branches: [main, beta]
+    branches: [mergify/merge-queue/**]
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, reopened, synchronize]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-gate-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   checks:
-    # A closed pull request only cancels its in-flight queue-draft run; no job runs on a pull request head.
-    if: github.event_name != 'pull_request' || (github.event.action != 'closed' && startsWith(github.head_ref, 'mergify/merge-queue/'))
-    uses: systemfsoftware/systemfsoftware/.github/workflows/reusable-ci.yml@6c7bbe6a87ef1651ed49e88254cee11441e233a4
+    uses: systemfsoftware/systemfsoftware/.github/workflows/reusable-ci.yml@dbfb4810246e886f718888230c6dd6f31b363454
     with:
       commitlint: true
       changeset: true
       timeout-minutes: 60
-      fast: TURBO_SCM_BASE="$BASE" TURBO_SCM_HEAD="$HEAD" pnpm check:ci
-      full: pnpm check:full
+      fast: scripts/check --static
+      full: scripts/check
