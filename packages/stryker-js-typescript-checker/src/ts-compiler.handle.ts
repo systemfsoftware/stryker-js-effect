@@ -74,6 +74,7 @@ import { type Compiler, select as selectCompiler } from './compiler.js'
 import {
   type CompilerError,
   CompilerFailed,
+  CompilerName,
   DuplicateMutantIds,
   InvalidCheckerOptions,
   UnsupportedTypeScriptVersionError,
@@ -189,6 +190,12 @@ const runtimeOf = (self: TSCompiler): TSCompilerRuntime => TSCompiler.slot(self)
 export const decided = <A>(result: Result.Result<A, never>): A =>
   Result.match(result, { onFailure: (refused) => refused, onSuccess: (decision) => decision })
 
+const compilerNameOfOptions = (options: Options.StrykerOptions): CompilerName =>
+  Result.match(S.decodeResult(S.Struct({ compiler: S.optional(CompilerName) }))(options['typescriptChecker'] ?? {}), {
+    onFailure: (): CompilerName => 'typescript',
+    onSuccess: (block) => Option.getOrElse(Option.fromUndefinedOr(block.compiler), (): CompilerName => 'typescript'),
+  })
+
 export const compilerOf = Effect.fnUntraced(function*(
   self: TSCompiler,
 ): Effect.fn.Return<Compiler, CompilerError> {
@@ -197,8 +204,7 @@ export const compilerOf = Effect.fnUntraced(function*(
   return yield* Option.match(Option.fromUndefinedOr(state.compiler), {
     onNone: () =>
       Effect.gen(function*() {
-        const settings = yield* checkerSettingsOfOptions(rt.options)
-        const selected = yield* selectCompiler(settings.compiler, {
+        const selected = yield* selectCompiler(compilerNameOfOptions(rt.options), {
           host: rt.host,
           pathService: rt.pathService,
         })
