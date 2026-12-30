@@ -1,6 +1,11 @@
 import { Sandwich } from '@systemfsoftware/effect-cell-types'
 import { SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
 import { Mutant, type Options, type TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
+import core, {
+  type ClosureDigest as CoreClosureDigest,
+  type Evidence,
+  type List,
+} from '@systemfsoftware/stryker-js-reuse-core'
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
 import * as Cause from 'effect/Cause'
@@ -32,6 +37,7 @@ import type { Project } from '../modules/files.js'
 import type { SourceParser } from '../modules/files.js'
 import { NodeHost } from '../node-host.service.js'
 import { reportTestIds, ResolveReportTestIds } from '../report-test-ids.workflow.js'
+import { listOf, type ReuseTokens, reuseTokens } from '../reuse-core.schema.js'
 import type { TestCoverage } from '../test-coverage.schema.js'
 import { engineDigestOf, runInputsDigestOf } from '../verdict-semantics.js'
 import { type IncrementalSourceRead, incrementalSourceReadsOf, optionalField } from './incremental-reuse.js'
@@ -186,35 +192,27 @@ const observedTestFilesOf = (testCoverage: TestCoverage): readonly string[] =>
 const closureTestFilesOf = (input: IncrementalReuseInput): readonly string[] =>
   Arr.dedupe([...input.project.testFiles, ...observedTestFilesOf(input.testCoverage)])
 
-const digestTextOf = (digest: string | undefined): string => Option.getOrElse(Option.fromUndefinedOr(digest), () => '')
-
-const currentDigestOf = (digests: Record<string, string>, mutantId: Mutant.MutantId): string =>
-  Option.getOrElse(Record.get(digests, mutantId), () => '')
-
 const priorKilledByOf = (
   previousRecords: readonly PreviousReuseRecord[],
   closureDigests: ClosureDigestsResult,
-): Record<string, readonly string[]> =>
-  previousRecords.reduce<Record<string, readonly string[]>>(
-    (accumulated, record) =>
-      Boolean.match(
-        Boolean.and(
-          Boolean.not(closureDigests.failed),
-          Boolean.and(
-            Option.isSome(Option.fromUndefinedOr(record.killedBy)),
-            digestTextOf(record.closureDigest) === currentDigestOf(closureDigests.digests, record.mutantId),
-          ),
-        ),
-        {
-          onTrue: () => ({
-            ...accumulated,
-            [record.mutantId]: [...Option.getOrElse(Option.fromUndefinedOr(record.killedBy), () => [])],
-          }),
-          onFalse: () => accumulated,
-        },
-      ),
+): Record<string, readonly string[]> => {
+  const tokens = reuseTokens()
+  return previousRecords.reduce<Record<string, readonly string[]>>(
+    (accumulated, record) => {
+      const killedBy = Option.fromUndefinedOr(record.killedBy)
+      const kept = core.prior_killed_by_kept(
+        closureDigests.failed,
+        Option.isSome(killedBy),
+        tokens.digest(record.closureDigest),
+        tokens.digest(Option.getOrUndefined(Record.get(closureDigests.digests, record.mutantId))),
+      )
+      return kept
+        ? { ...accumulated, [record.mutantId]: [...Option.getOrElse(killedBy, () => [])] }
+        : accumulated
+    },
     {},
   )
+}
 
 const staticCoverageCountOf = (staticCoverage: Record<string, number> | undefined, mutantId: string): number =>
   Option.getOrElse(
@@ -222,55 +220,33 @@ const staticCoverageCountOf = (staticCoverage: Record<string, number> | undefine
     () => 0,
   )
 
-const runsWholeSuite = (testCoverage: TestCoverage, mutantId: Mutant.MutantId): boolean =>
-  Boolean.or(
-    staticCoverageCountOf(testCoverage.staticCoverage, mutantId) > 0,
-    testCoverage.staticCoverage === undefined,
-  )
-
-const openEntryOf = (open: boolean | undefined, digest: string, projectDigest: string): string =>
-  Boolean.match(open === true, {
-    onTrue: () => projectDigest,
-    onFalse: () => digest,
-  })
-
-const closureEntryOf = (
-  digestByTestFile: Readonly<Record<string, string>>,
-  openByTestFile: Readonly<Record<string, boolean>>,
-  projectDigest: string,
-  file: string,
-): string =>
-  Option.match(Option.fromUndefinedOr(digestByTestFile[file]), {
-    onNone: () => projectDigest,
-    onSome: (digest) => openEntryOf(openByTestFile[file], digest, projectDigest),
-  })
-
-const coveringEntryOf = (
-  entryByTestFile: Readonly<Record<string, string>>,
-  projectDigest: string,
-  file: string,
-): string => Option.getOrElse(Option.fromUndefinedOr(entryByTestFile[file]), () => projectDigest)
-
-const entryDigestsOf = (analysis: ImportClosureAnalysis): Record<string, string> => {
-  const digestByTestFile = Object.fromEntries(analysis.closures.map((closure) => [closure.testFile, closure.digest]))
-  const openByTestFile = Object.fromEntries(analysis.closures.map((closure) => [closure.testFile, closure.open]))
-  return Object.fromEntries(
-    analysis.closures.map((closure) => [
-      closure.testFile,
-      closureEntryOf(digestByTestFile, openByTestFile, analysis.projectDigest, closure.testFile),
-    ]),
-  )
+interface ClosureEvidenceTable {
+  readonly tokens: ReuseTokens
+  readonly project: number
+  readonly list: List<CoreClosureDigest>
+  readonly entries: readonly (readonly [string, CoreClosureDigest])[]
 }
 
-const closureEntriesOf = (
-  analysis: ImportClosureAnalysis,
-  entryByTestFile: Readonly<Record<string, string>>,
-): readonly (readonly [string, string])[] =>
-  analysis.closures.map((closure) =>
+const closureEvidenceTableOf = (analysis: ImportClosureAnalysis): ClosureEvidenceTable => {
+  const tokens = reuseTokens()
+  const project = tokens.tokenOf(analysis.projectDigest)
+  const entries = analysis.closures.map((closure) =>
     [
       closure.testFile,
-      coveringEntryOf(entryByTestFile, analysis.projectDigest, closure.testFile),
+      {
+        $: 'ClosureDigest' as const,
+        file: tokens.tokenOf(closure.testFile),
+        open: closure.open,
+        digest: tokens.digest(closure.digest),
+      },
     ] as const
+  )
+  return { tokens, project, list: listOf(entries.map(([, closure]) => closure)), entries }
+}
+
+const coveringDigestOf = (table: ClosureEvidenceTable, file: string): string =>
+  table.tokens.textOfEvidence(
+    core.covering_entry_digest(table.project, table.list, table.tokens.tokenOf(file)),
   )
 
 const digestsFromAnalysisOf = (
@@ -279,8 +255,8 @@ const digestsFromAnalysisOf = (
 ): Effect.Effect<Record<string, string>, never, Digest.Digest> =>
   Effect.gen(function*() {
     const digest = yield* Digest.Digest
-    const entryByTestFile = entryDigestsOf(analysis)
-    const closureEntries = closureEntriesOf(analysis, entryByTestFile)
+    const table = closureEvidenceTableOf(analysis)
+    const closureEntries = table.entries.map(([file]) => [file, coveringDigestOf(table, file)] as const)
     const wholeSuiteInput = closureEntries
       .map(([testFile, closureDigest]) => `${testFile}\u0000${closureDigest}`)
       .sort()
@@ -294,21 +270,18 @@ const digestsFromAnalysisOf = (
       (mutant) => {
         const covering = [...HashSet.fromIterable(coveringTestFilesOf(input.testCoverage, mutant.id, input.basePath))]
           .sort()
-        const computed = Boolean.match(covering.length > 0, {
-          onTrue: () =>
-            digest.digestHex(
-              Digest.sha256,
-              encoder.encode(
-                covering.map((file) => `${file}\u0000${coveringEntryOf(entryByTestFile, analysis.projectDigest, file)}`)
-                  .join('\n'),
-              ),
-            ),
-          onFalse: () =>
-            Boolean.match(runsWholeSuite(input.testCoverage, mutant.id), {
-              onTrue: () => Effect.succeed(wholeSuiteDigest),
-              onFalse: () => digest.digestHex(Digest.sha256, encoder.encode('')),
-            }),
-        })
+        const staticCount: Evidence = input.testCoverage.staticCoverage === undefined
+          ? { $: 'Absent' }
+          : { $: 'Present', token: staticCoverageCountOf(input.testCoverage.staticCoverage, mutant.id) }
+        const scope = core.mutant_digest_scope(staticCount, covering.length)
+        const computed = scope.$ === 'CoveringTests'
+          ? digest.digestHex(
+            Digest.sha256,
+            encoder.encode(covering.map((file) => `${file}\u0000${coveringDigestOf(table, file)}`).join('\n')),
+          )
+          : scope.$ === 'WholeSuite'
+          ? Effect.succeed(wholeSuiteDigest)
+          : digest.digestHex(Digest.sha256, encoder.encode(''))
         return Effect.map(computed, (value) => [mutant.id, value] as const)
       },
       { concurrency: DIGEST_CONCURRENCY },

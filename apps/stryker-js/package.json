@@ -70,6 +70,7 @@
     "@systemfsoftware/stryker-js-instrumenter": "workspace:^",
     "@systemfsoftware/stryker-js-plugin-interface": "workspace:^",
     "@systemfsoftware/stryker-js-plugin-runtime": "workspace:^",
+    "@systemfsoftware/stryker-js-reuse-core": "workspace:^",
     "@systemfsoftware/stryker-js-sharding-core": "workspace:^",
     "@systemfsoftware/stryker-js-typescript-checker": "^10.0.0",
     "@systemfsoftware/stryker-js-vitest-runner": "^10.1.0",
