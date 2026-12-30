@@ -11,13 +11,19 @@ import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
 import {
+  type CoverageRoot,
+  dryRunCandidates,
+  DryRunCandidatesCommand,
+  type DryRunCandidatesDecision,
+  type DryRunCoverage,
+  DryRunCoverageReused,
+  DryRunCoverageStale,
   dryRunPriorChoiceOutcomeOf,
   type DryRunPriorFallbackKind,
+  type DryRunReuseDecision,
   type DryRunReuseOutcome,
-} from '../dry-run-coverage.schema.js'
-import { DryRunCoverageReused, DryRunCoverageStale, type DryRunReuseDecision } from '../dry-run-reuse.workflow.js'
-import { dryRunCandidates, DryRunCandidatesCommand, type DryRunCandidatesDecision } from '../modules/planning.js'
-import { type CoverageRoot, type DryRunCoverage, ReportedDryRunCoverageSchema } from '../modules/planning.js'
+  ReportedDryRunCoverageSchema,
+} from '../modules/planning.js'
 import { analyzeImportClosure, type ImportClosureAnalysis } from '../modules/planning.js'
 import { RequireDryRunCommand } from '../modules/planning.js'
 import { runInputsDigestOf } from '../modules/planning.js'

@@ -21,10 +21,10 @@ export type DryRunPrior =
   | { readonly $: 'PriorOtherRoots' }
   | { readonly $: 'PriorUnrecordedRoot' }
   | {
-      readonly $: 'PriorCurrentRoot'
-      readonly closure: Evidence
-      readonly run_inputs: number
-    }
+    readonly $: 'PriorCurrentRoot'
+    readonly closure: Evidence
+    readonly run_inputs: number
+  }
 
 export interface DryRunReuseCommand {
   readonly $: 'DryRunReuseCommand'
@@ -83,18 +83,18 @@ export type TimeoutKind =
 export type PriorRecord =
   | { readonly $: 'NoRecord' }
   | {
-      readonly $: 'PriorRecord'
-      readonly mutant: number
-      readonly status: MutantStatus
-      readonly timeout_kind: TimeoutKind
-      readonly reproductions: number
-      readonly has_subsumption: boolean
-      readonly closure: Evidence
-      readonly program: Evidence
-      readonly engine: number
-      readonly policy: number
-      readonly run_inputs: number
-    }
+    readonly $: 'PriorRecord'
+    readonly mutant: number
+    readonly status: MutantStatus
+    readonly timeout_kind: TimeoutKind
+    readonly reproductions: number
+    readonly has_subsumption: boolean
+    readonly closure: Evidence
+    readonly program: Evidence
+    readonly engine: number
+    readonly policy: number
+    readonly run_inputs: number
+  }
 
 export interface MutantPrior {
   readonly $: 'MutantPrior'
