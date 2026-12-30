@@ -23,8 +23,8 @@
     "attw": "turbo --concurrency=${TURBO_CONCURRENCY:-100%} attw",
     "bootstrap": "pnpm install --frozen-lockfile",
     "build": "turbo --concurrency=${TURBO_CONCURRENCY:-100%} build api:check",
-    "check:ci": "s=0; pnpm format:check || { s=1; echo 'check:ci: formatting differs; fix with: pnpm format'; }; pnpm lint:conventions || { s=1; echo 'check:ci: a convention rule failed; reproduce with: pnpm lint:conventions'; }; pnpm lint:fallow || { s=1; echo 'check:ci: fallow failed; reproduce with: pnpm lint:fallow'; }; TURBO_SCM_BASE=${TURBO_SCM_BASE:-origin/main} turbo run build api:check lint lint:tsgo typecheck typecheck:node test --affected --continue --concurrency=${TURBO_CONCURRENCY:-100%} || { s=1; echo 'check:ci: a task above failed; reproduce each task named under Failed with: pnpm exec turbo run <package>#<task>'; }; exit $s",
-    "check:full": "s=0; pnpm format:check || { s=1; echo 'check:full: formatting differs; fix with: pnpm format'; }; pnpm lint:conventions || { s=1; echo 'check:full: a convention rule failed; reproduce with: pnpm lint:conventions'; }; pnpm lint:fallow || { s=1; echo 'check:full: fallow failed; reproduce with: pnpm lint:fallow'; }; turbo run build api:check lint lint:tsgo typecheck typecheck:node test --continue --concurrency=${TURBO_CONCURRENCY:-100%} || { s=1; echo 'check:full: a task above failed; reproduce each task named under Failed with: pnpm exec turbo run <package>#<task>'; }; pnpm check:nix || { s=1; echo 'check:full: the flake stryker check failed; reproduce with: pnpm check:nix'; }; exit $s",
+    "check:ci": "s=0; pnpm format:check || { s=1; echo 'check:ci: formatting differs; fix with: pnpm format'; }; pnpm lint:conventions || { s=1; echo 'check:ci: a convention rule failed; reproduce with: pnpm lint:conventions'; }; pnpm lint:fallow || { s=1; echo 'check:ci: fallow failed; reproduce with: pnpm lint:fallow'; }; TURBO_SCM_BASE=${TURBO_SCM_BASE:-origin/main} turbo run build api:check lint lint:tsgo typecheck typecheck:node test proof --affected --continue --concurrency=${TURBO_CONCURRENCY:-100%} || { s=1; echo 'check:ci: a task above failed; reproduce each task named under Failed with: pnpm exec turbo run <package>#<task>'; }; exit $s",
+    "check:full": "s=0; pnpm format:check || { s=1; echo 'check:full: formatting differs; fix with: pnpm format'; }; pnpm lint:conventions || { s=1; echo 'check:full: a convention rule failed; reproduce with: pnpm lint:conventions'; }; pnpm lint:fallow || { s=1; echo 'check:full: fallow failed; reproduce with: pnpm lint:fallow'; }; turbo run build api:check lint lint:tsgo typecheck typecheck:node test proof --continue --concurrency=${TURBO_CONCURRENCY:-100%} || { s=1; echo 'check:full: a task above failed; reproduce each task named under Failed with: pnpm exec turbo run <package>#<task>'; }; pnpm check:nix || { s=1; echo 'check:full: the flake stryker check failed; reproduce with: pnpm check:nix'; }; exit $s",
     "check:nix": "node scripts/check-nix-stryker.ts",
     "clean": "turbo clean",
     "format": "dprint fmt",
@@ -34,6 +34,7 @@
     "lint:fallow": "./bin/fallow architecture --no-cache && ./bin/fallow dead-code --no-cache --only-rules unresolved-import,unlisted-dependency,dev-dependency-in-production && ./scripts/fallow-production-deps.ts",
     "precommit": "pnpm exec lint-staged --no-revert --config .lintstagedrc.js",
     "prepare": "concurrently \"husky\" \"effect-tsgo patch --oxlint --no-typescript\"",
+    "proof": "turbo --concurrency=${TURBO_CONCURRENCY:-100%} proof",
     "test": "turbo --concurrency=${TURBO_CONCURRENCY:-100%} test",
     "typecheck": "turbo --concurrency=${TURBO_CONCURRENCY:-100%} --continue typecheck typecheck:node",
     "typecheck:node": "tsc -p tsconfig.node.json --noEmit"

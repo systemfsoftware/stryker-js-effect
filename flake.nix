@@ -20,6 +20,8 @@
     # own lock. Only the `gritlint` package and the dev shell reference it.
     gritlint.url = "github:systemfsoftware/gritlint";
     dprint.url = "github:systemfsoftware/dprint";
+    # The proof kernel and compiler the workspace bend cores build with.
+    bend.url = "github:systemfsoftware/bend/5838603c692e02cd8c368b988394e34bf328cb0e";
     tool-sandbox = {
       url = "github:systemfsoftware/tool-sandbox/d5defc77d1bf20678fb65f045ccf863dea2eab85";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -32,7 +34,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, comment-checker, importPnpmLock, gritlint, dprint, tool-sandbox, pnpm-release-management }:
+  outputs = { self, nixpkgs, comment-checker, importPnpmLock, gritlint, dprint, bend, tool-sandbox, pnpm-release-management }:
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-linux" ];
@@ -43,6 +45,7 @@
           src = self;
           pname = "stryker-js-effect";
           pnpm = pkgs.pnpm_12;
+          nativeBuildInputs = [ bend.packages.${pkgs.stdenv.hostPlatform.system}.default ];
         };
     in
     {
@@ -56,6 +59,7 @@
             stryker = pkgs.callPackage ./nix/stryker.nix {
               inherit (importPnpmLock.legacyPackages.${pkgs.stdenv.hostPlatform.system}) iplConfigHook;
               inherit (workspace) mitmCache;
+              bend = bend.packages.${pkgs.stdenv.hostPlatform.system}.default;
               src = self;
             };
             deno = pkgs.deno;
@@ -82,6 +86,7 @@
           default = pkgs.mkShell {
             packages = [
               dprint.packages.${system}.default
+              bend.packages.${system}.default
               self.packages.${system}.comment-checker
               self.packages.${system}.fallow
               self.packages.${system}.gritlint
