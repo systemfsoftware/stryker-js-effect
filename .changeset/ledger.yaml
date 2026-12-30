@@ -922,6 +922,10 @@
     - wide-knives-fly
     - windows-file-identity
     - workers-exit-with-their-engine
+"@systemfsoftware/stryker-js@24.1.0":
+  dir: apps/stryker-js
+  intents:
+    - public-api-root-types
 "@systemfsoftware/stryker-js@5.0.0":
   dir: packages/stryker-js
   intents:
