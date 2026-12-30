@@ -1,11 +1,13 @@
 import recommended from '@systemfsoftware/oxlint-config-recommended'
 import { defineConfig } from 'oxlint'
 
+import { effectSpellingRulesOff } from '../../oxlint-effect-spelling-rules.ts'
+
 const userProjectSetupFile = 'sandbox/stryker-setup.ts'
 const moduleHookBootstrap = 'src/main.ts'
 
 export default defineConfig({
-  extends: [recommended],
+  extends: [recommended, effectSpellingRulesOff],
   rules: {
     'effecttsgo/unstable-api-usage': 'off',
     'typescript/no-unnecessary-condition': 'error',

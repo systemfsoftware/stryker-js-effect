@@ -11,7 +11,7 @@ import type {
   Node,
   SourceFile,
   SyntaxKind,
-} from 'typescript/unstable/ast'
+} from 'typescript/ast'
 
 export interface Span {
   readonly start: number
@@ -208,8 +208,8 @@ const accepts = {
 
 if (import.meta.vitest !== void 0) {
   const { it } = await import('@systemfsoftware/vitest')
-  const { API } = await import('typescript/unstable/sync')
-  const { createVirtualFileSystem } = await import('typescript/unstable/fs')
+  const { API } = await import('typescript/sync')
+  const { createFileSystem } = await import('typescript/fs')
 
   const TSCONFIG = '/law/tsconfig.json'
   const SITE = '/law/site.ts'
@@ -224,10 +224,13 @@ if (import.meta.vitest !== void 0) {
   const compiled = new Map<string, Option.Option<SourceFile>>()
 
   const compile = (fileName: string, text: string): Option.Option<SourceFile> => {
-    const api = new API({ fs: createVirtualFileSystem({ [TSCONFIG]: TSCONFIG_TEXT, [fileName]: text }) })
-    const snapshot = api.updateSnapshot({ openProjects: [TSCONFIG] })
+    const api = new API()
+    const snapshot = api.createSnapshot({
+      openProjects: [TSCONFIG],
+      fileSystem: createFileSystem([[TSCONFIG, TSCONFIG_TEXT], [fileName, text]]),
+    })
     const sourceFile = Option.flatMap(
-      Option.fromUndefinedOr(snapshot.getProject(TSCONFIG)),
+      Option.fromUndefinedOr(snapshot.getConfiguredProject(TSCONFIG)),
       (project) => Option.fromUndefinedOr(project.program.getSourceFile(fileName)),
     )
     api.close()

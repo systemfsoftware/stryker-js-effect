@@ -8,6 +8,7 @@
     "tsBuildInfoFile": "node_modules/.cache/tsconfig.node.tsbuildinfo"
   },
   "include": [
+    "../../oxlint-effect-spelling-rules.ts",
     "../../oxlint-workflow-property-exemptions.ts",
     "oxlint.config.ts",
     "tsdown.config.ts",

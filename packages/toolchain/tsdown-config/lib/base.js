@@ -1,6 +1,17 @@
 export const SOURCE_CONDITION = '@systemfsoftware/source'
 
 /**
+ * shortcut: rolldown-plugin-dts detects only TypeScript 7.0 and falls back to
+ * the TypeScript 7.0 API on 7.1; restore `dts: true` when it supports 7.1.
+ */
+export const tsgoDts = {
+  generator: /** @type {const} */ ('tsgo'),
+  tsgo: {
+    path: new URL('../node_modules/typescript/bin/tsc', import.meta.url).pathname,
+  },
+}
+
+/**
  * @param {string} dtsExt
  * @param {string} mjsPath
  */

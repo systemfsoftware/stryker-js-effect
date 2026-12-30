@@ -1,4 +1,4 @@
-import { sourceExports } from '@systemfsoftware/tsdown-config'
+import { sourceExports, tsgoDts } from '@systemfsoftware/tsdown-config'
 import { defineConfig } from 'tsdown'
 
 const internalArtifacts = ['instrument-worker']
@@ -11,7 +11,7 @@ export default defineConfig({
     'instrument-worker': './src/instrument-worker.ts',
   },
   format: 'esm',
-  dts: true,
+  dts: tsgoDts,
   tsconfig: './tsconfig.build.json',
   exports,
   clean: true,

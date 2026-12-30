@@ -10,7 +10,7 @@ import type * as FileSystem from 'effect/FileSystem'
 import { dual } from 'effect/Function'
 import * as HashMap from 'effect/HashMap'
 import * as Option from 'effect/Option'
-import type { FileSystem as TSFileSystem, FileSystemEntries } from 'typescript/unstable/fs'
+import { type FileSystemCallbacks, serverFS } from 'typescript/fs'
 
 import { HybridFileNotFoundError, HybridMutantOutsideFileError } from './Compiler.schema.js'
 
@@ -196,24 +196,45 @@ export const setOverrides: {
     publish(stateOf(self), (sources) => ({ ...sources, overrides })),
 )
 
-export const tsFileSystem = (self: TSFiles): TSFileSystem => {
+export const sourceTextOf: {
+  (fileName: string): (self: TSFiles) => Option.Option<string>
+  (self: TSFiles, fileName: string): Option.Option<string>
+} = dual(
+  2,
+  (self: TSFiles, fileName: string): Option.Option<string> => {
+    const state = stateOf(self)
+    const normalized = normalizeFileName(fileName)
+    return Boolean.match(isBuildInfoFile(normalized), {
+      onTrue: () => Option.none<string>(),
+      onFalse: () =>
+        Option.orElse(
+          HashMap.get(state.snapshot.current.overrides, normalized),
+          () =>
+            Option.flatMap(HashMap.get(state.snapshot.current.files, normalized), (file) =>
+              Option.map(file, (script) => script.content)),
+        ),
+    })
+  },
+)
+
+export const tsFileSystem = (self: TSFiles): FileSystemCallbacks => {
   const state = stateOf(self)
-  const contentFromSources = (fileName: string): string | null | undefined =>
+  const contentFromSources = (fileName: string): string | undefined | typeof serverFS.useOS =>
     Option.match(HashMap.get(state.snapshot.current.overrides, fileName), {
       onSome: (override) => override,
       onNone: () =>
         Option.match(HashMap.get(state.snapshot.current.files, fileName), {
-          onNone: () => undefined,
-          onSome: Option.match({ onNone: () => null, onSome: (file) => file.content }),
+          onNone: () => serverFS.useOS,
+          onSome: Option.match({ onNone: () => undefined, onSome: (file) => file.content }),
         }),
     })
 
-  const existsInSources = (fileName: string): boolean | undefined =>
+  const existsInSources = (fileName: string): boolean | typeof serverFS.useOS =>
     Option.match(HashMap.get(state.snapshot.current.overrides, fileName), {
       onSome: () => true,
       onNone: () =>
         Option.match(HashMap.get(state.snapshot.current.files, fileName), {
-          onNone: () => undefined,
+          onNone: () => serverFS.useOS,
           onSome: Option.isSome,
         }),
     })
@@ -221,7 +242,7 @@ export const tsFileSystem = (self: TSFiles): TSFileSystem => {
   return {
     readFile: (fileName) =>
       Boolean.match(isBuildInfoFile(fileName), {
-        onTrue: () => null,
+        onTrue: () => undefined,
         onFalse: () => contentFromSources(normalizeFileName(fileName)),
       }),
     fileExists: (fileName) =>
@@ -229,8 +250,11 @@ export const tsFileSystem = (self: TSFiles): TSFileSystem => {
         onTrue: () => false,
         onFalse: () => existsInSources(normalizeFileName(fileName)),
       }),
-    directoryExists: () => undefined,
-    getAccessibleEntries: (): FileSystemEntries | undefined => undefined,
-    realpath: () => undefined,
+    directoryExists: serverFS.useOS,
+    getAccessibleEntries: serverFS.useOS,
+    realpath: serverFS.useOS,
+    stat: serverFS.useOS,
+    writeFile: serverFS.useOS,
+    removeFile: serverFS.useOS,
   }
 }

@@ -1,4 +1,4 @@
-import { sourceExports } from '@systemfsoftware/tsdown-config'
+import { sourceExports, tsgoDts } from '@systemfsoftware/tsdown-config'
 import { defineConfig } from 'tsdown'
 
 const documents = [
@@ -13,7 +13,7 @@ export default defineConfig({
   },
   format: 'esm',
   sourcemap: true,
-  dts: true,
+  dts: tsgoDts,
   tsconfig: './tsconfig.build.json',
   exports: sourceExports({ dtsExt: '.d.mts', documents }),
 

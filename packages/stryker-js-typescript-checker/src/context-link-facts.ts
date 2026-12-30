@@ -10,7 +10,7 @@ import {
   type Node,
   SyntaxKind,
   type TypeNode,
-} from 'typescript/unstable/ast'
+} from 'typescript/ast'
 import {
   isArrayLiteralExpression,
   isArrowFunction,
@@ -31,8 +31,8 @@ import {
   isSatisfiesExpression,
   isTypeReferenceNode,
   isVariableDeclaration,
-} from 'typescript/unstable/ast/is'
-import { type Type, TypeFlags } from 'typescript/unstable/async'
+} from 'typescript/ast/is'
+import { type Type, TypeFlags } from 'typescript/async'
 
 import type {
   ContextParentKind,

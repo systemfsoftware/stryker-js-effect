@@ -20,7 +20,7 @@ import {
   type Node,
   type SourceFile,
   type TypeNode,
-} from 'typescript/unstable/ast'
+} from 'typescript/ast'
 import {
   isBlock,
   isConstructorDeclaration,
@@ -31,7 +31,7 @@ import {
   isNewExpression,
   isSetAccessorDeclaration,
   isTypeReferenceNode,
-} from 'typescript/unstable/ast/is'
+} from 'typescript/ast/is'
 import {
   API,
   type Checker,
@@ -41,8 +41,8 @@ import {
   type Snapshot,
   type Type,
   TypeFlags,
-} from 'typescript/unstable/async'
-import type { FileSystem as TSFileSystem } from 'typescript/unstable/fs'
+} from 'typescript/async'
+import { type FileSystemCallbacks, serverFS } from 'typescript/fs'
 
 import { TypeQuery } from '@systemfsoftware/stryker-js-plugin-interface'
 import { type AnswerDecision, answerTypeQuery } from './answer-type-query.workflow.js'
@@ -138,7 +138,7 @@ const tryPromise = <A>(evaluate: () => Promise<A>): Effect.Effect<A, ServerCrash
   Effect.tryPromise({ try: evaluate, catch: crash })
 
 interface Overlay {
-  readonly fs: TSFileSystem
+  readonly fs: FileSystemCallbacks
   readonly serve: (fileName: string, content: string) => void
 }
 
@@ -146,11 +146,18 @@ const makeOverlay = (): Overlay => {
   const files = new Map<string, string>()
   return {
     fs: {
-      readFile: (fileName) => files.get(normalizeFileName(fileName)),
-      fileExists: (fileName) => (files.has(normalizeFileName(fileName)) ? true : undefined),
-      directoryExists: () => undefined,
-      getAccessibleEntries: () => undefined,
-      realpath: () => undefined,
+      readFile: (fileName) => files.get(normalizeFileName(fileName)) ?? serverFS.useOS,
+      fileExists: (fileName) =>
+        Boolean.match(files.has(normalizeFileName(fileName)), {
+          onTrue: () => true,
+          onFalse: () => serverFS.useOS,
+        }),
+      directoryExists: serverFS.useOS,
+      getAccessibleEntries: serverFS.useOS,
+      realpath: serverFS.useOS,
+      stat: serverFS.useOS,
+      writeFile: serverFS.useOS,
+      removeFile: serverFS.useOS,
     },
     serve: (fileName, content) => {
       files.set(normalizeFileName(fileName), content)
@@ -184,7 +191,7 @@ const openServer = (tsconfigFile: string, version: number): Effect.Effect<Server
       catch: (cause) => projectOpenFailed(tsconfigFile, crash(cause).detail, version),
     })
     const snapshot = yield* Effect.tryPromise({
-      try: () => api.updateSnapshot({ openProjects: [tsconfigFile] }),
+      try: () => api.createSnapshot({ openProjects: [tsconfigFile] }),
       catch: (cause) => projectOpenFailed(tsconfigFile, crash(cause).detail, version),
     }).pipe(
       // A project load that never answers must not hold the servers ref: bound it like a query.
@@ -194,7 +201,7 @@ const openServer = (tsconfigFile: string, version: number): Effect.Effect<Server
           Effect.fail(projectOpenFailed(tsconfigFile, `tsgo gave no answer within ${QUERY_GRACE}`, version)),
       }),
       Effect.filterOrFail(
-        (opened) => opened.getProject(tsconfigFile) !== undefined,
+        (opened) => opened.getConfiguredProject(tsconfigFile) !== undefined,
         () => projectOpenFailed(tsconfigFile, 'tsgo opened no project for this tsconfig', version),
       ),
       Effect.tapError(() => closeApi(api)),
@@ -332,17 +339,23 @@ const updateProbe = (server: Server, fileName: string, probeText: string): Effec
     server.overlay.serve(fileName, probeText)
     const previous = yield* Ref.get(server.snapshot)
     const next = yield* tryPromise(() =>
-      server.api.updateSnapshot({
+      previous.update({
         openProjects: [server.tsconfigFile],
-        fileChanges: { changed: [normalizeFileName(fileName)] },
+        fileNotifications: { changed: [normalizeFileName(fileName)] },
       })
     )
     yield* Ref.set(server.snapshot, next)
-    yield* Effect.tryPromise(() => previous.dispose()).pipe(Effect.ignore)
+    yield* Boolean.match(next !== previous, {
+      onTrue: () => Effect.tryPromise(() => previous.dispose()).pipe(Effect.ignore),
+      onFalse: () => Effect.void,
+    })
   })
 
 const projectOf = (server: Server): Effect.Effect<Option.Option<Project>> =>
-  Effect.map(Ref.get(server.snapshot), (snapshot) => Option.fromUndefinedOr(snapshot.getProject(server.tsconfigFile)))
+  Effect.map(
+    Ref.get(server.snapshot),
+    (snapshot) => Option.fromUndefinedOr(snapshot.getConfiguredProject(server.tsconfigFile)),
+  )
 
 const sourceFileIn = (project: Project, fileName: string): Effect.Effect<Option.Option<SourceFile>, ServerCrash> =>
   Effect.map(tryPromise(() => project.program.getSourceFile(fileName)), Option.fromUndefinedOr)
