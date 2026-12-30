@@ -17,7 +17,6 @@ import {
   type InstrumenterOptions,
   InstrumentError,
   type InstrumentFileSkip,
-  InstrumentResult as InstrumentResultSchema,
 } from './Instrument.schema.js'
 
 export interface File extends FileDescription {
@@ -62,7 +61,7 @@ const instrumentDataFirst = (
   files: readonly File[],
   options: InstrumenterOptions,
   registry: FormatRegistry = coreFormatRegistry,
-): Effect.Effect<InstrumentResultSchema, InstrumentError, Digest.Digest> =>
+): Effect.Effect<InstrumentResult, InstrumentError, Digest.Digest> =>
   Effect.flatMap(
     separatorOf,
     (separator) =>
@@ -75,11 +74,11 @@ export const instrument: {
     files: readonly File[],
     options: InstrumenterOptions,
     registry?: FormatRegistry,
-  ): Effect.Effect<InstrumentResultSchema, InstrumentError, Digest.Digest>
+  ): Effect.Effect<InstrumentResult, InstrumentError, Digest.Digest>
   (
     options: InstrumenterOptions,
     registry?: FormatRegistry,
-  ): (files: readonly File[]) => Effect.Effect<InstrumentResultSchema, InstrumentError, Digest.Digest>
+  ): (files: readonly File[]) => Effect.Effect<InstrumentResult, InstrumentError, Digest.Digest>
 } = dual((args: IArguments): boolean => Array.isArray(args[0]), instrumentDataFirst)
 
 const disableTypeChecksDataFirst = (

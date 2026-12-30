@@ -23,7 +23,7 @@ export const TraceContextPartsSchema = S.Struct({
 })
 export type TraceContextParts = typeof TraceContextPartsSchema.Type
 
-const TraceparentPartsSchema = S.Struct({
+export const TraceparentPartsSchema = S.Struct({
   version: VERSION,
   traceId: TRACE_ID,
   spanId: SPAN_ID,

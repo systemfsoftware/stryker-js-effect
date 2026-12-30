@@ -103,18 +103,30 @@ const flush: TracedRpc<'flush', Schema.Void, typeof ReporterDrained, typeof Repo
 })
   .middleware(TraceContextMiddleware)
 
-export const TestRunnerRpcs: RpcGroup.RpcGroup<typeof capabilities | typeof dryRun | typeof mutantRun> = RpcGroup.make(
-  capabilities,
-  dryRun,
-  mutantRun,
-)
+export type TestRunnerRpcs = RpcGroup.RpcGroup<
+  | TracedRpc<'capabilities', Schema.Void, typeof TestRunnerCapabilitiesSchema, typeof TestRunnerFailed>
+  | TracedRpc<'dryRun', typeof TestRunnerDryRunRequest, typeof DryRunResultSchema, typeof TestRunnerFailed>
+  | TracedRpc<
+    'mutantRun',
+    typeof TestRunnerMutantRunRequest,
+    RpcSchema.Stream<typeof MutantRunEventSchema, typeof TestRunnerFailed>,
+    typeof Schema.Never
+  >
+>
+export const TestRunnerRpcs: TestRunnerRpcs = RpcGroup.make(capabilities, dryRun, mutantRun)
 
-export const CheckerRpcs: RpcGroup.RpcGroup<
-  typeof check | typeof group | typeof digest | typeof checkerCapabilities | typeof typeQuery
-> = RpcGroup.make(check, group, digest, checkerCapabilities, typeQuery)
+export type CheckerRpcs = RpcGroup.RpcGroup<
+  | TracedRpc<'check', typeof CheckerRequest, typeof CheckerCheckResult, typeof CheckerFailed>
+  | TracedRpc<'group', typeof CheckerRequest, typeof CheckerGroupResult, typeof CheckerFailed>
+  | TracedRpc<'digest', typeof CheckerDigestRequest, typeof ProgramDigest, typeof CheckerFailed>
+  | TracedRpc<'capabilities', typeof CheckerDigestRequest, typeof CheckerCapabilities, typeof CheckerFailed>
+  | TracedRpc<'typeQuery', typeof TypeQueryRequest, typeof TypeQueryResponse, typeof TypeQueryRefused>
+>
+export const CheckerRpcs: CheckerRpcs = RpcGroup.make(check, group, digest, checkerCapabilities, typeQuery)
 
-export const ReporterRpcs: RpcGroup.RpcGroup<typeof init | typeof onEventBatch | typeof flush> = RpcGroup.make(
-  init,
-  onEventBatch,
-  flush,
-)
+export type ReporterRpcs = RpcGroup.RpcGroup<
+  | TracedRpc<'init', typeof ReporterInitOptions, typeof ReporterAck, typeof ReporterFailed>
+  | TracedRpc<'onEventBatch', typeof ReporterEventBatch, typeof ReporterAck, typeof ReporterFailed>
+  | TracedRpc<'flush', Schema.Void, typeof ReporterDrained, typeof ReporterFailed>
+>
+export const ReporterRpcs: ReporterRpcs = RpcGroup.make(init, onEventBatch, flush)
