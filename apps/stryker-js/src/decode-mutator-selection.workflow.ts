@@ -5,8 +5,8 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { MutatorSelectionTypeId } from './decode-mutator-selection.schema.js'
 import { type MergedCatalog, MergedCatalogSchema } from './plan-mutator-catalogs.workflow.js'
+import { MutatorSelectionTypeId } from './planning/decode-mutator-selection.schema.js'
 
 export class DecodeMutatorSelectionCommand
   extends S.TaggedClass<DecodeMutatorSelectionCommand, { readonly brand: unique symbol }>()(

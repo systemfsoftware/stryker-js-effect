@@ -15,7 +15,7 @@ export type {
   WorkerPluginDescriptor,
   WorkerPluginSource,
 } from '../modules/plugins.js'
-export { FrameworkClaimant } from '../modules/plugins.js'
+export type { FrameworkClaimant } from '../modules/plugins.js'
 export type { ReporterStage } from '../modules/reporting.js'
 export { ReporterStageTypeId } from '../modules/reporting.js'
 export {
