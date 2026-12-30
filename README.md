@@ -76,6 +76,13 @@ pnpm add -D @systemfsoftware/stryker-js \
   @systemfsoftware/stryker-js-typescript-checker
 ```
 
+With Nix, the flake's `stryker` package is the same command with its own Node and these plugins already inside:
+
+```bash
+nix build github:systemfsoftware/stryker-js-effect#stryker
+./result/bin/stryker run
+```
+
 ### Scenario A: Vitest Runner (Standard CI / Sandbox Isolation)
 
 Recommended for integration suites requiring full Vitest mocking APIs, DOM emulation, or browser runners:
