@@ -9,6 +9,9 @@ queue_rules:
           - approved-reviews-by = ryanleecode
       - 'commits[*].commit_message ~= (?ms)\A(?=.*^git-subtree-dir: \S+$)(?=.*^git-subtree-split: [0-9a-f]{40}$)'
       - -linear-history
+      - or: # a failed checks / static takes the pull request out; check-failure alone also matches a cancelled run
+          - -check-failure = checks / static
+          - check-cancelled = checks / static
     merge_conditions:
       - check-success = checks / check
   - name: default
@@ -27,6 +30,9 @@ queue_rules:
                 - "modified-files ~= ^(vendor|vendored|third[_-]party|external|repos|subtrees?)/"
       - -added-files ~= ^(repos/constitution|repos/worktrunk-scripts|repos/effect|repos/alchemy)/
       - -modified-files ~= ^(repos/constitution|repos/worktrunk-scripts|repos/effect|repos/alchemy)/
+      - or: # a failed checks / static takes the pull request out; check-failure alone also matches a cancelled run
+          - -check-failure = checks / static
+          - check-cancelled = checks / static
     # Checked on Mergify's queue draft PR (mergify/merge-queue/*), i.e. CI on the PR rebased with main and any batch.
     merge_conditions:
       - check-success = checks / check
