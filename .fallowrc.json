@@ -581,6 +581,15 @@
         ]
       },
       {
+        "name": "library/stryker-js-sharding-core",
+        "patterns": [
+          "packages/stryker-js-sharding-core/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-sharding-core/core.d.mts"
+        ]
+      },
+      {
         "name": "library/stryker-js-html-reporter",
         "patterns": [
           "packages/stryker-js-html-reporter/**"
