@@ -12,6 +12,7 @@
       "outputLogs": "new-only",
       "inputs": [
         "src/**",
+        "**/*.bend",
         "tsconfig.json",
         "tsconfig.*.json",
         "package.json",
@@ -161,6 +162,18 @@
       "env": [
         "TSGO_FORMAT"
       ],
+      "cache": true
+    },
+    "proof": {
+      "inputs": [
+        "**/*.bend",
+        "package.json",
+        "$TURBO_ROOT$/flake.lock",
+        "$TURBO_ROOT$/nix/flake.lock",
+        "$TURBO_ROOT$/flake.nix",
+        "$TURBO_ROOT$/nix/flake.nix"
+      ],
+      "outputs": [],
       "cache": true
     }
   }
