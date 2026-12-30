@@ -54,6 +54,12 @@
           "apps/stryker-js/src/promises/run.ts",
           "apps/stryker-js/src/route-cli-request.workflow.ts",
           "apps/stryker-js/src/run-request.cell.ts"
+        ],
+        "publicFiles": [
+          "apps/stryker-js/src/mod.ts",
+          "apps/stryker-js/src/config/mod.ts",
+          "apps/stryker-js/src/events/mod.ts",
+          "apps/stryker-js/src/promises/mod.ts"
         ]
       },
       {
@@ -460,30 +466,75 @@
         ]
       },
       {
-        "name": "test",
+        "name": "test/stryker-fixtures",
         "patterns": [
-          "apps/stryker-js/src/__tests__/**",
-          "apps/stryker-js/tests/**",
-          "apps/stryker-js/testResources/**",
-          "packages/**/__tests__/**",
-          "packages/**/tests/**",
-          "packages/**/testResources/**",
-          "apps/stryker-package/testResources/**",
-          "**/*.test.ts",
-          "**/*.spec.ts",
-          "**/*.tst.ts",
-          "test/**"
+          "test/fixtures/**"
+        ]
+      },
+      {
+        "name": "test/stryker-test-harness",
+        "patterns": [
+          "test/harness/**"
+        ],
+        "publicFiles": [
+          "test/harness/src/mod.ts",
+          "test/harness/src/fixtures/global-setup.ts"
+        ]
+      },
+      {
+        "name": "test/stryker-oracle",
+        "patterns": [
+          "test/oracle/**"
+        ],
+        "publicFiles": [
+          "test/oracle/src/mod.ts"
+        ]
+      },
+      {
+        "name": "test/stryker-process-coverage",
+        "patterns": [
+          "test/process-coverage/**"
+        ],
+        "publicFiles": [
+          "test/process-coverage/src/mod.ts",
+          "test/process-coverage/src/preload.ts"
+        ]
+      },
+      {
+        "name": "test/stryker-config-tests",
+        "patterns": [
+          "test/stryker-config/**"
+        ]
+      },
+      {
+        "name": "test/stryker-js-cli-contract-tests",
+        "patterns": [
+          "test/stryker-js-cli-contract/**"
+        ]
+      },
+      {
+        "name": "test/stryker-js-html-reporter-tests",
+        "patterns": [
+          "test/stryker-js-html-reporter/**"
+        ]
+      },
+      {
+        "name": "test/stryker-js-plugin-interface-tests",
+        "patterns": [
+          "test/stryker-js-plugin-interface/**"
+        ]
+      },
+      {
+        "name": "test/vitest-config-tests",
+        "patterns": [
+          "test/vitest-config/**"
         ]
       },
       {
         "name": "tool-settings",
         "patterns": [
-          ".dependency-cruiser.cjs",
+          "*.ts",
           ".lintstagedrc.js",
-          "commitlint.config.ts",
-          "oxlint-effect-spelling-rules.ts",
-          "oxlint-workflow-property-exemptions.ts",
-          "packages/toolchain/**",
           "**/stryker.config.ts",
           "**/vitest.config.ts",
           "**/vitest.mutation.config.ts",
@@ -530,9 +581,174 @@
         ]
       },
       {
-        "name": "libraries",
+        "name": "library/stryker-js-html-reporter",
         "patterns": [
-          "packages/**"
+          "packages/stryker-js-html-reporter/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-html-reporter/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-js-instrumenter",
+        "patterns": [
+          "packages/stryker-js-instrumenter/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-instrumenter/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-js-plugin-runtime",
+        "patterns": [
+          "packages/stryker-js-plugin-runtime/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-plugin-runtime/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-js-typescript-checker",
+        "patterns": [
+          "packages/stryker-js-typescript-checker/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-typescript-checker/src/mod.ts",
+          "packages/stryker-js-typescript-checker/src/runtime/mod.ts",
+          "packages/stryker-js-typescript-checker/src/type-query/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-js-vitest-runner",
+        "patterns": [
+          "packages/stryker-js-vitest-runner/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-vitest-runner/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-js-angular",
+        "patterns": [
+          "packages/frameworks/angular/**"
+        ],
+        "publicFiles": [
+          "packages/frameworks/angular/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-js-svelte",
+        "patterns": [
+          "packages/frameworks/svelte/**"
+        ],
+        "publicFiles": [
+          "packages/frameworks/svelte/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-ignorer-angular",
+        "patterns": [
+          "packages/ignorers/angular/**"
+        ],
+        "publicFiles": [
+          "packages/ignorers/angular/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-ignorer-effect-schema-declarations",
+        "patterns": [
+          "packages/ignorers/effect-schema-declarations/**"
+        ],
+        "publicFiles": [
+          "packages/ignorers/effect-schema-declarations/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-ignorer-in-source-vitest-block",
+        "patterns": [
+          "packages/ignorers/in-source-vitest-block/**"
+        ],
+        "publicFiles": [
+          "packages/ignorers/in-source-vitest-block/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-ignorer-kit-root",
+        "patterns": [
+          "packages/ignorers/kit/src/*.ts"
+        ],
+        "publicFiles": [
+          "packages/ignorers/kit/src/mod.ts"
+        ]
+      },
+      {
+        "name": "library/stryker-ignorer-kit-tester",
+        "patterns": [
+          "packages/ignorers/kit/src/tester/**"
+        ],
+        "publicFiles": [
+          "packages/ignorers/kit/src/tester/mod.ts"
+        ]
+      },
+      {
+        "name": "toolchain/oxlint-ignorer-config",
+        "patterns": [
+          "packages/toolchain/oxlint-ignorer-config/**"
+        ],
+        "publicFiles": [
+          "packages/toolchain/oxlint-ignorer-config/lib/base.js",
+          "packages/toolchain/oxlint-ignorer-config/lib/base.d.ts"
+        ]
+      },
+      {
+        "name": "toolchain/stryker-config",
+        "patterns": [
+          "packages/toolchain/stryker-config/**"
+        ],
+        "publicFiles": [
+          "packages/toolchain/stryker-config/lib/base.js",
+          "packages/toolchain/stryker-config/lib/base.d.ts"
+        ]
+      },
+      {
+        "name": "toolchain/tsdown-config",
+        "patterns": [
+          "packages/toolchain/tsdown-config/**"
+        ],
+        "publicFiles": [
+          "packages/toolchain/tsdown-config/lib/base.js",
+          "packages/toolchain/tsdown-config/lib/base.d.ts"
+        ]
+      },
+      {
+        "name": "toolchain/vitest-config",
+        "patterns": [
+          "packages/toolchain/vitest-config/**"
+        ],
+        "publicFiles": [
+          "packages/toolchain/vitest-config/lib/base.js",
+          "packages/toolchain/vitest-config/lib/base.d.ts",
+          "packages/toolchain/vitest-config/lib/schema-laws.js",
+          "packages/toolchain/vitest-config/lib/schema-laws.d.ts",
+          "packages/toolchain/vitest-config/lib/telemetry.js",
+          "packages/toolchain/vitest-config/lib/telemetry.d.ts"
+        ]
+      },
+      {
+        "name": "test",
+        "patterns": [
+          "apps/stryker-js/src/__tests__/**",
+          "apps/stryker-js/tests/**",
+          "apps/stryker-js/testResources/**",
+          "packages/**/__tests__/**",
+          "packages/**/tests/**",
+          "packages/**/testResources/**",
+          "apps/stryker-package/testResources/**",
+          "**/*.test.ts",
+          "**/*.spec.ts",
+          "**/*.tst.ts",
+          "test/**",
+          "**/test-types/**"
         ]
       }
     ],
@@ -547,22 +763,22 @@
           "engine/files",
           "engine/lifecycle",
           "engine/core",
-          "engine/sandbox",
           "engine/planning",
+          "engine/sandbox",
           "engine/workers",
           "engine/reporting",
           "engine/survivors",
           "contract/stryker-js-plugin-interface",
           "contract/stryker-js-cli-contract",
-          "libraries",
+          "library/stryker-js-html-reporter",
           "engine/checker",
           "engine/mcp",
           "engine/serve",
           "engine/audit",
-          "engine/verdicts",
           "engine/feedback",
-          "engine/rerun",
-          "engine/shard"
+          "engine/shard",
+          "engine/verdicts",
+          "engine/rerun"
         ],
         "allowTypeOnly": [
           "contract/stryker-framework-interface",
@@ -575,8 +791,8 @@
         "allow": [
           "contract/stryker-js-plugin-interface",
           "engine/files",
-          "engine/planning",
-          "engine/lifecycle"
+          "engine/lifecycle",
+          "engine/planning"
         ]
       },
       {
@@ -585,10 +801,9 @@
           "contract/stryker-js-plugin-interface",
           "engine/workers",
           "contract/stryker-js-cli-contract",
-          "engine/plugins",
-          "engine/reporting",
           "engine/core",
-          "engine/planning"
+          "engine/plugins",
+          "engine/reporting"
         ]
       },
       {
@@ -596,7 +811,7 @@
         "allow": [
           "contract/stryker-js-plugin-interface",
           "contract/stryker-js-cli-contract",
-          "libraries",
+          "library/stryker-js-instrumenter",
           "engine/core"
         ]
       },
@@ -618,7 +833,7 @@
       {
         "from": "engine/files",
         "allow": [
-          "libraries",
+          "library/stryker-js-instrumenter",
           "engine/core",
           "contract/stryker-js-cli-contract"
         ]
@@ -629,16 +844,17 @@
           "contract/stryker-js-cli-contract",
           "contract/stryker-js-plugin-interface",
           "engine/checker",
-          "engine/planning",
           "engine/files",
+          "engine/planning",
           "engine/plugins",
-          "engine/reporting",
           "engine/core",
+          "engine/reporting",
           "engine/workers",
           "engine/sandbox",
           "engine/shard",
-          "libraries",
-          "engine/configuration"
+          "library/stryker-js-instrumenter",
+          "engine/configuration",
+          "library/stryker-js-html-reporter"
         ],
         "allowTypeOnly": [
           "contract/stryker-ignorer-interface"
@@ -649,13 +865,13 @@
         "allow": [
           "contract/stryker-js-cli-contract",
           "contract/stryker-js-plugin-interface",
-          "engine/reporting",
-          "engine/feedback",
-          "engine/rerun",
-          "engine/lifecycle",
           "engine/core",
-          "engine/sandbox",
+          "engine/feedback",
+          "engine/lifecycle",
+          "engine/reporting",
+          "engine/rerun",
           "engine/files",
+          "engine/sandbox",
           "engine/workers"
         ],
         "allowTypeOnly": [
@@ -672,7 +888,7 @@
           "engine/configuration"
         ],
         "allowTypeOnly": [
-          "libraries"
+          "library/stryker-js-instrumenter"
         ]
       },
       {
@@ -680,7 +896,7 @@
         "allow": [
           "contract/stryker-js-plugin-interface",
           "contract/stryker-js-cli-contract",
-          "libraries",
+          "library/stryker-js-instrumenter",
           "engine/configuration",
           "engine/workers",
           "engine/files"
@@ -695,10 +911,11 @@
         "allow": [
           "contract/stryker-js-plugin-interface",
           "contract/stryker-js-cli-contract",
-          "libraries",
+          "library/stryker-js-instrumenter",
           "engine/core",
           "engine/files",
           "engine/planning",
+          "library/stryker-js-plugin-runtime",
           "engine/configuration",
           "engine/workers",
           "engine/plugins"
@@ -718,9 +935,9 @@
         "from": "engine/sandbox",
         "allow": [
           "contract/stryker-js-cli-contract",
-          "engine/files",
           "engine/core",
-          "libraries"
+          "engine/files",
+          "library/stryker-js-instrumenter"
         ],
         "allowTypeOnly": [
           "contract/stryker-js-plugin-interface"
@@ -730,7 +947,7 @@
         "from": "engine/serve",
         "allow": [
           "contract/stryker-js-cli-contract",
-          "libraries",
+          "library/stryker-js-html-reporter",
           "contract/stryker-js-plugin-interface",
           "engine/lifecycle",
           "engine/planning",
@@ -752,11 +969,11 @@
         "allow": [
           "contract/stryker-js-cli-contract",
           "contract/stryker-js-plugin-interface",
-          "engine/reporting",
           "engine/configuration",
+          "engine/core",
           "engine/files",
           "engine/lifecycle",
-          "engine/core"
+          "engine/reporting"
         ]
       },
       {
@@ -770,9 +987,10 @@
       {
         "from": "engine/workers",
         "allow": [
-          "libraries",
+          "library/stryker-js-instrumenter",
           "contract/stryker-js-plugin-interface",
-          "contract/stryker-js-cli-contract"
+          "contract/stryker-js-cli-contract",
+          "library/stryker-js-plugin-runtime"
         ]
       },
       {
@@ -780,44 +998,93 @@
         "allow": [
           "contract/stryker-js-cli-contract",
           "contract/stryker-js-plugin-interface",
-          "test",
-          "tool-settings"
+          "test/stryker-test-harness",
+          "toolchain/vitest-config"
         ]
       },
       {
-        "from": "test",
+        "from": "test/stryker-fixtures",
         "allow": [
-          "engine/files",
-          "contract/stryker-js-plugin-interface",
-          "engine/checker",
-          "engine/core",
-          "engine/planning",
-          "engine/rerun",
-          "engine/lifecycle",
+          "app/stryker-js"
+        ]
+      },
+      {
+        "from": "test/stryker-test-harness",
+        "allow": [
           "contract/stryker-js-cli-contract",
-          "engine/reporting",
-          "engine/audit",
-          "engine/verdicts",
-          "engine/workers",
-          "engine/configuration",
-          "engine/sandbox",
-          "engine/plugins",
-          "engine/feedback",
-          "app/stryker-js",
-          "engine/shard",
-          "libraries",
-          "tool-settings"
+          "contract/stryker-js-plugin-interface",
+          "test/stryker-oracle",
+          "test/stryker-process-coverage",
+          "toolchain/tsdown-config"
+        ]
+      },
+      {
+        "from": "test/stryker-oracle",
+        "allow": [
+          "tool-settings",
+          "contract/stryker-js-plugin-interface",
+          "library/stryker-js-instrumenter",
+          "contract/stryker-js-cli-contract",
+          "library/stryker-js-typescript-checker",
+          "toolchain/tsdown-config",
+          "toolchain/vitest-config"
+        ]
+      },
+      {
+        "from": "test/stryker-process-coverage",
+        "allow": [
+          "toolchain/tsdown-config",
+          "toolchain/vitest-config"
+        ]
+      },
+      {
+        "from": "test/stryker-config-tests",
+        "allow": [
+          "toolchain/stryker-config",
+          "toolchain/vitest-config"
+        ]
+      },
+      {
+        "from": "test/stryker-js-cli-contract-tests",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "toolchain/vitest-config"
+        ]
+      },
+      {
+        "from": "test/stryker-js-html-reporter-tests",
+        "allow": [
+          "toolchain/stryker-config",
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract",
+          "library/stryker-js-html-reporter",
+          "toolchain/vitest-config"
         ],
         "allowTypeOnly": [
-          "engine/serve",
-          "contract/stryker-framework-interface",
-          "contract/stryker-ignorer-interface"
+          "app/stryker-js"
+        ]
+      },
+      {
+        "from": "test/stryker-js-plugin-interface-tests",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "toolchain/vitest-config"
+        ]
+      },
+      {
+        "from": "test/vitest-config-tests",
+        "allow": [
+          "toolchain/vitest-config"
         ]
       },
       {
         "from": "tool-settings",
         "allow": [
-          "app/stryker-js"
+          "toolchain/stryker-config",
+          "app/stryker-js",
+          "toolchain/tsdown-config",
+          "toolchain/vitest-config",
+          "toolchain/oxlint-ignorer-config"
         ]
       },
       {
@@ -845,14 +1112,153 @@
         "allow": []
       },
       {
-        "from": "libraries",
+        "from": "library/stryker-js-html-reporter",
         "allow": [
+          "library/stryker-js-instrumenter",
           "contract/stryker-js-plugin-interface",
           "contract/stryker-js-cli-contract"
+        ]
+      },
+      {
+        "from": "library/stryker-js-instrumenter",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract",
+          "library/stryker-ignorer-effect-schema-declarations"
         ],
         "allowTypeOnly": [
-          "contract/stryker-framework-interface",
+          "contract/stryker-ignorer-interface",
+          "contract/stryker-framework-interface"
+        ]
+      },
+      {
+        "from": "library/stryker-js-plugin-runtime",
+        "allow": [
+          "contract/stryker-js-cli-contract",
+          "contract/stryker-js-plugin-interface"
+        ]
+      },
+      {
+        "from": "library/stryker-js-typescript-checker",
+        "allow": [
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract",
+          "library/stryker-js-instrumenter",
+          "library/stryker-js-plugin-runtime",
+          "app/stryker-js"
+        ]
+      },
+      {
+        "from": "library/stryker-js-vitest-runner",
+        "allow": [
+          "library/stryker-js-instrumenter",
+          "contract/stryker-js-plugin-interface",
+          "contract/stryker-js-cli-contract",
+          "library/stryker-js-plugin-runtime"
+        ]
+      },
+      {
+        "from": "library/stryker-js-angular",
+        "allow": [],
+        "allowTypeOnly": [
+          "contract/stryker-framework-interface"
+        ]
+      },
+      {
+        "from": "library/stryker-js-svelte",
+        "allow": [],
+        "allowTypeOnly": [
+          "contract/stryker-framework-interface"
+        ]
+      },
+      {
+        "from": "library/stryker-ignorer-angular",
+        "allow": [
+          "library/stryker-ignorer-kit-root",
+          "library/stryker-ignorer-kit-tester"
+        ],
+        "allowTypeOnly": [
           "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "library/stryker-ignorer-effect-schema-declarations",
+        "allow": [
+          "library/stryker-ignorer-kit-tester",
+          "library/stryker-ignorer-kit-root"
+        ],
+        "allowTypeOnly": [
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "library/stryker-ignorer-in-source-vitest-block",
+        "allow": [
+          "library/stryker-ignorer-kit-tester",
+          "library/stryker-ignorer-kit-root"
+        ],
+        "allowTypeOnly": [
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "library/stryker-ignorer-kit-root",
+        "allow": [],
+        "allowTypeOnly": [
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "library/stryker-ignorer-kit-tester",
+        "allow": [],
+        "allowTypeOnly": [
+          "contract/stryker-ignorer-interface"
+        ]
+      },
+      {
+        "from": "toolchain/oxlint-ignorer-config",
+        "allow": []
+      },
+      {
+        "from": "toolchain/stryker-config",
+        "allow": []
+      },
+      {
+        "from": "toolchain/tsdown-config",
+        "allow": []
+      },
+      {
+        "from": "toolchain/vitest-config",
+        "allow": []
+      },
+      {
+        "from": "test",
+        "allow": [
+          "engine/reporting",
+          "engine/files",
+          "contract/stryker-js-plugin-interface",
+          "engine/checker",
+          "engine/core",
+          "engine/planning",
+          "engine/rerun",
+          "engine/lifecycle",
+          "contract/stryker-js-cli-contract",
+          "engine/audit",
+          "engine/verdicts",
+          "engine/workers",
+          "engine/configuration",
+          "engine/sandbox",
+          "engine/plugins",
+          "engine/feedback",
+          "app/stryker-js",
+          "engine/shard",
+          "library/stryker-js-plugin-runtime",
+          "library/stryker-js-vitest-runner",
+          "library/stryker-ignorer-kit-root"
+        ],
+        "allowTypeOnly": [
+          "contract/stryker-ignorer-interface",
+          "library/stryker-ignorer-kit-tester"
         ]
       }
     ]
@@ -865,9 +1271,6 @@
   "ignoreUnresolvedImports": [
     "./stryker-setup.mjs"
   ],
-  "ignoreDependencies": [
-    "dependency-cruiser"
-  ],
   "workspaces": {
     "settings": {
       "test/fixtures": {
@@ -875,6 +1278,26 @@
           "@systemfsoftware/stryker-js"
         ]
       }
+    }
+  },
+  "bannedDependencies": {
+    "oxc-parser": {
+      "reason": "The parser-free root entry of @systemfsoftware/stryker-ignorer-kit keeps parser imports behind ./tester.",
+      "zones": [
+        "library/stryker-ignorer-kit-root"
+      ],
+      "exclude": [
+        "**/package.json"
+      ]
+    },
+    "oxc-walker": {
+      "reason": "The parser-free root entry of @systemfsoftware/stryker-ignorer-kit keeps parser imports behind ./tester.",
+      "zones": [
+        "library/stryker-ignorer-kit-root"
+      ],
+      "exclude": [
+        "**/package.json"
+      ]
     }
   }
 }

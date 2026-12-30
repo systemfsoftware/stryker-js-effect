@@ -42,5 +42,4 @@ export const packageDirectoryOf = (packageName: string): string => {
 
 export const applicationDirectoryOf = (packageName: string): string => packageDirectoryOf(packageName)
 
-export const workspaceRoots = (): readonly string[] =>
-  [...new Set(workspacePackages().map((entry) => entry.path.split('/')[0]!))].sort()
+export const workspacePackagePaths = (): readonly string[] => workspacePackages().map((entry) => entry.path)

@@ -9,14 +9,17 @@
     };
     gritlint.url = "github:systemfsoftware/gritlint";
     dprint.url = "github:systemfsoftware/dprint";
-    dependency-cruiser.url = "github:systemfsoftware/dependency-cruiser";
+    tool-sandbox = {
+      url = "github:systemfsoftware/tool-sandbox/d5defc77d1bf20678fb65f045ccf863dea2eab85";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     pnpm-release-management = {
       url = "github:systemfsoftware/pnpm-release-management";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { nixpkgs, comment-checker, gritlint, dprint, dependency-cruiser, pnpm-release-management, ... }:
+  outputs = { nixpkgs, comment-checker, gritlint, dprint, tool-sandbox, pnpm-release-management, ... }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forEachSystem = fn: nixpkgs.lib.genAttrs systems (system: fn nixpkgs.legacyPackages.${system});
@@ -25,7 +28,9 @@
       devShells = forEachSystem (pkgs:
         let
           system = pkgs.stdenv.hostPlatform.system;
-          fallow = pkgs.callPackage ./fallow.nix { };
+          fallow = pkgs.callPackage ./fallow.nix {
+            wrapSandboxed = tool-sandbox.lib.wrapSandboxed pkgs;
+          };
         in
         {
           default = pkgs.mkShell {
@@ -33,7 +38,6 @@
               dprint.packages.${system}.default
               comment-checker.packages.${system}.comment-checker
               gritlint.packages.${system}.gritlint-unwrapped
-              dependency-cruiser.packages.${system}.dependency-cruiser
               fallow
               pkgs.nodejs_26
               pkgs.deno
