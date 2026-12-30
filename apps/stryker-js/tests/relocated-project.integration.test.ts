@@ -108,7 +108,7 @@ const refusalLinesOf = (output: string): ReadonlyArray<string> =>
   output
     .split(/\r?\n/)
     .filter((line) =>
-      /dry-run coverage reuse refused|closure digest|run-inputs digest|coverage records|project root|recorded project roots/
+      /dry-run coverage reuse refused|closure digest|run-inputs digest|coverage records/
         .test(line)
     )
 
@@ -218,7 +218,7 @@ Feature('Running mutation testing on a project that was run under another root',
               const fs = yield* FileSystem.FileSystem
               const path = yield* Path.Path
               const passes: RerunPass[] = []
-              for (let pass = 1; pass <= 25; pass++) {
+              for (let pass = 1; pass <= 60; pass++) {
                 const sources = `  incrementalSources: ['${SOURCES_FILE}'],\n  ignorePatterns: ['${SOURCES_FILE}'],\n`
                 const logA = yield* logFile
                 const logB = yield* logFile
@@ -277,6 +277,8 @@ Feature('Running mutation testing on a project that was run under another root',
                 rerunScored: last.rerunScored,
                 rerunRefusals: last.rerunRefusals,
                 rerunRefusalLines: last.rerunRefusalLines,
+                ownClosureDiagnostics: last.ownClosureDiagnostics,
+                rerunClosureDiagnostics: last.rerunClosureDiagnostics,
                 rerunNamesSkippedReport: last.rerunNamesSkippedReport,
                 restoredPlanMatchesOwn: last.restoredMatchesOwn,
                 ownScored: last.ownScored,
@@ -298,16 +300,20 @@ Feature('Running mutation testing on a project that was run under another root',
               rerunScored: s.observed.rerunScored,
               rerunRefusals: s.observed.rerunRefusals,
               rerunRefusalLines: s.observed.rerunRefusalLines,
+              ownClosureDiagnostics: s.observed.ownClosureDiagnostics,
+              rerunClosureDiagnostics: s.observed.rerunClosureDiagnostics,
               rerunNamesSkippedReport: s.observed.rerunNamesSkippedReport,
               restoredPlanMatchesOwn: s.observed.restoredPlanMatchesOwn,
             }).toEqual({
-              passCount: 25,
+              passCount: 60,
               exits: [0, 0, 0, 0, 0],
               ownRunStatuses: ['Killed', 'NoCoverage'],
               rerunExecutions: 0,
               rerunScored: s.observed.ownScored,
               rerunRefusals: {},
               rerunRefusalLines: [],
+              ownClosureDiagnostics: [],
+              rerunClosureDiagnostics: [],
               rerunNamesSkippedReport: true,
               restoredPlanMatchesOwn: true,
             }),

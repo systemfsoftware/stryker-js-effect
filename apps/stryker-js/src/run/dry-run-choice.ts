@@ -60,6 +60,23 @@ const closureDigestInputOf = (analysis: ImportClosureAnalysis): string =>
     analysis.projectDigest,
   ].join('\n')
 
+const closureDebugLineOf = (present: ImportClosureAnalysis): string =>
+  `import-closure-debug: ${
+    JSON.stringify({
+      projectDigest: present.projectDigest,
+      closures: present.closures.map((closure) => ({
+        testFile: closure.testFile,
+        open: closure.open,
+        digest: closure.digest,
+        files: closure.files,
+      })),
+      fileHashes: [...(present.fileHashes ?? [])].sort((left, right) => left[0].localeCompare(right[0])),
+    })
+  }`
+
+const debugLogWhen = (enabled: boolean, line: string): Effect.Effect<void> =>
+  enabled ? Effect.logInfo(line) : Effect.void
+
 export const testClosureDigestOf = Effect.fnUntraced(function*(
   target: DryRunTarget,
   rootDir: string,
@@ -67,6 +84,7 @@ export const testClosureDigestOf = Effect.fnUntraced(function*(
   observedModules: Readonly<Record<string, readonly string[]>> | undefined,
 ) {
   const digest = yield* Digest.Digest
+  const debugClosure = target.project.testFiles.some((file) => file.endsWith('/test/killing.test.mjs'))
   const analysis = yield* analyzeImportClosure({
     rootDir,
     projectFiles: Arr.dedupe([...target.project.files.keys(), ...target.project.testFiles]),
@@ -74,22 +92,7 @@ export const testClosureDigestOf = Effect.fnUntraced(function*(
     globalInputs: [...globalInputs],
     ...(observedModules === undefined ? {} : { observedModules }),
   }).pipe(
-    Effect.tap((present) =>
-      Effect.logInfo(
-        `import-closure-debug: ${
-          JSON.stringify({
-            projectDigest: present.projectDigest,
-            closures: present.closures.map((closure) => ({
-              testFile: closure.testFile,
-              open: closure.open,
-              digest: closure.digest,
-              files: closure.files,
-            })),
-            fileHashes: [...(present.fileHashes ?? [])].sort((left, right) => left[0].localeCompare(right[0])),
-          })
-        }`,
-      )
-    ),
+    Effect.tap((present) => debugLogWhen(debugClosure, closureDebugLineOf(present))),
     Effect.tapCause((cause) => Effect.logInfo(`import-closure-error: testClosureDigestOf ${Cause.pretty(cause)}`)),
     Effect.option,
   )

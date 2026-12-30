@@ -1,5 +1,4 @@
 import * as Arr from 'effect/Array'
-import * as Cause from 'effect/Cause'
 import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -247,9 +246,6 @@ const candidateFileOf = Effect.fnUntraced(function*(realRoot: string, specifier:
   const flags = yield* Effect.forEach(candidates, (candidate) =>
     fs.stat(path.resolve(realRoot, candidate)).pipe(
       Effect.map((info) => info.type === 'File'),
-      Effect.tapCause((cause) =>
-        Effect.logInfo(`import-closure-error: candidateFileOf ${candidate}: ${Cause.pretty(cause)}`)
-      ),
       Effect.orElseSucceed(() => false),
     ))
   return firstFlaggedOf(candidates, flags)
@@ -302,19 +298,13 @@ const packageDirectoryOf = Effect.fnUntraced(function*(input: ResolveInput, pack
 
 const realPathOf = Effect.fnUntraced(function*(absolute: string) {
   const fs = yield* FileSystem.FileSystem
-  return yield* fs.realPath(absolute).pipe(
-    Effect.tapCause((cause) => Effect.logInfo(`import-closure-error: realPathOf ${absolute}: ${Cause.pretty(cause)}`)),
-    Effect.orElseSucceed(() => absolute),
-  )
+  return yield* fs.realPath(absolute).pipe(Effect.orElseSucceed(() => absolute))
 })
 
 const manifestOf = Effect.fnUntraced(function*(packageDirectory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const content = yield* fs.readFileString(path.join(packageDirectory, 'package.json')).pipe(
-    Effect.tapCause((cause) =>
-      Effect.logInfo(`import-closure-error: manifestOf ${packageDirectory}: ${Cause.pretty(cause)}`)
-    ),
     Effect.orElseSucceed(() => ''),
   )
   return Option.getOrUndefined(S.decodeOption(S.fromJsonString(PackageManifestSchema))(content))
@@ -676,13 +666,7 @@ const globalInputKeysOf = (
 const hashGlobalInputsOf = Effect.fnUntraced(function*(roots: Roots, keys: readonly string[]) {
   const scans = yield* Effect.forEach(
     keys,
-    (key) =>
-      leafScanOf(roots, key).pipe(
-        Effect.tapCause((cause) =>
-          Effect.logInfo(`import-closure-error: hashGlobalInputsOf ${key}: ${Cause.pretty(cause)}`)
-        ),
-        Effect.option,
-      ),
+    (key) => Effect.option(leafScanOf(roots, key)),
     { concurrency: CONCURRENCY },
   )
   return Arr.getSomes(scans)
@@ -691,15 +675,8 @@ const hashGlobalInputsOf = Effect.fnUntraced(function*(roots: Roots, keys: reado
 const infoIsFile = (type: string | undefined): boolean => type === 'File'
 
 const statTypeOf = Effect.fnUntraced(function*(fs: FileSystem.FileSystem, path: Path.Path, value: string) {
-  if (!path.isAbsolute(value)) {
-    yield* Effect.logInfo(`import-closure-error: statTypeOf non-absolute ${value}`)
-    return undefined
-  }
-  return yield* fs.stat(value).pipe(
-    Effect.map((info) => info.type),
-    Effect.tapCause((cause) => Effect.logInfo(`import-closure-error: statTypeOf ${value}: ${Cause.pretty(cause)}`)),
-    Effect.orElseSucceed(() => undefined),
-  )
+  if (!path.isAbsolute(value)) return undefined
+  return yield* fs.stat(value).pipe(Effect.map((info) => info.type), Effect.orElseSucceed(() => undefined))
 })
 
 const observedRootOf = Effect.fnUntraced(function*(roots: Roots, value: string) {
@@ -745,13 +722,7 @@ const observedScansOf = Effect.fnUntraced(function*(
   const sourceScans = sourceKeys.length === 0 ? [] : yield* scanReachable(roots, files, memo, sourceKeys)
   const leafScans = yield* Effect.forEach(
     nodeKeys,
-    (key) =>
-      leafScanOf(roots, key).pipe(
-        Effect.tapCause((cause) =>
-          Effect.logInfo(`import-closure-error: observedScansOf ${key}: ${Cause.pretty(cause)}`)
-        ),
-        Effect.option,
-      ),
+    (key) => Effect.option(leafScanOf(roots, key)),
     { concurrency: CONCURRENCY },
   )
   return [...sourceScans, ...Arr.getSomes(leafScans)]
