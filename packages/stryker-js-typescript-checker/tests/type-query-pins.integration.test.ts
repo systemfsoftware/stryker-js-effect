@@ -205,13 +205,13 @@ const checkPlain = (fixture: Fixture, content: string) =>
     }).pipe(Effect.provide(TypeScriptCheckerRuntime.layer(options)))
   }).pipe(Effect.orDie)
 
-const panicBesideACheck: Effect.Effect<
+const serverDiesBetweenQueries: Effect.Effect<
   { readonly answers: ReadonlyArray<Readonly<Record<string, string>>>; readonly statuses: Record<string, string> },
   never,
   Digest.Digest | HostPorts
 > = Effect.gen(function*() {
-  const fixture = yield* fixtureOf('type-query-panic')
-  const panic = yield* readQueryFile(fixture, 'panic.ts', [
+  const fixture = yield* fixtureOf('type-query-server-dies')
+  const first = yield* readQueryFile(fixture, 'first.ts', [
     { siteId: 'empty-tuple', line: 2, text: '[]', candidates: ['""'] },
   ])
   const plain = yield* readQueryFile(fixture, 'plain.ts', [
@@ -223,10 +223,14 @@ const panicBesideACheck: Effect.Effect<
     const baseline = HashSet.fromIterable(yield* tsgoServerPids)
     yield* Effect.orDie(typeQuery.query(requestOf(fixture, [warm])))
     const fresh = (yield* tsgoServerPids).filter((pid) => !HashSet.has(baseline, pid))
+    if (fresh.length === 0) {
+      return yield* Effect.die(new Error('no warmed tsgo server was spawned to kill between queries'))
+    }
+    yield* Effect.forEach(fresh, (pid) => signalPid(pid, 'SIGKILL'), { discard: true })
+    yield* waitForKilledServersGone(fresh)
     const [response, statuses] = yield* Effect.all([
-      Effect.orDie(typeQuery.query(requestOf(fixture, [panic, plain]))),
+      Effect.orDie(typeQuery.query(requestOf(fixture, [first, plain]))),
       checkPlain(fixture, plain.content),
-      Effect.forEach(fresh, (pid) => signalPid(pid, 'SIGKILL'), { discard: true }),
     ], { concurrency: 'unbounded' })
     return { answers: response.files.map(outcomeText), statuses }
   }).pipe(Effect.provide(TypeQueryTsgo.layer), Effect.scoped)
@@ -303,6 +307,22 @@ const killNewServers = (baseline: HashSet.HashSet<number>): Effect.Effect<void, 
   Effect.gen(function*() {
     const fresh = (yield* tsgoServerPids).filter((pid) => !HashSet.has(baseline, pid))
     yield* Effect.forEach(fresh, (pid) => signalPid(pid, 'SIGKILL'), { discard: true })
+  })
+
+const waitForKilledServersGone = (
+  killed: ReadonlyArray<number>,
+  attemptsLeft = 2000,
+): Effect.Effect<void, never, HostPorts> =>
+  Effect.gen(function*() {
+    const remaining = (yield* tsgoServerPids).filter((pid) => killed.includes(pid))
+    if (remaining.length === 0) return
+    if (attemptsLeft <= 0) {
+      return yield* Effect.die(
+        new Error(`killed tsgo server pids remained in tsgoServerPids: ${remaining.join(', ')}`),
+      )
+    }
+    yield* Effect.sleep('5 millis')
+    return yield* waitForKilledServersGone(killed, attemptsLeft - 1)
   })
 
 const frozenServer: Effect.Effect<
@@ -511,13 +531,17 @@ Feature('Answering type queries on a tsgo server of their own', { timeout: 120_0
     )
 
     scenario(
-      'A file that crashes tsgo is refused, the next file is answered, and a concurrent check is untouched',
+      'The tsgo server dies between two queries: the first file is refused server-crashed, the next is answered on a fresh server, and a concurrent check is untouched',
       Gherkin.Do.pipe(
-        When('the empty-tuple panic file and an ordinary file are queried while the checker checks that file')(
+        When(
+          'a warmed server is killed before the first and ordinary files are queried while the checker checks the ordinary file',
+        )(
           'seen',
-          () => panicBesideACheck,
+          () => serverDiesBetweenQueries,
         ),
-        Then('the panic file is refused server-crashed, the ordinary file is answered, and verdicts are usual')((
+        Then(
+          'the first file is refused server-crashed, the ordinary file is answered on a fresh server, and verdicts are usual',
+        )((
           s,
           expect,
         ) =>
