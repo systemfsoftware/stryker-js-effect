@@ -16,6 +16,7 @@ import {
   RELEASED_CLI,
   runCli,
   runCounted,
+  type ScoredMutant,
   scoredMutantsOf,
   scratchDirectory,
   statusesOf,
@@ -118,7 +119,20 @@ const planOf = (root: string, out: string) =>
     return { ...run, plan: yield* fs.readFileString(out).pipe(Effect.orElseSucceed(() => '')) }
   })
 
-Feature('Running mutation testing on a project that was run under another root')
+interface RerunPass {
+  readonly pass: number
+  readonly exits: ReadonlyArray<number | string>
+  readonly ownRunStatuses: readonly string[]
+  readonly rerunExecutions: number
+  readonly rerunRefusals: Record<string, number> | 'no reuse event'
+  readonly rerunRefusalLines: readonly string[]
+  readonly rerunNamesSkippedReport: boolean
+  readonly ownScored: readonly ScoredMutant[]
+  readonly rerunScored: readonly ScoredMutant[]
+  readonly restoredMatchesOwn: boolean
+}
+
+Feature('Running mutation testing on a project that was run under another root', { timeout: 1_200_000 })
   .withLayer(Engine.nodePlatformLayer)
   .live('the built stryker binary runs real projects in temporary directories')
   .body(({ scenario }) => {
@@ -196,20 +210,57 @@ Feature('Running mutation testing on a project that was run under another root')
             Effect.scoped(Effect.gen(function*() {
               const fs = yield* FileSystem.FileSystem
               const path = yield* Path.Path
-              const sources = `  incrementalSources: ['${SOURCES_FILE}'],\n  ignorePatterns: ['${SOURCES_FILE}'],\n`
-              const logA = yield* logFile
-              const logB = yield* logFile
-              const rootA = yield* writeProject(jsProjectFiles({ log: logA }))
-              const rootB = yield* writeProject(jsProjectFiles({ log: logB, configExtras: sources }))
-              const ownRun = yield* runCounted({ root: rootB, log: logB, args: ['run'] })
-              const outside = yield* scratchDirectory
-              const ownPlan = yield* planOf(rootB, path.join(outside, 'own.json'))
-              const otherRun = yield* runCounted({ root: rootA, log: logA, args: ['run'] })
-              const restored = yield* Effect.orDie(fs.readFileString(path.join(rootA, INCREMENTAL_FILE)))
-              yield* writeFiles(rootB, [[SOURCES_FILE, restored]])
-              const restoredPlan = yield* planOf(rootB, path.join(outside, 'restored.json'))
-              const rerun = yield* runCounted({ root: rootB, log: logB, args: ['run'] })
-              return { ownRun, ownPlan, otherRun, restoredPlan, rerun }
+              const passes: RerunPass[] = []
+              for (let pass = 1; pass <= 25; pass++) {
+                const sources = `  incrementalSources: ['${SOURCES_FILE}'],\n  ignorePatterns: ['${SOURCES_FILE}'],\n`
+                const logA = yield* logFile
+                const logB = yield* logFile
+                const rootA = yield* writeProject(jsProjectFiles({ log: logA }))
+                const rootB = yield* writeProject(jsProjectFiles({ log: logB, configExtras: sources }))
+                const ownRun = yield* runCounted({ root: rootB, log: logB, args: ['run'] })
+                const outside = yield* scratchDirectory
+                const ownPlan = yield* planOf(rootB, path.join(outside, 'own.json'))
+                const otherRun = yield* runCounted({ root: rootA, log: logA, args: ['run'] })
+                const restored = yield* Effect.orDie(fs.readFileString(path.join(rootA, INCREMENTAL_FILE)))
+                yield* writeFiles(rootB, [[SOURCES_FILE, restored]])
+                const restoredPlan = yield* planOf(rootB, path.join(outside, 'restored.json'))
+                const rerun = yield* runCounted({ root: rootB, log: logB, args: ['run'] })
+                const refusals = reuseRefusalsOf(rerun.output)
+                const refusalLines = refusalLinesOf(rerun.output)
+                const row: RerunPass = {
+                  pass,
+                  exits: [exitOf(ownRun), exitOf(ownPlan), exitOf(otherRun), exitOf(restoredPlan), exitOf(rerun)],
+                  ownRunStatuses: statusesOf(ownRun.scored),
+                  rerunExecutions: rerun.executions,
+                  rerunRefusals: refusals,
+                  rerunRefusalLines: refusalLines,
+                  rerunNamesSkippedReport: rerun.output.includes(
+                    'Skipped saved dry-run coverage: 1 recorded under another project root, 0 with no recorded root',
+                  ),
+                  ownScored: ownRun.scored,
+                  rerunScored: rerun.scored,
+                  restoredMatchesOwn: restoredPlan.plan === ownPlan.plan,
+                }
+                passes.push(row)
+                yield* Effect.sync(() => {
+                  console.log(`relocated rerun pass ${pass}: ${JSON.stringify(row)}`)
+                })
+                if (rerun.executions !== 0) break
+              }
+              const last = passes.at(-1)
+              if (last === undefined) return yield* Effect.die(new Error('no relocated rerun pass ran'))
+              return {
+                exits: last.exits,
+                ownRunStatuses: last.ownRunStatuses,
+                rerunExecutions: last.rerunExecutions,
+                rerunScored: last.rerunScored,
+                rerunRefusals: last.rerunRefusals,
+                rerunRefusalLines: last.rerunRefusalLines,
+                rerunNamesSkippedReport: last.rerunNamesSkippedReport,
+                restoredPlanMatchesOwn: last.restoredMatchesOwn,
+                ownScored: last.ownScored,
+                passes,
+              }
             })),
         ),
         Then(
@@ -217,31 +268,27 @@ Feature('Running mutation testing on a project that was run under another root')
         )(
           (s, expect) =>
             expect({
+              passCount: s.observed.passes.length,
               exits: [
-                s.observed.ownRun,
-                s.observed.ownPlan,
-                s.observed.otherRun,
-                s.observed.restoredPlan,
-                s.observed.rerun,
-              ].map(exitOf),
-              ownRunStatuses: statusesOf(s.observed.ownRun.scored),
-              rerunExecutions: s.observed.rerun.executions,
-              rerunScored: s.observed.rerun.scored,
-              rerunRefusals: reuseRefusalsOf(s.observed.rerun.output),
-              rerunRefusalLines: refusalLinesOf(s.observed.rerun.output),
-              rerunNamesSkippedReport: s.observed.rerun.output.includes(
-                'Skipped saved dry-run coverage: 1 recorded under another project root, 0 with no recorded root',
-              ),
-              restoredPlan: s.observed.restoredPlan.plan,
+                s.observed.exits,
+              ].flat(),
+              ownRunStatuses: s.observed.ownRunStatuses,
+              rerunExecutions: s.observed.rerunExecutions,
+              rerunScored: s.observed.rerunScored,
+              rerunRefusals: s.observed.rerunRefusals,
+              rerunRefusalLines: s.observed.rerunRefusalLines,
+              rerunNamesSkippedReport: s.observed.rerunNamesSkippedReport,
+              restoredPlanMatchesOwn: s.observed.restoredPlanMatchesOwn,
             }).toEqual({
+              passCount: 25,
               exits: [0, 0, 0, 0, 0],
               ownRunStatuses: ['Killed', 'NoCoverage'],
               rerunExecutions: 0,
-              rerunScored: s.observed.ownRun.scored,
+              rerunScored: s.observed.ownScored,
               rerunRefusals: {},
               rerunRefusalLines: [],
               rerunNamesSkippedReport: true,
-              restoredPlan: s.observed.ownPlan.plan,
+              restoredPlanMatchesOwn: true,
             }),
         ),
       ),
