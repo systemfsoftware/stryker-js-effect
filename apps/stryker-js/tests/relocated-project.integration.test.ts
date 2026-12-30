@@ -1,8 +1,11 @@
 import { Gherkin, Given, it, makeFeature, Then } from '@systemfsoftware/effect-gherkin-spec'
 import { Engine } from '@systemfsoftware/stryker-js'
+import { RunEvent } from '@systemfsoftware/stryker-js-cli-contract'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import * as S from 'effect/Schema'
 
 import {
   copyProject,
@@ -86,6 +89,27 @@ const TS_PROJECT = [
     ].join('\n'),
   ],
 ] as const
+
+const reuseRefusalsOf = (output: string): Record<string, number> | 'no reuse event' => {
+  const event = output
+    .split(/\r?\n/)
+    .flatMap((line) => Option.toArray(S.decodeOption(S.fromJsonString(RunEvent.RunEvent))(line)))
+    .find(S.is(RunEvent.ReuseReported))
+  if (event === undefined) return 'no reuse event'
+  return Object.fromEntries(
+    Object.entries(event.refused).filter((entry): entry is [string, number] =>
+      typeof entry[1] === 'number' && entry[1] > 0
+    ),
+  )
+}
+
+const refusalLinesOf = (output: string): ReadonlyArray<string> =>
+  output
+    .split(/\r?\n/)
+    .filter((line) =>
+      /dry-run coverage reuse refused|closure digest|run-inputs digest|coverage records|project root|recorded project roots/
+        .test(line)
+    )
 
 const planOf = (root: string, out: string) =>
   Effect.gen(function*() {
@@ -203,6 +227,8 @@ Feature('Running mutation testing on a project that was run under another root')
               ownRunStatuses: statusesOf(s.observed.ownRun.scored),
               rerunExecutions: s.observed.rerun.executions,
               rerunScored: s.observed.rerun.scored,
+              rerunRefusals: reuseRefusalsOf(s.observed.rerun.output),
+              rerunRefusalLines: refusalLinesOf(s.observed.rerun.output),
               rerunNamesSkippedReport: s.observed.rerun.output.includes(
                 'Skipped saved dry-run coverage: 1 recorded under another project root, 0 with no recorded root',
               ),
@@ -212,6 +238,8 @@ Feature('Running mutation testing on a project that was run under another root')
               ownRunStatuses: ['Killed', 'NoCoverage'],
               rerunExecutions: 0,
               rerunScored: s.observed.ownRun.scored,
+              rerunRefusals: {},
+              rerunRefusalLines: [],
               rerunNamesSkippedReport: true,
               restoredPlan: s.observed.ownPlan.plan,
             }),
