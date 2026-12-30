@@ -6,6 +6,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
 import { relativeNormalizedFileName } from '../modules/files.js'
@@ -53,28 +54,42 @@ const priorReportText = Effect.fnUntraced(function*(priorReportPath: string) {
   )
 })
 
-const priorMutantsOf = (text: string, basePath: string): ReadonlyArray<typeof PriorMutantShape.Type> =>
+const priorMutantsOf = (
+  text: string,
+  basePath: string,
+  separator: '/' | '\\',
+): Result.Result<ReadonlyArray<typeof PriorMutantShape.Type>, S.SchemaError> =>
   Option.match(S.decodeOption(S.fromJsonString(PriorReportDocument))(text), {
-    onNone: (): ReadonlyArray<typeof PriorMutantShape.Type> => [],
+    onNone: (): Result.Result<ReadonlyArray<typeof PriorMutantShape.Type>, S.SchemaError> => Result.succeed([]),
     onSome: (document) =>
-      Object.entries(document.files).flatMap(([file, fileResult]) => {
-        const fileName = `${basePath}/${file}`
-        const relativeFileName = relativeNormalizedFileName(fileName, basePath)
-        return fileResult.mutants.map((mutant): typeof PriorMutantShape.Type => ({
-          _tag: 'Mutant',
-          id: mutant.id,
-          fileName: S.decodeSync(Mutant.CanonicalFileName)(fileName),
-          mutatorName: Mutant.MutatorName.make(mutant.mutatorName),
-          replacement: mutant.replacement ?? mutant.mutatorName,
-          location: mutant.location,
-          relativeFileName,
-          probeEligibility: Mutant.Unprobed.make({ reason: 'not-decided' }),
-        }))
-      }),
+      Result.map(
+        Result.all(
+          Object.entries(document.files).map(([file, fileResult]) => {
+            const nativeFileName = `${basePath}/${file}`
+            const relativeFileName = relativeNormalizedFileName(nativeFileName, basePath)
+            return Result.map(
+              Mutant.canonicalFileNameOf(nativeFileName, separator),
+              (fileName) =>
+                fileResult.mutants.map((mutant): typeof PriorMutantShape.Type => ({
+                  _tag: 'Mutant',
+                  id: mutant.id,
+                  fileName,
+                  mutatorName: Mutant.MutatorName.make(mutant.mutatorName),
+                  replacement: mutant.replacement ?? mutant.mutatorName,
+                  location: mutant.location,
+                  relativeFileName,
+                  probeEligibility: Mutant.Unprobed.make({ reason: 'not-decided' }),
+                })),
+            )
+          }),
+        ),
+        (groups) => groups.flat(),
+      ),
   })
 
 const readMutantRerun = Effect.fnUntraced(function*(input: MutantRerunInput) {
   const path = yield* Path.Path
+  const separator = path.sep === '\\' ? '\\' : '/'
   const resolvedOptions = yield* resolveRerunOptions({
     cliOptions: input.cliOptions,
     mode: input.mode,
@@ -82,9 +97,18 @@ const readMutantRerun = Effect.fnUntraced(function*(input: MutantRerunInput) {
   })
   const priorReportPath = path.resolve(input.basePath, DEFAULT_PRIOR_REPORT)
   const text = yield* priorReportText(priorReportPath)
+  const priorMutants = yield* Effect.fromResult(priorMutantsOf(text, input.basePath, separator)).pipe(
+    Effect.mapError((cause) =>
+      RerunRefused.make({
+        exitClass: 'ConfigError',
+        unknownIds: [],
+        reason: `Cannot read a prior report file name at ${priorReportPath}: ${cause.message}`,
+      })
+    ),
+  )
   return {
     ids: [...input.ids],
-    priorMutants: priorMutantsOf(text, input.basePath),
+    priorMutants,
     priorReportPath,
     resolvedOptions,
     settle: input.settle,
@@ -104,22 +128,3 @@ export const mutantRerunAdmissionCell = Sandwich.named(SpanTaxonomy.Spans.rerun.
     CommandRejected: ({ issue }) =>
       Effect.fail(RerunRefused.make({ exitClass: 'ConfigError', unknownIds: [], reason: issue })),
   })
-
-if (import.meta.vitest !== void 0) {
-  const { it } = await import('@systemfsoftware/vitest')
-
-  it.prop(
-    '∀root_Rerun_≡CanonicalAbsoluteAndRelativeNames',
-    { of: [S.Int], subject: priorMutantsOf },
-    (subject, [id]) => {
-      const location = { start: { line: 1, column: 1 }, end: { line: 1, column: 5 } }
-      const mutant = { id: '0000000000000001', mutatorName: 'BooleanLiteral', status: 'Survived', location }
-      const text = JSON.stringify({ files: { 'src/a.ts': { source: 'true', mutants: [mutant] } } })
-      return ([[`C:\\work\\${id}`, `C:/work/${id}`], [`/work/${id}`, `/work/${id}`]] as const).every(([base, root]) =>
-        subject(text, base).some((prior) =>
-          prior.fileName === `${root}/src/a.ts` && prior.relativeFileName === 'src/a.ts'
-        )
-      )
-    },
-  )
-}

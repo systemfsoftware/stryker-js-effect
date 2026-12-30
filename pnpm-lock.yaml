@@ -1980,6 +1980,9 @@ importers:
       '@systemfsoftware/stryker-fixtures':
         specifier: workspace:^
         version: link:../fixtures
+      '@systemfsoftware/stryker-js':
+        specifier: workspace:^
+        version: link:../../apps/stryker-js
       '@systemfsoftware/stryker-js-instrumenter':
         specifier: workspace:^
         version: link:../../packages/stryker-js-instrumenter

@@ -305,16 +305,18 @@ const mapRunResult = (mutant: Mutant.MutantTestCoverage, result: TestRunner.Muta
 const uniqueNames = (names: readonly (string | undefined)[]): readonly string[] =>
   Arr.dedupe(Arr.filter(names, (name): name is string => name !== undefined))
 
-const partitionByFile = (files: Project['files'], fileNames: readonly string[], separator: string) => {
-  const keyOf = (name: string) => name.replaceAll('/', separator)
+const partitionByFile = (files: Project['files'], fileNames: readonly string[], separator: '/' | '\\') => {
   const [present, missing] = Arr.separate(
-    Arr.map(fileNames, (fileName) =>
-      Option.match(Option.fromUndefinedOr(files.get(keyOf(fileName))), {
-        onNone: () => Result.fail(fileName),
-        onSome: (file) => Result.succeed(file),
-      })),
+    Arr.map(
+      fileNames,
+      (fileName) =>
+        Option.match(Option.fromUndefinedOr(files.get(Mutant.nativeFileNameOf(fileName, separator))), {
+          onNone: () => Result.fail(fileName),
+          onSome: (file) => Result.succeed(file),
+        }),
+    ),
   )
-  return { missing, present, keyOf }
+  return { missing, present }
 }
 
 const originalSourcesOf = (originals: readonly (readonly [ProjectFile, string])[]) =>
@@ -605,7 +607,8 @@ const readMutatedSources = Effect.fn(SpanTaxonomy.Spans.mutationReportingReadMut
   input: MutationReportingInput,
   fileNames: readonly string[],
 ) {
-  const { missing, present, keyOf } = partitionByFile(input.project.files, fileNames, deps.path.sep)
+  const separator = deps.path.sep === '\\' ? '\\' : '/'
+  const { missing, present } = partitionByFile(input.project.files, fileNames, separator)
   yield* Effect.forEach(
     missing,
     (fileName) =>
@@ -620,7 +623,7 @@ const readMutatedSources = Effect.fn(SpanTaxonomy.Spans.mutationReportingReadMut
     const fileResult: Report.FileResult = {
       language: determineLanguage(fileName, input.formatRegistry),
       mutants: [],
-      source: Option.getOrElse(HashMap.get(sources, keyOf(fileName)), () => ''),
+      source: Option.getOrElse(HashMap.get(sources, Mutant.nativeFileNameOf(fileName, separator)), () => ''),
     }
     return [fileName, fileResult] as const
   }))
@@ -631,7 +634,8 @@ const readTestSources = Effect.fn(SpanTaxonomy.Spans.mutationReportingReadTestSo
   input: MutationReportingInput,
   fileNames: readonly string[],
 ) {
-  const { missing, present, keyOf } = partitionByFile(input.project.files, fileNames, deps.path.sep)
+  const separator = deps.path.sep === '\\' ? '\\' : '/'
+  const { missing, present } = partitionByFile(input.project.files, fileNames, separator)
   yield* Effect.forEach(
     missing,
     (fileName) =>
@@ -642,11 +646,13 @@ const readTestSources = Effect.fn(SpanTaxonomy.Spans.mutationReportingReadTestSo
   )
   const originals = yield* deps.projectFiles.readAllOriginal(present)
   const sources = originalSourcesOf(originals)
-  return HashMap.fromIterable(Arr.map(fileNames, (fileName) =>
-    Option.match(HashMap.get(sources, keyOf(fileName)), {
-      onNone: (): readonly [string, Report.TestFile] => [fileName, { tests: [] }],
-      onSome: (source): readonly [string, Report.TestFile] => [fileName, { tests: [], source }],
-    })))
+  return HashMap.fromIterable(
+    Arr.map(fileNames, (fileName) =>
+      Option.match(HashMap.get(sources, Mutant.nativeFileNameOf(fileName, separator)), {
+        onNone: (): readonly [string, Report.TestFile] => [fileName, { tests: [] }],
+        onSome: (source): readonly [string, Report.TestFile] => [fileName, { tests: [], source }],
+      })),
+  )
 })
 
 const assembleReport = Effect.fn(SpanTaxonomy.Spans.mutationReportingAssembleReport.name)(function*(
@@ -1062,20 +1068,6 @@ if (import.meta.vitest !== void 0) {
     Mutant: { Mutant, MutantStatusSchema },
     TestRunner: { MutantRunResultSchema, WallClockTimeoutReason },
   } = await import('@systemfsoftware/stryker-js-plugin-interface')
-
-  it.prop(
-    '∀source_Report_≡NativeAndCanonicalNamesReadTheSameOriginal',
-    { of: [S.Int, S.String], subject: partitionByFile },
-    (subject, [id, source]) => {
-      const name = `C:\\src\\${id}.ts`
-      const file = { name, mutate: true, content: undefined, originalContent: undefined }
-      const names = [`C:/src/${id}.ts`, name]
-      const { present, keyOf } = subject(new Map([[name, file]]), names, '\\')
-      const sources = originalSourcesOf(present.map((entry) => [entry, source]))
-      return present.length === names.length &&
-        names.every((path) => Option.getOrUndefined(HashMap.get(sources, keyOf(path))) === source)
-    },
-  )
 
   const MAX_SOURCE_COORDINATE = 1_000_000
 
