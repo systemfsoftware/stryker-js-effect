@@ -2,6 +2,7 @@ export {
   TraceContextPartsSchema,
   Traceparent,
   TraceparentHeader,
+  TraceparentPartsSchema,
   Tracestate,
   TracestateHeader,
 } from '../TraceContext.schema.js'

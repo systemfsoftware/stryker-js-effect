@@ -92,7 +92,7 @@ import {
 import {
   applyMutant,
   createMutant,
-  type Mutant,
+  type InstrumenterMutant,
   type MutatorContext,
   type MutatorEntry,
   type MutatorOptions,
@@ -158,12 +158,12 @@ export interface TransformerOptions extends MutatorOptions {
 export interface MutantCollector {
   /** 0-based, counting this collector's earlier occurrences of the same tuple. */
   readonly ordinalOf: (tuple: MutantTuple) => number
-  readonly append: (mutants: readonly Mutant[]) => void
-  readonly map: <A>(transform: (mutant: Mutant) => A) => readonly A[]
+  readonly append: (mutants: readonly InstrumenterMutant[]) => void
+  readonly map: <A>(transform: (mutant: InstrumenterMutant) => A) => readonly A[]
 }
 
 export const createMutantCollector = (): MutantCollector => {
-  const mutants: Mutant[] = []
+  const mutants: InstrumenterMutant[] = []
   const occurrences = new Map<string, number>()
   return {
     ordinalOf: (tuple) => {
@@ -287,7 +287,7 @@ export function mutantTestExpression(
 }
 
 function mutationCoverageSequenceExpression(
-  mutants: Iterable<Mutant>,
+  mutants: Iterable<InstrumenterMutant>,
   targetExpression?: Expression,
 ): Expression {
   const mutantIds = [...mutants].map((mutant) => stringLiteral(mutant.id))
@@ -299,7 +299,7 @@ function mutationCoverageSequenceExpression(
 
 export interface MutantPlacer {
   name: PlacerName
-  place(path: TraversePath, appliedMutants: Map<Mutant, Node>): Result.Result<void, Error>
+  place(path: TraversePath, appliedMutants: Map<InstrumenterMutant, Node>): Result.Result<void, Error>
 }
 
 const refusalPlacer = (refusal: PlacementRefusal): string =>
@@ -323,7 +323,7 @@ const refusalDetail = (refusal: PlacementRefusal): string =>
 const placementFailureMessage = (
   refusal: PlacementRefusal,
   node: Node,
-  mutants: readonly Mutant[],
+  mutants: readonly InstrumenterMutant[],
   fileName: string,
   lineStarts: LineStarts,
   basePath?: string,
@@ -339,7 +339,7 @@ const placementFailureMessage = (
 }
 
 function nodeOfKind<T extends Node>(
-  mutant: Mutant,
+  mutant: InstrumenterMutant,
   node: Node,
   isKind: (candidate: Node) => candidate is T,
   kind: string,
@@ -636,7 +636,10 @@ const statementsOf = (path: TraversePath): Result.Result<readonly Statement[], E
     : Result.map(statementOf(node), (statement) => [statement])
 }
 
-function guardedStatement(statement: Statement, entry: readonly [Mutant, Node]): Result.Result<Statement, Error> {
+function guardedStatement(
+  statement: Statement,
+  entry: readonly [InstrumenterMutant, Node],
+): Result.Result<Statement, Error> {
   return Result.map(
     nodeOfKind(entry[0], entry[1], isStatementKind, 'a statement'),
     (narrowed) => ifStatement(mutantTestExpression(entry[0].id), blockStatement([narrowed]), statement),
@@ -764,17 +767,17 @@ interface NodeFrame {
 interface ClaimedSite {
   readonly node: Node
   readonly facts: PlacementFacts
-  readonly applied: readonly (readonly [Mutant, Node])[]
+  readonly applied: readonly (readonly [InstrumenterMutant, Node])[]
 }
 
 interface PlannedPlacement {
   readonly node: Node
   readonly placer: PlacerName
-  readonly applied: readonly (readonly [Mutant, Node])[]
+  readonly applied: readonly (readonly [InstrumenterMutant, Node])[]
 }
 
 interface InstrumentationPlan {
-  readonly mutants: readonly Mutant[]
+  readonly mutants: readonly InstrumenterMutant[]
   readonly placements: readonly PlannedPlacement[]
   readonly warnings: readonly string[]
   readonly hasLiveMutants: boolean
@@ -797,7 +800,7 @@ interface PlacementContext {
 
 interface FoldState {
   readonly directiveRule: MutantRule
-  readonly mutants: readonly Mutant[]
+  readonly mutants: readonly InstrumenterMutant[]
   readonly warnings: readonly string[]
   readonly claims: readonly ClaimedSite[]
   readonly placements: readonly PlannedPlacement[]
@@ -845,7 +848,7 @@ const placerNameOf = (site: EditSite): PlacerName =>
     Match.exhaustive,
   )
 
-const replacementRecord = (mutant: Mutant, applied: Node): PlacedMutant => {
+const replacementRecord = (mutant: InstrumenterMutant, applied: Node): PlacedMutant => {
   const replacement = unwrapParenthesizedExpression(applied)
   return {
     id: mutant.id,
@@ -863,7 +866,7 @@ const plannedWithNodes = (
   planned: readonly PlannedMutant[],
   fileName: string,
   includes: (mutant: PlannedMutant) => boolean,
-): readonly Mutant[] =>
+): readonly InstrumenterMutant[] =>
   planned.flatMap((mutant, index) =>
     Option.match(Option.fromNullishOr(candidates[index]), {
       onNone: () => [],
@@ -1119,7 +1122,7 @@ const locationOfNode = (
 const refusedPlacement = (
   refusal: PlacementRefusal,
   node: Node,
-  mutants: readonly Mutant[],
+  mutants: readonly InstrumenterMutant[],
   context: PlacementContext,
 ): PlacementRefused =>
   PlacementRefused.make({
@@ -1127,9 +1130,9 @@ const refusedPlacement = (
   })
 
 const applyMutantToClaim = (
-  mutant: Mutant,
+  mutant: InstrumenterMutant,
   target: Node,
-  appliedSoFar: readonly Mutant[],
+  appliedSoFar: readonly InstrumenterMutant[],
   context: PlacementContext,
 ): Result.Result<Node, InstrumentationRefusal> =>
   Result.mapError(
@@ -1138,14 +1141,16 @@ const applyMutantToClaim = (
   )
 
 const applyToClaim = (
-  mutants: readonly Mutant[],
+  mutants: readonly InstrumenterMutant[],
   target: NodeFrame,
   state: FoldState,
   context: PlacementContext,
 ): Result.Result<FoldState, InstrumentationRefusal> => {
   const existing = state.claims.find((claim) => claim.node === target.node)
   const priorMutants = existing === undefined ? [] : existing.applied.map(([mutant]) => mutant)
-  const applied = mutants.reduce<Result.Result<readonly (readonly [Mutant, Node])[], InstrumentationRefusal>>(
+  const applied = mutants.reduce<
+    Result.Result<readonly (readonly [InstrumenterMutant, Node])[], InstrumentationRefusal>
+  >(
     (accumulated, mutant) =>
       Result.flatMap(accumulated, (entries) =>
         Result.map(
@@ -1163,7 +1168,7 @@ const applyToClaim = (
 }
 
 const attachPlaceable = (
-  mutants: readonly Mutant[],
+  mutants: readonly InstrumenterMutant[],
   frame: NodeFrame,
   state: FoldState,
   context: PlacementContext,

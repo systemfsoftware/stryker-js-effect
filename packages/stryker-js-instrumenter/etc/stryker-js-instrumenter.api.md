@@ -16,12 +16,12 @@ export namespace ErrorText {
 
 // @public (undocumented)
 export namespace Format {
-    export { EmbeddedFormatEntry, FormatClaim, FormatEntry, FormatHooks, FormatKind, FormatRegistry, ScriptFormatEntry, coreFormatRegistry, extensionOf, frameworkEntryOf, registerEntries };
+    export { Ast, AstFormat, AstTransformer, BaseAst, EmbeddedAst, EmbeddedFormatEntry, EmbeddedScript, EntryForFormat, FormatClaim, FormatEntry, FormatHooks, FormatKind, FormatRegistry, JSAst, ParseFailed, ParserContext, PrintFailed, PrinterContext, ScriptAst, ScriptFormat, ScriptFormatEntry, ScriptHooks, SpannedComment, TSAst, TransformerContext, TransformerOptions, TsxAst, coreFormatRegistry, extensionOf, frameworkEntryOf, registerEntries };
 }
 
 // @public (undocumented)
 export namespace Instrument {
-    export { File, FileDescription, FileDescriptions, InstrumentError, InstrumentFileSkip, InstrumentResult, InstrumenterContext, InstrumenterOptions, MutateDescription, MutateDescriptionSchema, ParserOptions, disableTypeChecks, instrument };
+    export { File, FileDescription, FileDescriptions, InstrumentError, InstrumentFileSkip, InstrumentResult, InstrumenterContext, InstrumenterOptions, InstrumenterOptionsSchema, MutateDescription, MutateDescriptionSchema, ParserOptions, disableTypeChecks, instrument };
 }
 
 // @public (undocumented)
@@ -38,7 +38,7 @@ export const locationOf: {
 
 // @public (undocumented)
 export namespace Mutator {
-    export { Mutator, MutatorContext, MutatorEntry, MutatorRegistry, MutatorSelection, RegistryCatalog, RegistryContribution, defaultMutators, registryOf, selectMutators, stockRegistry };
+    export { InstrumenterMutant, MutantCollector, MutantTuple, Mutator, MutatorContext, MutatorEntry, MutatorOptions, MutatorRegistry, MutatorSelection, RegistryCatalog, RegistryContribution, defaultMutators, registryOf, selectMutators, stockRegistry };
 }
 
 // @public (undocumented)
