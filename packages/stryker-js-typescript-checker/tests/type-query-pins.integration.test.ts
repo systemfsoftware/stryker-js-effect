@@ -217,11 +217,19 @@ const panicBesideACheck: Effect.Effect<
   const plain = yield* readQueryFile(fixture, 'plain.ts', [
     { siteId: 'union', line: 1, text: `'a'`, candidates: ['""'] },
   ])
-  const [response, statuses] = yield* Effect.all([
-    Effect.orDie(query(requestOf(fixture, [panic, plain]))),
-    checkPlain(fixture, plain.content),
-  ], { concurrency: 'unbounded' })
-  return { answers: response.files.map(outcomeText), statuses }
+  return yield* Effect.gen(function*() {
+    const typeQuery = yield* TypeQuery.TypeQuery
+    const warm = yield* readQueryFile(fixture, 'plain.ts', [])
+    const baseline = HashSet.fromIterable(yield* tsgoServerPids)
+    yield* Effect.orDie(typeQuery.query(requestOf(fixture, [warm])))
+    const fresh = (yield* tsgoServerPids).filter((pid) => !HashSet.has(baseline, pid))
+    const [response, statuses] = yield* Effect.all([
+      Effect.orDie(typeQuery.query(requestOf(fixture, [panic, plain]))),
+      checkPlain(fixture, plain.content),
+      Effect.forEach(fresh, (pid) => signalPid(pid, 'SIGKILL'), { discard: true }),
+    ], { concurrency: 'unbounded' })
+    return { answers: response.files.map(outcomeText), statuses }
+  }).pipe(Effect.provide(TypeQueryTsgo.layer), Effect.scoped)
 })
 
 const ownPidOf: Effect.Effect<number, never, FileSystem.FileSystem> = Effect.gen(function*() {
