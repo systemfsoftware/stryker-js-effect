@@ -25,6 +25,7 @@
           "@effect/platform-node-shared/NodeChildProcessSpawner",
           "@effect/platform-node-shared/NodeCrypto",
           "@effect/platform-node-shared/NodeSocketServer",
+          "@effect/platform-node/NodeStdio",
           "@effect/platform-node/NodeFileSystem",
           "@effect/platform-node/NodePath",
           "@effect/platform-node/NodeRuntime",
@@ -33,7 +34,8 @@
           "effect/FileSystem",
           "effect/Path",
           "effect/process/ChildProcess",
-          "effect/process/ChildProcessSpawner"
+          "effect/process/ChildProcessSpawner",
+          "effect/Stdio"
         ]
       }
     ]

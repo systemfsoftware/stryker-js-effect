@@ -161,6 +161,10 @@ NodeRuntime.runMain(
 )
 ```
 
+The host holds the worker's stdin open and never writes to it, so stdin ends when
+the host is gone, even if it was killed. Race the launch against that end, as the
+vitest runner's `src/worker.ts` does, or a killed host leaves the worker running.
+
 ## Trust boundary
 
 The host executes a plugin's _library_ module in its own process to read the
