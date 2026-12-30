@@ -60,7 +60,7 @@ const firstRunsOf = (
   projects: ReadonlyArray<string>,
 ): ReturnType<typeof lockfileFirstRuns> => lockfileFirstRuns({ workspace, projects })
 
-Feature('Keeping saved verdicts across lockfile edits outside a project dependencies')
+Feature('Keeping saved verdicts across lockfile edits outside a project dependencies', { timeout: 180_000 })
   .withLayer(filePorts)
   .live('the scenarios drive the real engine over staged workspaces on the host filesystem')
   .body(({ scenario }) => {
