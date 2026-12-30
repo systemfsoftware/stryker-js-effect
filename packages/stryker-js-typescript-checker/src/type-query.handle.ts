@@ -65,6 +65,8 @@ import {
   type ContextSlot,
   type LeftOperandMember,
 } from './classify-context-link.workflow.js'
+import { type CompilerApi, typeScriptCompiler } from './compiler.js'
+import type { CompilerError } from './Compiler.schema.js'
 import {
   annotatedOf,
   constAssertionOf,
@@ -183,11 +185,15 @@ const closeApi = (api: API): Effect.Effect<void> =>
 
 const closeServer = (server: Server): Effect.Effect<void> => closeApi(server.api)
 
-const openServer = (tsconfigFile: string, version: number): Effect.Effect<Server, TypeQuery.TypeQueryRefused> =>
+const openServer = (
+  tsconfigFile: string,
+  version: number,
+  compiler: CompilerApi,
+): Effect.Effect<Server, TypeQuery.TypeQueryRefused> =>
   Effect.gen(function*() {
     const overlay = makeOverlay()
     const api = yield* Effect.try({
-      try: () => new API({ fs: overlay.fs }),
+      try: () => compiler.createAPI(overlay.fs),
       catch: (cause) => projectOpenFailed(tsconfigFile, crash(cause).detail, version),
     })
     const snapshot = yield* Effect.tryPromise({
@@ -223,13 +229,14 @@ const getOrOpen = (
   servers: Servers,
   tsconfigFile: string,
   version: number,
+  compiler: CompilerApi,
 ): Effect.Effect<Server, TypeQuery.TypeQueryRefused> =>
   SynchronizedRef.modifyEffect(servers, (map) =>
     Option.match(HashMap.get(map, tsconfigFile), {
       onSome: (server) => Effect.succeed([server, map] as const),
       onNone: () =>
         Effect.map(
-          openServer(tsconfigFile, version),
+          openServer(tsconfigFile, version, compiler),
           (server) => [server, HashMap.set(map, tsconfigFile, server)] as const,
         ),
     }))
@@ -916,13 +923,14 @@ const serveFile = (
   tsconfigFile: string,
   file: TypeQuery.TypeQueryFile,
   version: number,
+  compiler: CompilerApi,
 ): Effect.Effect<TypeQuery.FileOutcome, TypeQuery.TypeQueryRefused> =>
-  Effect.flatMap(getOrOpen(servers, tsconfigFile, version), (server) =>
+  Effect.flatMap(getOrOpen(servers, tsconfigFile, version, compiler), (server) =>
     Semaphore.withPermit(
       server.lock,
       Effect.flatMap(isCurrent(servers, server), (current) =>
         Boolean.match(current, {
-          onFalse: () => Effect.suspend(() => serveFile(servers, tsconfigFile, file, version)),
+          onFalse: () => Effect.suspend(() => serveFile(servers, tsconfigFile, file, version, compiler)),
           onTrue: () =>
             Effect.timeoutOption(processFile(server, file), QUERY_GRACE).pipe(
               Effect.matchEffect({
@@ -937,7 +945,10 @@ const serveFile = (
         })),
     ))
 
-const makeShape = (servers: Servers): TypeQuery.TypeQueryShape => ({
+const makeShape = (
+  servers: Servers,
+  compilerEffect: Effect.Effect<CompilerApi, CompilerError>,
+): TypeQuery.TypeQueryShape => ({
   query: (
     request: TypeQuery.TypeQueryRequest,
   ): Effect.Effect<TypeQuery.TypeQueryResponse, TypeQuery.TypeQueryRefused> =>
@@ -945,28 +956,44 @@ const makeShape = (servers: Servers): TypeQuery.TypeQueryShape => ({
       const version = yield* Effect.fromOption(servedVersionOf(request.version), () =>
         unsupportedVersion(request.version))
       const tsconfigFile = normalizeFileName(request.tsconfigFile)
-      const files = yield* Boolean.match(Boolean.and(version === 1, hasFunctionBodySite(request)), {
+      yield* Boolean.match(Boolean.and(version === 1, hasFunctionBodySite(request)), {
         onTrue: () =>
           Effect.fail(functionBodyNeedsVersionTwo(request.version)),
-        onFalse: () =>
-          Effect.forEach(request.files, (file) => serveFile(servers, tsconfigFile, file, request.version), {
-            concurrency: 1,
-          }),
+        onFalse: () => Effect.void,
       })
+      const compiler = yield* compilerEffect.pipe(
+        Effect.mapError((error) =>
+          projectOpenFailed(
+            tsconfigFile,
+            `the configured compiler could not be loaded: ${error.message}`,
+            request.version,
+          )
+        ),
+      )
+      const files = yield* Effect.forEach(
+        request.files,
+        (file) => serveFile(servers, tsconfigFile, file, request.version, compiler),
+        { concurrency: 1 },
+      )
       return { version, files }
     }),
 })
 
-export const layer: Layer.Layer<TypeQuery.TypeQuery> = Layer.effect(
-  TypeQuery.TypeQuery,
-  Effect.map(
-    Effect.acquireRelease(
-      Effect.map(
-        SynchronizedRef.make<HashMap.HashMap<string, Server>>(HashMap.empty()),
-        (servers) => TypeQueryServers.make({}, servers),
+export const layerFor = (
+  compilerEffect: Effect.Effect<CompilerApi, CompilerError>,
+): Layer.Layer<TypeQuery.TypeQuery> =>
+  Layer.effect(
+    TypeQuery.TypeQuery,
+    Effect.map(
+      Effect.acquireRelease(
+        Effect.map(
+          SynchronizedRef.make<HashMap.HashMap<string, Server>>(HashMap.empty()),
+          (servers) => TypeQueryServers.make({}, servers),
+        ),
+        (self) => closeAllServers(TypeQueryServers.slot(self)),
       ),
-      (self) => closeAllServers(TypeQueryServers.slot(self)),
+      (self) => makeShape(TypeQueryServers.slot(self), compilerEffect),
     ),
-    (self) => makeShape(TypeQueryServers.slot(self)),
-  ),
-)
+  )
+
+export const layer: Layer.Layer<TypeQuery.TypeQuery> = layerFor(Effect.succeed(typeScriptCompiler))

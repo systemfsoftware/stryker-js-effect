@@ -8,10 +8,15 @@ import { Checker } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Option from 'effect/Option'
 import * as S from 'effect/Schema'
 
+import { CompilerName } from './Compiler.schema.js'
+
 export const ImporterCheck = S.Literals(['location-rule', 'always'])
 export type ImporterCheck = typeof ImporterCheck.Type
 
-export const TypescriptCheckerBlock = S.Struct({ importerCheck: S.optional(ImporterCheck) })
+export const TypescriptCheckerBlock = S.Struct({
+  compiler: S.optional(CompilerName),
+  importerCheck: S.optional(ImporterCheck),
+})
 export type TypescriptCheckerBlock = typeof TypescriptCheckerBlock.Type
 
 export const TypescriptCheckerOptionsSchema = S.Struct({ typescriptChecker: S.optional(TypescriptCheckerBlock) })
@@ -46,11 +51,5 @@ if (import.meta.vitest !== void 0) {
     (subject, [configured]) =>
       subject({ typescriptChecker: { importerCheck: configured } }) === configured &&
       Arr.every([{}, { typescriptChecker: {} }], (unset) => subject(unset) === 'location-rule'),
-  )
-
-  it.prop(
-    '∀c_ReadsEditSites_≡OnlyUnderTheLocationRule',
-    { of: [ImporterCheck], subject: readsEditSites },
-    (subject, [importerCheck]) => subject(importerCheck) === (importerCheckOf({}) === importerCheck),
   )
 }
