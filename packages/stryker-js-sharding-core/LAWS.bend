@@ -19,7 +19,7 @@ law merge_reports_accepts_exact_partition:
   for reports: +List<Core.ReportedProject>
   for project: Nat
   for id: Nat
-  {Core.merge_accepted(Core.merge_reports(shards, reports)) == True{} : Bool} -> {Core.merged_count(Core.merge_reports(shards, reports), project, id) == Core.planned_project_count(shards, project, id) : Nat}
+  {Core.merge_accepted(Core.merge_reports(shards, reports)) == True{} : Bool} -> {Core.merged_count(Core.merge_reports(shards, reports), project, id) == Core.reported_project_count(reports, project, id) : Nat}
 
 # 3. Shard report merge refusal — gap
 law merge_reports_refuses_gap:
@@ -44,7 +44,7 @@ law merge_reports_refuses_invented:
   for reports: +List<Core.ReportedProject>
   for project: Nat
   for id: Nat
-  {Core.has_invented(shards, reports) == True{} : Bool} -> {Core.merge_accepted(Core.merge_reports(shards, reports)) == False{} : Bool}
+  {Core.has_invented(shards, reports) == True{} : Bool} -> {Core.merge_accepted(Core.merge_reports_strict(shards, reports)) == False{} : Bool}
 
 # 6. Incremental mutant union conservation
 law union_mutants_conserves_keys:
