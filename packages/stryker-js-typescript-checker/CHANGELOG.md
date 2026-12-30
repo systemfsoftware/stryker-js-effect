@@ -1,5 +1,22 @@
 # @systemfsoftware/stryker-js-typescript-checker
 
+## 11.0.0
+
+### Major Changes
+
+- Hash and draw random bytes through Effect's `Digest` and `SecureRandom` services instead of `@noble/hashes` or Node's crypto module. Digests stay byte for byte identical, so saved reports and incremental cache keys remain valid. Public functions and layers that hash now require `Digest`; `Engine.nodePlatformLayer` and the CLI provide it. A run whose checker cannot compute its program digest now fails with that error instead of finishing without some verdicts.
+
+- Require TypeScript 7.1 and use its snapshot API. Installing the published checker 10.x alongside TypeScript 7.1 crashed at startup because it imported a TypeScript entry point that 7.1 removed; this release runs on TypeScript 7.1 and fixes that crash.
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
+- Upgrade `oxc-parser` and `@oxc-project/types` to 0.164.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-js-instrumenter@18.0.0
+
 ## 10.1.0
 
 ### Minor Changes
