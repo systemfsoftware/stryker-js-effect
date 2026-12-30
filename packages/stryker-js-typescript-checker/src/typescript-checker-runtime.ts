@@ -21,7 +21,7 @@ import { CheckMutantsCommand } from './Checker.schema.js'
 import { CheckerRuntime } from './CheckerRuntime.service.js'
 import { type CompilerError, DryRunCompileErrors } from './Compiler.schema.js'
 import { make as makeCompilerBlueprint } from './ts-compiler.blueprint.js'
-import { describeDiagnostics, groups, init, programDigest, type TSCompiler } from './ts-compiler.handle.js'
+import { compilerOf, describeDiagnostics, groups, init, programDigest, type TSCompiler } from './ts-compiler.handle.js'
 import { TypeScriptCompiler } from './ts-compiler.service.js'
 import * as TypeQueryTsgo from './type-query.handle.js'
 
@@ -124,7 +124,9 @@ export const layer = (
       )
       const scope = yield* Effect.scope
       const typeQuery = yield* Effect.cached(
-        Layer.buildWithScope(TypeQueryTsgo.layer, scope).pipe(Effect.map(Context.get(TypeQuery.TypeQuery))),
+        Layer.buildWithScope(TypeQueryTsgo.layerFor(compilerOf(compiler)), scope).pipe(
+          Effect.map(Context.get(TypeQuery.TypeQuery)),
+        ),
       )
       return CheckerRuntime.of({
         checker,

@@ -15,6 +15,7 @@ The TypeScript checker intercepts mutants _before_ they reach the test runner. I
 
 - Node.js `>=22.18.0`
 - TypeScript `>=7.1.0`
+- `tsrs` `7.1.0` (optional; required only when `typescriptChecker.compiler` is `'tsrs'`)
 - `@systemfsoftware/stryker-js` `>=5.0.0`
 
 ## Install
@@ -39,6 +40,12 @@ export default defineConfig({
 ## Options
 
 Options go in a `typescriptChecker` block of the Stryker config. A key the block does not define, or a value it does not accept, fails the check with `invalid-checker-options`.
+
+### `compiler`
+
+`'typescript'` (default) or `'tsrs'`.
+
+With `'tsrs'`, the compile checks, the emit comparison and the type queries run on the optional `tsrs` peer. If it is not installed, the check fails and names the install command. Any other value fails with `invalid-checker-options`.
 
 ### `importerCheck`
 
