@@ -5,6 +5,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
+import { systemError as platformSystemError } from 'effect/PlatformError'
 
 type ImportClosureAnalysis = ImportClosure.ImportClosureAnalysis
 
@@ -75,6 +76,65 @@ const writeFixture = (spec: FixtureSpec): Effect.Effect<string, PlatformError, F
 
 const removeDirectory = (root: string): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.ignore(FileSystem.FileSystem.pipe(Effect.flatMap((fs) => fs.remove(root, { recursive: true }))))
+
+interface ReadFailureObservation {
+  readonly errorTag: string
+  readonly reasonTag: string
+  readonly causeMessage: string
+  readonly readFailedOnce: boolean
+  readonly retryHasProjectDigest: boolean
+}
+
+const observeReadFailure = (root: string): Effect.Effect<ReadFailureObservation, never, ClosurePorts> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const input = inputOf(path, root, EXTERNAL_GLOBAL_INPUT)
+    const target = path.join(root, 'node_modules/@fixture/guard/guard.mjs')
+    let failed = false
+    const failingFs: FileSystem.FileSystem = {
+      ...fs,
+      readFileString: (file, encoding) => {
+        if (!failed && file === target) {
+          failed = true
+          return Effect.fail(
+            platformSystemError({
+              _tag: 'PermissionDenied',
+              module: 'FileSystem',
+              method: 'readFileString',
+              pathOrDescriptor: file,
+              description: 'injected read failure',
+              cause: new Error('injected'),
+            }),
+          )
+        }
+        return fs.readFileString(file, encoding)
+      },
+    }
+    const failure = yield* Effect.match(
+      analyzeImportClosure(input).pipe(Effect.provideService(FileSystem.FileSystem, failingFs)),
+      {
+        onFailure: (error) => ({
+          errorTag: error._tag,
+          reasonTag: error.reason._tag,
+          causeMessage: error.reason.cause instanceof Error ? error.reason.cause.message : '',
+        }),
+        onSuccess: () => ({ errorTag: 'Succeeded', reasonTag: '', causeMessage: '' }),
+      },
+    )
+    const retried = yield* Effect.match(
+      analyzeImportClosure(input).pipe(Effect.provideService(FileSystem.FileSystem, failingFs)),
+      {
+        onFailure: () => false,
+        onSuccess: (present) => present.projectDigest.length > 0,
+      },
+    )
+    return {
+      ...failure,
+      readFailedOnce: failed,
+      retryHasProjectDigest: retried,
+    }
+  })
 
 const OBSERVED_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/
 
@@ -1071,6 +1131,27 @@ Feature('Mapping a test file to the import closure it can reach')
         ),
         Then('the closure is open')((s, expect) =>
           expect({ open: openOf(s.observation.before, 'test/plugin.test.ts') }).toEqual({ open: true })
+        ),
+      ),
+    )
+
+    scenario(
+      'A failed read of a global input is a typed error that keeps its cause',
+      Gherkin.Do.pipe(
+        Given('a project with an installed global input')('root', () => writeFixture(EXTERNAL_GLOBAL_INPUT)),
+        When('the global input read fails once with a permission error')(
+          'observation',
+          (s) => observeReadFailure(s.root).pipe(Effect.ensuring(removeDirectory(s.root))),
+        ),
+        Then('the analysis fails with the platform error and its cause, and the next analysis succeeds')(
+          (s, expect) =>
+            expect(s.observation).toEqual({
+              errorTag: 'PlatformError',
+              reasonTag: 'PermissionDenied',
+              causeMessage: 'injected',
+              readFailedOnce: true,
+              retryHasProjectDigest: true,
+            }),
         ),
       ),
     )
