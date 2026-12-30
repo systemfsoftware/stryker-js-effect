@@ -30,22 +30,6 @@ export const importerCheckOf = (options: TypescriptCheckerOptions): ImporterChec
     (): ImporterCheck => 'location-rule',
   )
 
-export const compilerOf = (options: TypescriptCheckerOptions): CompilerName =>
-  Option.getOrElse(
-    Option.flatMapNullishOr(Option.fromUndefinedOr(options.typescriptChecker), (checker) => checker.compiler),
-    (): CompilerName => 'typescript',
-  )
-
-export interface CheckerSettings {
-  readonly compiler: CompilerName
-  readonly importerCheck: ImporterCheck
-}
-
-export const checkerSettingsOf = (options: TypescriptCheckerOptions): CheckerSettings => ({
-  compiler: compilerOf(options),
-  importerCheck: importerCheckOf(options),
-})
-
 export const readsEditSites = (importerCheck: ImporterCheck): boolean => importerCheck === 'location-rule'
 
 // ── command ────────────────────────────────────────────────────────────────

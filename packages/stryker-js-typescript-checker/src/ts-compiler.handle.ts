@@ -35,9 +35,8 @@ import type { FileSystemCallbacks } from 'typescript/fs'
 import { admitImporterShortcut } from './admit-importer-shortcut.workflow.js'
 import { captureAliasSpecifier } from './capture-alias-specifier.workflow.js'
 import {
-  type CheckerSettings,
-  checkerSettingsOf,
   type ImporterCheck,
+  importerCheckOf,
   readsEditSites,
   TypescriptCheckerBlock,
   UndecodedCheckerBlock,
@@ -190,10 +189,13 @@ const runtimeOf = (self: TSCompiler): TSCompilerRuntime => TSCompiler.slot(self)
 export const decided = <A>(result: Result.Result<A, never>): A =>
   Result.match(result, { onFailure: (refused) => refused, onSuccess: (decision) => decision })
 
-const compilerNameOfOptions = (options: Options.StrykerOptions): CompilerName =>
+const compilerNameOfOptions = (
+  options: Options.StrykerOptions,
+): Effect.Effect<CompilerName, InvalidCheckerOptions> =>
   Result.match(S.decodeResult(S.Struct({ compiler: S.optional(CompilerName) }))(options['typescriptChecker'] ?? {}), {
-    onFailure: (): CompilerName => 'typescript',
-    onSuccess: (block) => Option.getOrElse(Option.fromUndefinedOr(block.compiler), (): CompilerName => 'typescript'),
+    onFailure: (issue) => Effect.fail(InvalidCheckerOptions.make({ detail: issue.message })),
+    onSuccess: (block) =>
+      Effect.succeed(Option.getOrElse(Option.fromUndefinedOr(block.compiler), (): CompilerName => 'typescript')),
   })
 
 export const compilerOf = Effect.fnUntraced(function*(
@@ -204,7 +206,8 @@ export const compilerOf = Effect.fnUntraced(function*(
   return yield* Option.match(Option.fromUndefinedOr(state.compiler), {
     onNone: () =>
       Effect.gen(function*() {
-        const selected = yield* selectCompiler(compilerNameOfOptions(rt.options), {
+        const name = yield* compilerNameOfOptions(rt.options)
+        const selected = yield* selectCompiler(name, {
           host: rt.host,
           pathService: rt.pathService,
         })
@@ -1942,14 +1945,14 @@ if (import.meta.vitest !== void 0) {
 const readCheckerBlock = S.decodeUnknownEffect(UndecodedCheckerBlock)
 const decodeCheckerBlock = S.decodeUnknownEffect(S.UndefinedOr(TypescriptCheckerBlock), { onExcessProperty: 'error' })
 
-const checkerSettingsOfOptions = (
+const importerCheckOfOptions = (
   options: Options.StrykerOptions,
-): Effect.Effect<CheckerSettings, InvalidCheckerOptions> =>
+): Effect.Effect<ImporterCheck, InvalidCheckerOptions> =>
   readCheckerBlock(options).pipe(
     Effect.flatMap(({ typescriptChecker }) => decodeCheckerBlock(typescriptChecker)),
     Effect.mapBoth({
       onFailure: (issue) => InvalidCheckerOptions.make({ detail: issue.message }),
-      onSuccess: (typescriptChecker) => checkerSettingsOf(typescriptChecker === undefined ? {} : { typescriptChecker }),
+      onSuccess: (typescriptChecker) => importerCheckOf(typescriptChecker === undefined ? {} : { typescriptChecker }),
     }),
   )
 
@@ -2305,7 +2308,7 @@ export const check: {
     yield* Ref.set(rt.tally, emptyTally)
     const state = yield* SynchronizedRef.get(rt.state)
     const compiler = yield* compilerOf(self)
-    const mode = (yield* checkerSettingsOfOptions(rt.options)).importerCheck
+    const mode = yield* importerCheckOfOptions(rt.options)
     yield* steps.resetMutatedFiles(state.lastMutants)
     yield* steps.refreshSnapshot(Arr.dedupe([...state.lastMutatedFileNames, ...fileNamesOf(steps, mutants)]))
     const originals = yield* originalsOf(steps, mode, mutants)

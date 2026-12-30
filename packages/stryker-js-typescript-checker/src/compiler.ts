@@ -154,20 +154,43 @@ const platformPackageNamesOf = (manifest: PackageManifest): ReadonlyArray<string
 
 const binaryNameOf = (): string => globalThis.process.platform === 'win32' ? 'tsrs.exe' : 'tsrs'
 
+const notInstalledErrorOf = (missing: ReadonlyArray<string>): CompilerUnavailableError => {
+  const names = missing.map((name) => `'${name}'`).join(', ')
+  return unavailable(
+    'tsrs',
+    new Error(
+      missing.length === 1
+        ? `tsrs lists native package ${names} for this platform, but it is not installed`
+        : `tsrs lists native packages ${names} for this platform, but none are installed`,
+    ),
+    true,
+  )
+}
+
 const tsrsBinaryOf = (
   host: FileSystem.FileSystem,
   pathService: Path.Path,
   tsrsPackageJsonPath: string,
   dependencies: ReadonlyArray<string>,
+  missing: ReadonlyArray<string> = [],
 ): Effect.Effect<string, CompilerUnavailableError> =>
   Option.match(Arr.head(dependencies), {
-    onNone: () => Effect.fail(unavailable('tsrs', new Error('tsrs lists no native package for this platform'), true)),
+    onNone: () =>
+      Option.match(Arr.head(missing), {
+        onNone: () =>
+          Effect.fail(unavailable('tsrs', new Error('tsrs lists no native package for this platform'), false)),
+        onSome: () => Effect.fail(notInstalledErrorOf(missing)),
+      }),
     onSome: (dependency) =>
       Effect.flatMap(
         firstExistingFileOf(host, dependencyPackageJsonCandidatesOf(pathService, tsrsPackageJsonPath, dependency)),
         (packageJsonPath) =>
           Option.match(packageJsonPath, {
-            onNone: () => tsrsBinaryOf(host, pathService, tsrsPackageJsonPath, Arr.drop(dependencies, 1)),
+            onNone: () =>
+              tsrsBinaryOf(host, pathService, tsrsPackageJsonPath, Arr.drop(dependencies, 1), [
+                ...missing,
+                dependency,
+              ]),
             onSome: (found) => {
               const binaryPath = pathService.join(pathService.dirname(found), binaryNameOf())
               return Effect.flatMap(statIfPresentOf('tsrs', host, binaryPath), (info) =>
