@@ -39,7 +39,7 @@ import {
   ConfigFileRequest,
   discoverConfigFile,
 } from './discover-config-file.workflow.js'
-import { extendsStep, ExtendsStepCommand } from './extends-step.workflow.js'
+import { extendsStep, ExtendsStepCommand, type ExtendsStepDecision } from './extends-step.workflow.js'
 
 export function importModule<A = unknown>(moduleName: string): Effect.Effect<A, StrykerError> {
   return Effect.tryPromise({
@@ -53,7 +53,7 @@ export const initialExtendsStepState: ExtendsStepState = {
   documents: [],
 }
 
-export const decideExtendsStep = extendsStep
+export const decideExtendsStep = (command: ExtendsStepCommand): ExtendsStepDecision => extendsStep(command)
 
 const CONFIG_FILE_NAME_PREFIXES: readonly string[] = ['', '.']
 const CONFIG_FILE_NAME_SUFFIXES: readonly string[] = ['.conf', '.config']

@@ -39,7 +39,7 @@ import type { FrameworkClaimant } from '../modules/plugins.js'
 import { validateReporterNames } from '../modules/reporting.js'
 import { type ReporterChoice } from '../modules/reporting.js'
 import { planReporters, ReporterPlanCommand } from '../modules/reporting.js'
-import { Reporter } from '../modules/reporting.js'
+import { ReporterService } from '../modules/reporting.js'
 import { AnsiCode } from '../modules/reporting.js'
 import { RunEvents } from '../modules/reporting.js'
 import { WorkerLauncher } from '../modules/workers.js'
@@ -116,12 +116,19 @@ export const readPrepare = Effect.fn(SpanTaxonomy.Spans.prepareGather.name)(func
 ): Effect.fn.Return<
   PrepareRaw,
   StageError,
-  Scope.Scope | RunEnvironment | RunEvents | WorkerLauncher | FileSystem.FileSystem | Path.Path | Reporter | NodeHost
+  | Scope.Scope
+  | RunEnvironment
+  | RunEvents
+  | WorkerLauncher
+  | FileSystem.FileSystem
+  | Path.Path
+  | ReporterService
+  | NodeHost
 > {
   yield* Scope.Scope
   const env = yield* RunEnvironment
   const queue = yield* RunEvents
-  const reporter = yield* Reporter
+  const reporter = yield* ReporterService
   const coreSchema: ValidationSchemaDocument = forkCoreSchema
   const configured = command.options
   const plannedReporters = planReporters(

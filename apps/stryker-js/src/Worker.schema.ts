@@ -23,8 +23,6 @@ export class WorkerMethodError
 
 export const ProcessId = S.Int
 
-const isPosixStatus = (n: number): boolean => n >= 0 && n <= 255
-
 export const ChildExitCode = S.Int.pipe(S.check(S.isBetween({ minimum: 0, maximum: 255 })))
 export type ChildExitCode = typeof ChildExitCode.Type
 
@@ -40,8 +38,8 @@ export type ChildExit = typeof ChildExit.Type
 /**
  * The child process hosting a worker ended when it was not supposed to.
  */
-const WorkerExitTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/WorkerExit')
-type WorkerExitTypeId = typeof WorkerExitTypeId
+export const WorkerExitTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/WorkerExit')
+export type WorkerExitTypeId = typeof WorkerExitTypeId
 
 export class ChildProcessCrashedError
   extends S.TaggedError<ChildProcessCrashedError, { readonly brand: unique symbol }>()(
@@ -104,6 +102,6 @@ if (import.meta.vitest !== void 0) {
   it.prop(
     '∀n_ChildExitCodeRefusal_≡PosixStatus',
     { of: [S.Int], subject: acceptsChildExitCode },
-    (subject, [drawn]) => Arr.every(Arr.append(seeds, drawn), (n) => subject(n) === isPosixStatus(n)),
+    (subject, [drawn]) => Arr.every(Arr.append(seeds, drawn), (n) => subject(n) === (n >= 0 && n <= 255)),
   )
 }

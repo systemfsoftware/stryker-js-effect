@@ -6,6 +6,7 @@ export type StrykerOptions = Options.StrykerOptions
 export { defineConfig } from '../modules/configuration.js'
 export { mergeConfig } from '../modules/configuration.js'
 
+export { ConfigEnvSchema } from '../modules/configuration.js'
 export type {
   ConfigEnv,
   Immutable,
