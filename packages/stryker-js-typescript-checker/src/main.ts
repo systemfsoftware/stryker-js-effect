@@ -1,5 +1,5 @@
 import * as NodeSdk from '@effect/opentelemetry/NodeSdk'
-import { NodeCrypto, NodeFileSystem, NodePath, NodeSocketServer } from '@effect/platform-node'
+import { NodeCrypto, NodeFileSystem, NodePath, NodeSocketServer, NodeStdio } from '@effect/platform-node'
 import * as NodeChildProcessSpawner from '@effect/platform-node-shared/NodeChildProcessSpawner'
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
@@ -58,7 +58,8 @@ NodeRuntime.runMain(
     schemaServices: Layer.empty,
   }).pipe(
     Layer.provideMerge(workerRootLayer),
-    Layer.launch,
+    Worker.launchWhileOwned,
+    Effect.provide(NodeStdio.layer),
     Effect.provideService(Logger.LogToStderr, true),
   ),
 )

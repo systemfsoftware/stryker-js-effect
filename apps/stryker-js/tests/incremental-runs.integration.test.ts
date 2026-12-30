@@ -12,6 +12,7 @@ import {
   runCliKilledAtFirstMutant,
   runCounted,
   statusesOf,
+  workersLeftBy,
   writeFiles,
   writeProject,
 } from './__fixtures__/cli-project.fixture.js'
@@ -47,14 +48,16 @@ Feature('Re-running mutation testing on a project after an unfinished run')
               const killedAtMutant = yield* runCliKilledAtFirstMutant({ root, args: ['run'] })
               const finishedBeforeKill = yield* fs.exists(path.join(root, REPORT_FILE))
               yield* release
+              const workersLeft = yield* workersLeftBy(root)
               const next = yield* runCounted({ root, log, args: ['run'] })
-              return { reference, dryRun, killedAtMutant, finishedBeforeKill, next }
+              return { reference, dryRun, killedAtMutant, finishedBeforeKill, workersLeft, next }
             })),
         ),
-        Then('the killed run stopped mid-run, and the next run skips the dry run and scores as the reference')(
+        Then('the killed run leaves no worker behind, and the next run skips the dry run and scores as the reference')(
           (s, expect) =>
             expect({
               killedMidRun: s.observed.killedAtMutant && !s.observed.finishedBeforeKill,
+              workersLeft: s.observed.workersLeft,
               exits: [exitOf(s.observed.reference), exitOf(s.observed.dryRun), exitOf(s.observed.next)],
               dryRunExecuted: s.observed.dryRun.executions > 0,
               referenceStatuses: statusesOf(s.observed.reference.scored),
@@ -62,6 +65,7 @@ Feature('Re-running mutation testing on a project after an unfinished run')
               nextScored: s.observed.next.scored,
             }).toEqual({
               killedMidRun: true,
+              workersLeft: 0,
               exits: [0, 0, 0],
               dryRunExecuted: true,
               referenceStatuses: ['Killed', 'NoCoverage'],

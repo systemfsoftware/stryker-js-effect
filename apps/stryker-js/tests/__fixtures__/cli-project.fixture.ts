@@ -151,6 +151,34 @@ export const runCliKilledAtFirstMutant = ({ root, args, mode = 'machine' }: Omit
     }),
   ).pipe(Effect.orDie)
 
+const workersOf = (root: string): Effect.Effect<number, never, FileSystem.FileSystem> =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const names = yield* fs.readDirectory('/proc')
+    const owned = yield* Effect.forEach(
+      names.filter((name) => /^\d+$/u.test(name)),
+      (name) =>
+        fs.readFileString(`/proc/${name}/environ`).pipe(
+          Effect.map((environ) => environ.includes(`STRYKER_SANDBOX_DIR=${root}`)),
+          Effect.orElseSucceed(() => false),
+        ),
+      { concurrency: 'unbounded' },
+    )
+    return owned.filter((isWorker) => isWorker).length
+  }).pipe(Effect.orDie)
+
+const workersAfter = (root: string, tries: number): Effect.Effect<number, never, FileSystem.FileSystem> =>
+  workersOf(root).pipe(
+    Effect.filterOrElse(
+      (count) => count === 0 || tries <= 0,
+      () => Effect.flatMap(Effect.sleep('100 millis'), () => workersAfter(root, tries - 1)),
+    ),
+  )
+
+/** The workers of a run on `root` still alive once they have had ten seconds to exit. */
+export const workersLeftBy = (root: string): Effect.Effect<number, never, FileSystem.FileSystem> =>
+  workersAfter(root, 100)
+
 const decodeReport = S.decodeUnknownOption(S.fromJsonString(Report.MutationTestResult))
 
 export const scoredMutantsOf = (

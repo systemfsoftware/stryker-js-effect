@@ -151,13 +151,13 @@ import { Plugin } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Worker } from '@systemfsoftware/stryker-js-plugin-runtime'
 
 NodeRuntime.runMain(
-  Layer.launch(
+  Worker.launchWhileOwned(
     Worker.workerServerLayer({
       rpcs: Plugin.TestRunnerRpcs,
       handlers: testRunnerHandlers,
       schemaServices: Layer.empty,
     }),
-  ).pipe(Effect.provideService(Logger.LogToStderr, true)),
+  ).pipe(Effect.provide(NodeStdio.layer), Effect.provideService(Logger.LogToStderr, true)),
 )
 ```
 

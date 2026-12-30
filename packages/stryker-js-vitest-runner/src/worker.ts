@@ -1,5 +1,5 @@
 import * as NodeSdk from '@effect/opentelemetry/NodeSdk'
-import { NodeFileSystem, NodePath, NodeSocketServer } from '@effect/platform-node'
+import { NodeFileSystem, NodePath, NodeSocketServer, NodeStdio } from '@effect/platform-node'
 import { layerSecureRandom as NodeCryptoLayer } from '@effect/platform-node/NodeCrypto'
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
@@ -59,7 +59,8 @@ NodeRuntime.runMain(
   }).pipe(
     Layer.provideMerge(workerRootLayer),
     Layer.provideMerge(NodeCryptoLayer),
-    Layer.launch,
+    Worker.launchWhileOwned,
+    Effect.provide(NodeStdio.layer),
     Effect.provideService(Logger.LogToStderr, true),
   ),
 )
