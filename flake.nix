@@ -20,7 +20,10 @@
     # own lock. Only the `gritlint` package and the dev shell reference it.
     gritlint.url = "github:systemfsoftware/gritlint";
     dprint.url = "github:systemfsoftware/dprint";
-    dependency-cruiser.url = "github:systemfsoftware/dependency-cruiser";
+    tool-sandbox = {
+      url = "github:systemfsoftware/tool-sandbox/d5defc77d1bf20678fb65f045ccf863dea2eab85";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # One `pnpm pack` tarball per workspace package, built offline from the
     # lockfile by the same builder systemfsoftware uses.
     pnpm-release-management = {
@@ -29,7 +32,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, comment-checker, importPnpmLock, gritlint, dprint, dependency-cruiser, pnpm-release-management }:
+  outputs = { self, nixpkgs, comment-checker, importPnpmLock, gritlint, dprint, tool-sandbox, pnpm-release-management }:
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-linux" ];
@@ -56,8 +59,9 @@
               src = self;
             };
             deno = pkgs.deno;
-            depcruise = dependency-cruiser.packages.${pkgs.stdenv.hostPlatform.system}.dependency-cruiser;
-            fallow = pkgs.callPackage ./nix/fallow.nix { };
+            fallow = pkgs.callPackage ./nix/fallow.nix {
+              wrapSandboxed = tool-sandbox.lib.wrapSandboxed pkgs;
+            };
             comment-checker = sandboxed;
             comment-checker-unwrapped = unwrapped;
             # The bwrap-sandboxed upstream `gritlint` needs unprivileged user
@@ -79,7 +83,6 @@
             packages = [
               dprint.packages.${system}.default
               self.packages.${system}.comment-checker
-              self.packages.${system}.depcruise
               self.packages.${system}.fallow
               self.packages.${system}.gritlint
               pkgs.nodejs_26
