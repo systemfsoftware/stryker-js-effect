@@ -1,4 +1,9 @@
 import { RunEvent, SpanTaxonomy } from '@systemfsoftware/stryker-js-cli-contract'
+import core, {
+  type DominatorSettlement as CoreDominatorSettlement,
+  type ResultEntry,
+  type ResultStatus,
+} from '@systemfsoftware/stryker-js-mutant-core'
 import { Mutant, Reporter } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
 import * as Boolean from 'effect/Boolean'
@@ -18,6 +23,7 @@ import * as S from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 
+import { arrayOf, listOf, textOf, type TextTokens, textTokensOf, tokenOfText } from '../core/bend-core.schema.js'
 import { scoped as checkerPoolsScoped } from '../modules/checker.js'
 import {
   type CheckedPlans,
@@ -72,10 +78,64 @@ const TCE_EQUIVALENT_TO_ORIGINAL_REASON = 'equivalent-to-original: tce'
 
 const TCE_DUPLICATE_AT_SITE_REASON = 'duplicate-at-site: tce'
 
+const coreStatusByStatus: Readonly<Record<Mutant.MutantStatus, ResultStatus>> = {
+  Pending: { $: 'StatusPending' },
+  Killed: { $: 'StatusKilled' },
+  Survived: { $: 'StatusSurvived' },
+  Timeout: { $: 'StatusTimeout' },
+  NoCoverage: { $: 'StatusNoCoverage' },
+  CompileError: { $: 'StatusCompileError' },
+  RuntimeError: { $: 'StatusRuntimeError' },
+  Ignored: { $: 'StatusIgnored' },
+}
+
+const mutantStatusByTag: Readonly<Record<ResultStatus['$'], Mutant.MutantStatus>> = {
+  StatusPending: 'Pending',
+  StatusKilled: 'Killed',
+  StatusSurvived: 'Survived',
+  StatusTimeout: 'Timeout',
+  StatusNoCoverage: 'NoCoverage',
+  StatusCompileError: 'CompileError',
+  StatusRuntimeError: 'RuntimeError',
+  StatusIgnored: 'Ignored',
+}
+
+const runningStatusByTag: Readonly<
+  Partial<Record<ResultStatus['$'], 'Killed' | 'Survived' | 'Timeout' | 'NoCoverage' | 'RuntimeError'>>
+> = {
+  StatusKilled: 'Killed',
+  StatusSurvived: 'Survived',
+  StatusTimeout: 'Timeout',
+  StatusNoCoverage: 'NoCoverage',
+  StatusRuntimeError: 'RuntimeError',
+}
+
+const resultEntryCoreOf = (
+  result: Mutant.RunMutantResult,
+  idTokens: TextTokens,
+  reasonTokens: TextTokens,
+): ResultEntry => ({
+  $: 'ResultEntry',
+  id: tokenOfText(idTokens, result.id),
+  status: coreStatusByStatus[result.status],
+  reason: tokenOfText(reasonTokens, result.statusReason ?? ''),
+})
+
 const countIgnoredByReason = (
   results: readonly Mutant.RunMutantResult[],
   reason: string,
-): number => results.filter((result) => result.status === 'Ignored' && result.statusReason === reason).length
+): number => {
+  const reasonTokens = textTokensOf([reason, ...results.map((result) => result.statusReason ?? '')])
+  const entries = listOf(
+    results.map((result): ResultEntry => ({
+      $: 'ResultEntry',
+      id: 0,
+      status: coreStatusByStatus[result.status],
+      reason: tokenOfText(reasonTokens, result.statusReason ?? ''),
+    })),
+  )
+  return core.ignored_reason_count(entries, tokenOfText(reasonTokens, reason))
+}
 
 export const asMutationTestError = (cause: PooledTestRunnerError | PlatformError | StageError): StageError =>
   Match.value({ cause }).pipe(
@@ -92,25 +152,31 @@ const withMeasuredCheckCost = (result: Mutant.RunMutantResult, checkMs: number):
     onTrue: () => ({ ...result, cost: checkOnlyCostOf(checkMs) }),
   })
 
-const settlementOutcomeOf = (result: Mutant.RunMutantResult): Option.Option<DominatorOutcome> =>
-  Match.value(result.status).pipe(
-    Match.when('CompileError', (): Option.Option<DominatorOutcome> => Option.some(CompiledWithError.make({}))),
-    Match.when(
-      'Ignored',
-      (): Option.Option<DominatorOutcome> => Option.some(IgnoredAtCheck.make({ reason: result.statusReason ?? '' })),
+const settledOutcomeOf = (status: ResultStatus): DominatorOutcome => {
+  const running = runningStatusByTag[status.$]
+  return Settled.make({
+    status: Option.getOrThrowWith(
+      Option.fromUndefinedOr(running),
+      () => new Error(`a Settled settlement carried non-run status ${status.$}`),
     ),
-    Match.when('Killed', (): Option.Option<DominatorOutcome> => Option.some(Settled.make({ status: 'Killed' }))),
-    Match.when('Survived', (): Option.Option<DominatorOutcome> => Option.some(Settled.make({ status: 'Survived' }))),
-    Match.when('Timeout', (): Option.Option<DominatorOutcome> => Option.some(Settled.make({ status: 'Timeout' }))),
+  })
+}
+
+const outcomeOfCoreSettlement = (
+  settlement: CoreDominatorSettlement,
+  reasonTokens: TextTokens,
+): DominatorOutcome =>
+  Match.value(settlement.kind.$).pipe(
+    Match.when('SettlementSettled', () => settledOutcomeOf(settlement.status)),
+    Match.when('SettlementIgnoredAtCheck', () =>
+      IgnoredAtCheck.make({ reason: textOf(reasonTokens, settlement.reason) })),
+    Match.when('SettlementIgnoredAtPlan', () =>
+      IgnoredAtPlan.make({})),
+    Match.when('SettlementCompiledWithError', () => CompiledWithError.make({})),
     Match.when(
-      'NoCoverage',
-      (): Option.Option<DominatorOutcome> => Option.some(Settled.make({ status: 'NoCoverage' })),
+      'SettlementRemembered',
+      () => Remembered.make({ status: mutantStatusByTag[settlement.status.$] }),
     ),
-    Match.when(
-      'RuntimeError',
-      (): Option.Option<DominatorOutcome> => Option.some(Settled.make({ status: 'RuntimeError' })),
-    ),
-    Match.when('Pending', (): Option.Option<DominatorOutcome> => Option.none()),
     Match.exhaustive,
   )
 
@@ -178,17 +244,22 @@ const settlementsOf = (
   rememberedResults: readonly Mutant.RunMutantResult[],
   earlyResults: readonly Mutant.RunMutantResult[],
   checkedResults: readonly Mutant.RunMutantResult[],
-): DominatorSettlement[] => [
-  ...rememberedResults.map((result) =>
-    DominatorSettlement.make({ id: result.id, outcome: Remembered.make({ status: result.status }) })
-  ),
-  ...earlyResults.map((result) => DominatorSettlement.make({ id: result.id, outcome: IgnoredAtPlan.make({}) })),
-  ...checkedResults.flatMap((result) =>
-    Option.toArray(
-      Option.map(settlementOutcomeOf(result), (outcome) => DominatorSettlement.make({ id: result.id, outcome })),
-    )
-  ),
-]
+): DominatorSettlement[] => {
+  const allResults = [...rememberedResults, ...earlyResults, ...checkedResults]
+  const idTokens = textTokensOf(allResults.map((result) => result.id))
+  const reasonTokens = textTokensOf(allResults.map((result) => result.statusReason ?? ''))
+  const entriesOf = (results: readonly Mutant.RunMutantResult[]) =>
+    listOf(results.map((result) => resultEntryCoreOf(result, idTokens, reasonTokens)))
+  const settlements = arrayOf(
+    core.settlements_of(entriesOf(rememberedResults), entriesOf(earlyResults), entriesOf(checkedResults)),
+  )
+  return settlements.map((settlement) =>
+    DominatorSettlement.make({
+      id: Mutant.MutantId.make(textOf(idTokens, settlement.id)),
+      outcome: outcomeOfCoreSettlement(settlement, reasonTokens),
+    })
+  )
+}
 
 const subsumptionRulingsOf = (
   plan: MutationTestPlan,

@@ -1,0 +1,21 @@
+{
+  "name": "@systemfsoftware/stryker-js-mutant-core",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The proved mutant test-planning and settlement rules of the Stryker engine, compiled from Bend.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./core.d.mts",
+      "default": "./dist/Core.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "core.d.mts"
+  ],
+  "scripts": {
+    "build": "mkdir -p dist && bend Core.bend -o dist/Core.mjs"
+  }
+}

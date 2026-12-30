@@ -39,6 +39,7 @@ export default defineConfig([
     deps: {
       alwaysBundle: [
         '@std/jsonc',
+        '@systemfsoftware/stryker-js-mutant-core',
         '@systemfsoftware/stryker-js-reuse-core',
         '@systemfsoftware/stryker-js-sharding-core',
       ],

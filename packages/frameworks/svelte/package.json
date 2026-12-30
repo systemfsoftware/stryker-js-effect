@@ -1,5 +1,8 @@
 {
   "name": "@systemfsoftware/stryker-js-svelte",
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "license": "Apache-2.0",
   "version": "0.0.8",
   "author": "Ryan Lee <drdgvhbh@gmail.com>",
