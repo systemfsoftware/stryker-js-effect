@@ -8,6 +8,9 @@ import * as Record from 'effect/Record'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
+import { arrayOf, compareText, listOf, textOf, textTokensOf, tokenOfText } from './core/bend-core.schema.js'
+import { planShardsCore } from './planning/plan-shards.schema.js'
+
 const { ceil, max, min, sign } = Math
 
 const MAX_COST_MS = Number.MAX_SAFE_INTEGER
@@ -59,8 +62,6 @@ export class PlannedShard extends S.TaggedClass<PlannedShard, { readonly brand: 
 }) {
   readonly [ShardPlanTypeId] = ShardPlanTypeId
 }
-
-const compareText = (left: string, right: string): number => sign(Number(left > right) - Number(left < right))
 
 const compareProjectThenId = (left: PlannedMutant, right: PlannedMutant): number =>
   Boolean.match(compareText(left.project, right.project) === 0, {
@@ -231,7 +232,9 @@ const reservedBin = (bins: ReadonlyArray<Bin>, index: number, costMs: number): R
     })
   )
 
-const projectsOf = (mutants: readonly PlannedMutant[]): ReadonlyArray<typeof ShardProject.Type> => {
+const projectsOf = (
+  mutants: readonly { readonly project: string; readonly id: string }[],
+): ReadonlyArray<typeof ShardProject.Type> => {
   const byProject = mutants.reduce<{ readonly [project: string]: ReadonlyArray<string> }>(
     (accumulated, mutant) =>
       Record.set(
@@ -287,14 +290,46 @@ const shardsOf = (command: PlanShardsCommand): ReadonlyArray<PlannedShard> => {
     (bins, group) => withGroupIn(bins, leastLoadedOf(bins, indicesOf(bins.length)), group),
     withDependents,
   )
-  return withRest.map((bin, index) =>
-    PlannedShard.make({
-      index: index + 1,
-      count,
-      predictedSeconds: bin.load / 1000,
-      projects: projectsOf(bin.mutants),
-    })
+  const textTokens = textTokensOf(
+    withRest.flatMap((bin) => bin.mutants.flatMap((mutant) => [mutant.project, mutant.id])),
   )
+  const tokenOf = (text: string): number => tokenOfText(textTokens, text)
+  const coreGroups = withRest.map((bin, index) => ({
+    $: 'PlannedGroup' as const,
+    project: 0,
+    group: index,
+    cost: 0,
+    dry_run: false,
+    mutants: listOf(bin.mutants.map((mutant) => ({
+      $: 'Mutant' as const,
+      project: tokenOf(mutant.project),
+      id: tokenOf(mutant.id),
+      cost: 0,
+      dry_run: false,
+      group: 0,
+    }))),
+  }))
+  const planned = arrayOf(planShardsCore({
+    $: 'PlanRequest',
+    target: 0,
+    cap: { $: 'Capped', value: count },
+    groups: listOf(coreGroups),
+    dry_costs: { $: 'Nil' },
+  }))
+  return planned.map((shard) => {
+    const bin = withRest[shard.index - 1]
+    return PlannedShard.make({
+      index: shard.index,
+      count: shard.count,
+      predictedSeconds: (bin?.load ?? 0) / 1000,
+      projects: projectsOf(
+        arrayOf(shard.mutants).map((mutant) => ({
+          project: textOf(textTokens, mutant.project),
+          id: textOf(textTokens, mutant.id),
+        })),
+      ),
+    })
+  })
 }
 
 export const planShards = Workflow.make({
@@ -323,7 +358,14 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀c_CostMsRefusal_≡RepresentableCostMs',
-    { of: [S.Finite], subject: (costMs: number) => S.is(CostMs)(costMs) },
+    {
+      of: [S.Finite],
+      subject: (costMs: number) => S.is(CostMs)(costMs),
+      cover: {
+        nonNegative: [(costMs) => costMs >= 0, 0.05],
+        negative: [(costMs) => costMs < 0, 0.05],
+      },
+    },
     (subject, [drawn]) =>
       Arr.every(Arr.append(unrepresentableCosts, drawn), (costMs) => subject(costMs) === isRepresentableCostMs(costMs)),
   )
@@ -345,7 +387,14 @@ if (import.meta.vitest !== void 0) {
 
   it.prop(
     '∀c_RepeatedMutantRefusal_≡NoTwoPlannedMutantsShareProjectAndId',
-    { of: [S.Array(PlannedMutant)], subject: S.is(PlannedMutants) },
+    {
+      of: [S.Array(PlannedMutant)],
+      subject: S.is(PlannedMutants),
+      cover: {
+        nonEmpty: [(mutants) => mutants.length > 0, 0.05],
+        empty: [(mutants) => mutants.length === 0, 0.05],
+      },
+    },
     (subject, [drawn]) =>
       Arr.every(
         [pureLptCounterexampleListingOneMutantTwice, drawn],
