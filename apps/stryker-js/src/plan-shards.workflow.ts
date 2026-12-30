@@ -8,7 +8,7 @@ import * as Record from 'effect/Record'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { arrayOf, compareText, listOf, textOf, textTokensOf } from './core/bend-core.schema.js'
+import { arrayOf, compareText, listOf, textOf, textTokensOf, tokenOfText } from './core/bend-core.schema.js'
 import { planShardsCore } from './planning/plan-shards.schema.js'
 
 const { ceil, max, min, sign } = Math
@@ -293,7 +293,7 @@ const shardsOf = (command: PlanShardsCommand): ReadonlyArray<PlannedShard> => {
   const textTokens = textTokensOf(
     withRest.flatMap((bin) => bin.mutants.flatMap((mutant) => [mutant.project, mutant.id])),
   )
-  const tokenOf = (text: string): number => textTokens.tokens.get(text) ?? 0
+  const tokenOf = (text: string): number => tokenOfText(textTokens, text)
   const coreGroups = withRest.map((bin, index) => ({
     $: 'PlannedGroup' as const,
     project: 0,

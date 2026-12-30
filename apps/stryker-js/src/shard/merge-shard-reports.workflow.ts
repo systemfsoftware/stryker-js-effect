@@ -6,7 +6,15 @@ import * as Record from 'effect/Record'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { arrayOf, listOf, numberTokensOf, textOf, textTokensOf } from '../core/bend-core.schema.js'
+import {
+  arrayOf,
+  listOf,
+  numberTokensOf,
+  textOf,
+  textTokensOf,
+  tokenOfNumber,
+  tokenOfText,
+} from '../core/bend-core.schema.js'
 import { mergeShardReportsCore } from './merge-shard-reports.schema.js'
 
 const MergeShardReportsTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/MergeShardReports')
@@ -120,25 +128,25 @@ const mergeDecisionOf = (
       report,
     ) => [report.project, ...report.mutants.flatMap((mutant) => [mutant.id, mutant.status])]),
   ])
-  const textTokenOf = (text: string): number => textTokens.tokens.get(text) ?? 0
-  const shardTokenOf = (shard: number): number => shardTokens.get(shard) ?? 0
+  const textToken = (text: string): number => tokenOfText(textTokens, text)
+  const shardToken = (shard: number): number => tokenOfNumber(shardTokens, shard)
   const shards = listOf(command.shards.map((shard) => ({
     $: 'PlannedShard' as const,
-    shard: shardTokenOf(shard.index),
+    shard: shardToken(shard.index),
     projects: listOf(shard.projects.map((project) => ({
       $: 'PlannedShardProject' as const,
-      project: textTokenOf(project.project),
-      mutants: listOf(project.mutants.map(textTokenOf)),
+      project: textToken(project.project),
+      mutants: listOf(project.mutants.map(textToken)),
     }))),
   })))
   const reports = listOf(command.reports.map((report) => ({
     $: 'ReportedProject' as const,
-    shard: shardTokenOf(report.shard),
-    project: textTokenOf(report.project),
+    shard: shardToken(report.shard),
+    project: textToken(report.project),
     mutants: listOf(report.mutants.map((mutant) => ({
       $: 'Verdict' as const,
-      id: textTokenOf(mutant.id),
-      status: textTokenOf(mutant.status),
+      id: textToken(mutant.id),
+      status: textToken(mutant.status),
     }))),
   })))
   const decision = mergeShardReportsCore({ shards, reports })
