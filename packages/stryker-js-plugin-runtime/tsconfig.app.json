@@ -31,7 +31,6 @@
           "effect/FileSystem",
           "effect/Path",
           "effect/PlatformError",
-          "effect/Stdio",
           "effect/http/Headers",
           "effect/net/NetAddress",
           "effect/rpc/Rpc",

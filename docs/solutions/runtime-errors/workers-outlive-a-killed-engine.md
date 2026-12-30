@@ -1,6 +1,6 @@
 ---
 title: Workers outlive an engine that was killed
-module: stryker-js-plugin-runtime
+module: stryker-js-vitest-runner
 date: 2026-12-30
 problem_type: runtime_error
 tags: [worker, orphan-process, sigkill, stdin, node-socket-server]
@@ -22,9 +22,10 @@ next one. Nothing told the worker that its owner was gone.
 
 ## Fix
 
-`Worker.launchWhileOwned` runs the worker's layer in a race with the end of its stdin. The engine spawns a worker with a
-piped stdin and never writes to it, so the pipe ends when the engine exits, whatever ended it. Both workers launch through
-it. The killed-run scenario now also counts the run's remaining workers and expects none.
+Each worker races its layer against the end of its stdin. The engine spawns a worker with a piped stdin that it never
+writes to or closes, so the pipe ends when the engine exits, whatever ended it. A read error is not that signal, and the
+worker keeps serving. The killed-run scenario now counts the run's workers just before the kill, requires at least one, and
+expects none after it.
 
 ## Prevention
 

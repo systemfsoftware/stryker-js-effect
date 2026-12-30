@@ -34,7 +34,8 @@
           "effect/FileSystem",
           "effect/Path",
           "effect/process/ChildProcess",
-          "effect/process/ChildProcessSpawner"
+          "effect/process/ChildProcessSpawner",
+          "effect/Stdio"
         ]
       }
     ]

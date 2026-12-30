@@ -44,19 +44,15 @@ import { Plugin } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Worker } from '@systemfsoftware/stryker-js-plugin-runtime'
 
 NodeRuntime.runMain(
-  Worker.launchWhileOwned(
+  Layer.launch(
     Worker.workerServerLayer({
       rpcs: Plugin.TestRunnerRpcs,
       handlers: testRunnerHandlers,
       schemaServices: Layer.empty,
     }),
-  ).pipe(Effect.provide(NodeStdio.layer), Effect.provideService(Logger.LogToStderr, true)),
+  ).pipe(Effect.provideService(Logger.LogToStderr, true)),
 )
 ```
-
-`Worker.launchWhileOwned` runs the worker until its stdin ends. The host holds the
-other end and writes nothing, so a host that is killed takes its workers with it.
-Launching the layer any other way leaves the worker running after a killed host.
 
 ## Worker options
 

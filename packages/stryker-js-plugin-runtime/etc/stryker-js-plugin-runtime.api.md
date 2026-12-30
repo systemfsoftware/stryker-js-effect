@@ -11,7 +11,7 @@ export namespace Trace {
 
 // @public (undocumented)
 export namespace Worker {
-    export { WorkerOptions, WorkerOptionsWire, WorkerServerParams, WorkerTelemetry, launchWhileOwned, workerServerLayer };
+    export { WorkerOptions, WorkerOptionsWire, WorkerServerParams, WorkerTelemetry, workerServerLayer };
 }
 
 // (No @packageDocumentation comment for this package)

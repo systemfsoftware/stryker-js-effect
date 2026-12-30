@@ -33,7 +33,8 @@
           "@effect/platform-node/NodeRuntime",
           "effect/FileSystem",
           "effect/Path",
-          "effect/crypto/SecureRandom"
+          "effect/crypto/SecureRandom",
+          "effect/Stdio"
         ]
       }
     ]

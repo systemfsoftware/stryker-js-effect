@@ -129,28 +129,6 @@ const decodeEvent = S.decodeOption(S.fromJsonString(RunEvent.RunEvent))
 
 const isMutantEvent = (line: string): boolean => Option.exists(decodeEvent(line), S.is(RunEvent.RunMutantTested))
 
-export const runCliKilledAtFirstMutant = ({ root, args, mode = 'machine' }: Omit<CliRun, 'cli'>): Effect.Effect<
-  boolean,
-  never,
-  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
-> =>
-  Effect.scoped(
-    Effect.gen(function*() {
-      const handle = yield* startCli(BUILT_CLI, root, args, mode)
-      yield* Effect.forkScoped(handle.stderr.pipe(Stream.runDrain))
-      const sawMutant = yield* handle.stdout.pipe(
-        Stream.decodeText,
-        Stream.splitLines,
-        Stream.filter(isMutantEvent),
-        Stream.runHead,
-        Effect.map(Option.isSome),
-      )
-      yield* Effect.when(handle.kill({ killSignal: 'SIGKILL' }), Effect.succeed(sawMutant))
-      yield* Effect.ignore(handle.exitCode)
-      return sawMutant
-    }),
-  ).pipe(Effect.orDie)
-
 const workersOf = (root: string): Effect.Effect<number, never, FileSystem.FileSystem> =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
@@ -166,6 +144,30 @@ const workersOf = (root: string): Effect.Effect<number, never, FileSystem.FileSy
     )
     return owned.filter((isWorker) => isWorker).length
   }).pipe(Effect.orDie)
+
+/** Kills the run once it has scored a mutant, and reports the workers it had running just before. */
+export const runCliKilledAtFirstMutant = ({ root, args, mode = 'machine' }: Omit<CliRun, 'cli'>): Effect.Effect<
+  { readonly sawMutant: boolean; readonly workers: number },
+  never,
+  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
+> =>
+  Effect.scoped(
+    Effect.gen(function*() {
+      const handle = yield* startCli(BUILT_CLI, root, args, mode)
+      yield* Effect.forkScoped(handle.stderr.pipe(Stream.runDrain))
+      const sawMutant = yield* handle.stdout.pipe(
+        Stream.decodeText,
+        Stream.splitLines,
+        Stream.filter(isMutantEvent),
+        Stream.runHead,
+        Effect.map(Option.isSome),
+      )
+      const workers = yield* workersOf(root)
+      yield* Effect.when(handle.kill({ killSignal: 'SIGKILL' }), Effect.succeed(sawMutant))
+      yield* Effect.ignore(handle.exitCode)
+      return { sawMutant, workers }
+    }),
+  ).pipe(Effect.orDie)
 
 const workersAfter = (root: string, tries: number): Effect.Effect<number, never, FileSystem.FileSystem> =>
   workersOf(root).pipe(

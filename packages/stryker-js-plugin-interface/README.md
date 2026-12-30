@@ -151,15 +151,19 @@ import { Plugin } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Worker } from '@systemfsoftware/stryker-js-plugin-runtime'
 
 NodeRuntime.runMain(
-  Worker.launchWhileOwned(
+  Layer.launch(
     Worker.workerServerLayer({
       rpcs: Plugin.TestRunnerRpcs,
       handlers: testRunnerHandlers,
       schemaServices: Layer.empty,
     }),
-  ).pipe(Effect.provide(NodeStdio.layer), Effect.provideService(Logger.LogToStderr, true)),
+  ).pipe(Effect.provideService(Logger.LogToStderr, true)),
 )
 ```
+
+The host holds the worker's stdin open and never writes to it, so stdin ends when
+the host is gone, even if it was killed. Race the launch against that end, as the
+vitest runner's `src/worker.ts` does, or a killed host leaves the worker running.
 
 ## Trust boundary
 

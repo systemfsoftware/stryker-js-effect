@@ -45,18 +45,19 @@ Feature('Re-running mutation testing on a project after an unfinished run')
               const release = writeFiles(path.dirname(hold.release), [[path.basename(hold.release), '']])
               yield* Effect.addFinalizer(() => release)
               const root = yield* writeProject(jsProjectFiles({ log, hold }))
-              const killedAtMutant = yield* runCliKilledAtFirstMutant({ root, args: ['run'] })
+              const killed = yield* runCliKilledAtFirstMutant({ root, args: ['run'] })
               const finishedBeforeKill = yield* fs.exists(path.join(root, REPORT_FILE))
               yield* release
               const workersLeft = yield* workersLeftBy(root)
               const next = yield* runCounted({ root, log, args: ['run'] })
-              return { reference, dryRun, killedAtMutant, finishedBeforeKill, workersLeft, next }
+              return { reference, dryRun, killed, finishedBeforeKill, workersLeft, next }
             })),
         ),
         Then('the killed run leaves no worker behind, and the next run skips the dry run and scores as the reference')(
           (s, expect) =>
             expect({
-              killedMidRun: s.observed.killedAtMutant && !s.observed.finishedBeforeKill,
+              killedMidRun: s.observed.killed.sawMutant && !s.observed.finishedBeforeKill,
+              hadWorkers: s.observed.killed.workers > 0,
               workersLeft: s.observed.workersLeft,
               exits: [exitOf(s.observed.reference), exitOf(s.observed.dryRun), exitOf(s.observed.next)],
               dryRunExecuted: s.observed.dryRun.executions > 0,
@@ -65,6 +66,7 @@ Feature('Re-running mutation testing on a project after an unfinished run')
               nextScored: s.observed.next.scored,
             }).toEqual({
               killedMidRun: true,
+              hadWorkers: true,
               workersLeft: 0,
               exits: [0, 0, 0],
               dryRunExecuted: true,
