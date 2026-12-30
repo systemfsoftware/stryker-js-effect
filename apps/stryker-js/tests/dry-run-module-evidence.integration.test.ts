@@ -16,6 +16,7 @@ const PACKAGE_ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname)
 const DYNAMIC_SPEC = 'src/dynamic-user.spec.ts'
 const STATIC_SPEC = 'src/static-only.spec.ts'
 const RUNTIME_ONLY = 'src/runtime-only.ts'
+const NO_ISOLATE_CONFIG = 'no-isolate.config.mjs'
 
 const PROJECT_FILES: Readonly<Record<string, string>> = {
   'package.json': '{\n  "name": "dynamic-evidence-fixture",\n  "private": true,\n  "type": "module"\n}\n',
@@ -38,10 +39,12 @@ const PROJECT_FILES: Readonly<Record<string, string>> = {
     '})',
     '',
   ].join('\n'),
+  [NO_ISOLATE_CONFIG]: 'export default { test: { isolate: false } }\n',
 }
 
 interface RunOverride {
   readonly pool?: 'threads'
+  readonly configFile?: string
 }
 
 const contextFor = (
@@ -58,6 +61,10 @@ const contextFor = (
         ...Option.match(Option.fromNullishOr(override.pool), {
           onNone: () => ({}),
           onSome: (pool) => ({ pool }),
+        }),
+        ...Option.match(Option.fromNullishOr(override.configFile), {
+          onNone: () => ({}),
+          onSome: (configFile) => ({ configFile: `${root}/${configFile}` }),
         }),
       },
     },
@@ -155,6 +162,21 @@ Feature('Reporting the modules each test file evaluated during the dry run')
           () => Effect.succeed({ dynamic: DYNAMIC_SPEC, static: STATIC_SPEC }),
         ),
         When('the dry run completes')('outcome', () => runDryRun({}).pipe(Effect.flatMap(evidenceOf))),
+        Then('only that test file names the runtime-only module')((s, expect) => expect(s.outcome).toEqual(EXPECTED)),
+      ),
+    )
+
+    scenario(
+      'A project whose Vitest config disables worker isolation still reports each file its own evidence',
+      Gherkin.Do.pipe(
+        Given('a project whose Vitest config keeps one worker across test files')(
+          'project',
+          () => Effect.succeed({ dynamic: DYNAMIC_SPEC, static: STATIC_SPEC }),
+        ),
+        When('the dry run completes with isolation disabled')(
+          'outcome',
+          () => runDryRun({ configFile: NO_ISOLATE_CONFIG }).pipe(Effect.flatMap(evidenceOf)),
+        ),
         Then('only that test file names the runtime-only module')((s, expect) => expect(s.outcome).toEqual(EXPECTED)),
       ),
     )

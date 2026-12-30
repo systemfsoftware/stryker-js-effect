@@ -9,7 +9,7 @@ export const DryRunCoverageSchema = S.Struct({
   timeOverheadMs: S.Finite,
   flakyTestIds: S.Array(S.String),
   flakyMutantIds: S.Array(S.String),
-  testClosureDigest: S.String,
+  testClosureDigest: S.optionalKey(S.String),
   runInputsDigest: S.String,
   projectRoot: S.optionalKey(S.String),
 })

@@ -1,5 +1,6 @@
 import type { Mutant, Options } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Arr from 'effect/Array'
+import * as Cause from 'effect/Cause'
 import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -66,14 +67,17 @@ export const testClosureDigestOf = Effect.fnUntraced(function*(
   observedModules: Readonly<Record<string, readonly string[]>> | undefined,
 ) {
   const digest = yield* Digest.Digest
-  const analysis = yield* Effect.option(
-    analyzeImportClosure({
-      rootDir,
-      projectFiles: Arr.dedupe([...target.project.files.keys(), ...target.project.testFiles]),
-      testFiles: [...target.project.testFiles],
-      globalInputs: [...globalInputs],
-      ...(observedModules === undefined ? {} : { observedModules }),
-    }),
+  const analysis = yield* analyzeImportClosure({
+    rootDir,
+    projectFiles: Arr.dedupe([...target.project.files.keys(), ...target.project.testFiles]),
+    testFiles: [...target.project.testFiles],
+    globalInputs: [...globalInputs],
+    ...(observedModules === undefined ? {} : { observedModules }),
+  }).pipe(
+    Effect.tapCause((cause) =>
+      Effect.logWarning(`Import closure analysis failed; test closure digest unavailable: ${Cause.pretty(cause)}`)
+    ),
+    Effect.option,
   )
   return yield* Option.match(analysis, {
     onNone: () => Effect.succeed(Option.none<string>()),
@@ -119,19 +123,22 @@ const priorChoiceOf = (
   runInputsDigest: string,
   force: boolean,
 ): PriorChoice => {
-  const attempts = kept.map((coverage): PriorChoice => ({
-    prior: Option.some(coverage),
-    decision: decisionOfPrior(
-      {
-        _tag: 'PriorUnderCurrentRoot',
-        testClosureDigest: coverage.testClosureDigest,
-        runInputsDigest: coverage.runInputsDigest,
-      },
-      currentTestClosureDigest,
-      runInputsDigest,
-      force,
-    ),
-  }))
+  const attempts = kept.map((coverage): PriorChoice => {
+    const priorDigest = Option.fromUndefinedOr(coverage.testClosureDigest)
+    return {
+      prior: Option.some(coverage),
+      decision: decisionOfPrior(
+        {
+          _tag: 'PriorUnderCurrentRoot',
+          testClosureDigest: Option.getOrElse(priorDigest, () => ''),
+          runInputsDigest: coverage.runInputsDigest,
+        },
+        Option.flatMap(priorDigest, () => currentTestClosureDigest),
+        runInputsDigest,
+        force,
+      ),
+    }
+  })
   return Option.getOrElse(
     Arr.findFirst(attempts, (attempt) => S.is(DryRunCoverageReused)(attempt.decision)),
     () =>
