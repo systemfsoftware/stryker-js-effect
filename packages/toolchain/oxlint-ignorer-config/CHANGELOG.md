@@ -1,5 +1,11 @@
 # @systemfsoftware/oxlint-ignorer-config
 
+## 0.4.0
+
+### Minor Changes
+
+- Remove the function complexity limit from the ignorer lint preset and its documentation, while keeping the other rules that bind ignorer packages.
+
 ## 0.3.1
 
 ### Patch Changes

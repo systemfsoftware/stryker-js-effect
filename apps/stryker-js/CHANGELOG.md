@@ -1,5 +1,17 @@
 # @systemfsoftware/stryker-js
 
+## 24.0.1
+
+### Patch Changes
+
+- A run killed while it saves its incremental file no longer makes the next run start over. The unfinished temporary file was counted as a changed project file. Completed runs also stop leaving empty `main.json.*` folders beside the report.
+
+- Reuse decisions treat only a missing file as absent, record no closure digest when analysis fails instead of reusing a digest from other inputs, and the Vitest runner now ignores a project's `isolate: false` setting and runs each test file in an isolated worker, costing per-file worker startup so each file's module evidence is its own.
+
+- Keep instrumented files, report sources, project paths and canonical file names aligned on Windows through one platform-aware conversion, refuse a POSIX file name holding a backslash at the instrumenter and rerun boundaries, fix the dry-run and mutation-test-plan file lookups, and open progress streams without truncating an append handle on Windows.
+
+- Test-runner and checker workers exit when the engine that started them is killed. A run ended by `SIGKILL` or the out-of-memory killer used to leave every worker running.
+
 ## 24.0.0
 
 ### Major Changes

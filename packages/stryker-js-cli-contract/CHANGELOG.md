@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-js-cli-contract
 
+## 4.2.0
+
+### Minor Changes
+
+- Export RunEvent.MutantTestedWireSchema and its encoded type RunEvent.MutantTestedWire, the wire shape RunEvent.RunMutantTested decodes and encodes.
+
 ## 4.1.1
 
 ### Patch Changes
