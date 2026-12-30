@@ -9,17 +9,50 @@ import * as Match from 'effect/Match'
 
 import { TsConfigNotFoundError, TsConfigParseError } from './Tsconfig.schema.js'
 
+export const CompilerName = S.Literals(['typescript', 'tsrs'])
+export type CompilerName = typeof CompilerName.Type
+
+export const PackageManifest = S.Struct({
+  version: S.String,
+  optionalDependencies: S.optional(S.Record(S.String, S.String)),
+})
+export type PackageManifest = typeof PackageManifest.Type
+
+const causeTextOf = <A = unknown>(cause: A): string =>
+  Match.value(cause).pipe(
+    Match.when(Match.instanceOf(Error), (error) => error.message),
+    Match.orElse(() => 'unknown error'),
+  )
+
+/** The configured compiler could not be loaded, or its package or platform binary is missing. */
+export class CompilerUnavailableError
+  extends S.TaggedError<CompilerUnavailableError, { readonly brand: unique symbol }>()(
+    'CompilerUnavailableError',
+    {
+      compiler: CompilerName,
+      cause: S.Defect(),
+      installCommand: S.optional(S.String),
+    },
+  )
+{
+  override get message(): string {
+    const install = this.installCommand === undefined ? '' : ` Install it with: ${this.installCommand}`
+    return `typescript checker: compiler '${this.compiler}' is not available: ${causeTextOf(this.cause)}.${install}`
+  }
+}
+
 /** The installed TypeScript version is below the supported floor. */
 export class UnsupportedTypeScriptVersionError
   extends S.TaggedError<UnsupportedTypeScriptVersionError, { readonly brand: unique symbol }>()(
     'UnsupportedTypeScriptVersionError',
     {
+      compiler: CompilerName,
       version: S.String,
     },
   )
 {
   override get message(): string {
-    return `@systemfsoftware/stryker-js-typescript-checker only supports typescript@7.0.0 or higher. Found typescript@${this.version}`
+    return `@systemfsoftware/stryker-js-typescript-checker only supports ${this.compiler}@7.1.0 or higher. Found ${this.compiler}@${this.version}`
   }
 }
 
@@ -132,6 +165,7 @@ export class DryRunCompileErrors
 
 export type CompilerError =
   | CompilerFailed
+  | CompilerUnavailableError
   | InvalidCheckerOptions
   | DuplicateMutantIds
   | UnsupportedTypeScriptVersionError

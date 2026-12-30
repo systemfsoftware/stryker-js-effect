@@ -12,6 +12,13 @@ import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
 import * as S from 'effect/Schema'
+import {
+  assertSameVerdicts,
+  type CompilerChoice,
+  type Verdicts,
+  verdictsOf,
+  withCompilerMetrics,
+} from './compiler-evidence.js'
 
 const Feature = makeFeature({ it })
 
@@ -79,11 +86,17 @@ const observedOf = (
   }
 }
 
+interface CompilerRun {
+  readonly observation: Observation
+  readonly verdicts: Verdicts
+}
+
 const checkIn = (
   directory: string,
   testCase: Case,
+  compiler: CompilerChoice,
 ): Effect.Effect<
-  Observation,
+  CompilerRun,
   never,
   Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > =>
@@ -91,6 +104,7 @@ const checkIn = (
     const pathService = yield* Path.Path
     const options = yield* S.decodeEffect(Options.StrykerOptionsSchema)({
       tsconfigFile: pathService.join(directory, 'tsconfig.json'),
+      typescriptChecker: { compiler },
     })
     const wires = yield* S.decodeEffect(S.Array(Checker.CheckerMutantWire))(
       testCase.wires((name) => pathService.join(directory, name)),
@@ -100,9 +114,39 @@ const checkIn = (
       const checker = yield* Effect.orDie(runtime.checker)
       const batches = yield* checker.group([...wires])
       const results = yield* checker.check([...wires])
-      return observedOf(testCase, batches, results)
+      return {
+        observation: observedOf(testCase, batches, results),
+        verdicts: verdictsOf({ ids: wires.map((wire) => wire.id), results }),
+      }
     }).pipe(Effect.provide(TypeScriptCheckerRuntime.layer(options)))
   }).pipe(Effect.orDie)
+
+const checkBothIn = (
+  directory: string,
+  testCase: Case,
+  label: string,
+): Effect.Effect<
+  Observation,
+  never,
+  Digest.Digest | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> =>
+  Effect.gen(function*() {
+    const typescript = yield* withCompilerMetrics({
+      compiler: 'typescript',
+      label,
+      effect: checkIn(directory, testCase, 'typescript'),
+    })
+    const tsrs = yield* withCompilerMetrics({
+      compiler: 'tsrs',
+      label,
+      effect: checkIn(directory, testCase, 'tsrs'),
+    })
+    yield* assertSameVerdicts({
+      left: { compiler: 'typescript', verdicts: typescript.verdicts },
+      right: { compiler: 'tsrs', verdicts: tsrs.verdicts },
+    })
+    return typescript.observation
+  })
 
 const checkFixture = (
   testCase: Case,
@@ -114,7 +158,11 @@ const checkFixture = (
   Effect.gen(function*() {
     const pathService = yield* Path.Path
     const here = yield* Effect.orDie(pathService.fromFileUrl(new URL(import.meta.url)))
-    return yield* checkIn(pathService.join(pathService.dirname(here), '__fixtures__', testCase.fixture), testCase)
+    return yield* checkBothIn(
+      pathService.join(pathService.dirname(here), '__fixtures__', testCase.fixture),
+      testCase,
+      `integration:${testCase.fixture}`,
+    )
   })
 
 const objectCase: Case = {
@@ -344,7 +392,7 @@ const checkPathsProject = (
         ),
       { discard: true },
     )
-    const observation = yield* checkIn(directory, testCase)
+    const observation = yield* checkBothIn(directory, testCase, 'integration:tce-paths')
     const files = yield* fs.readDirectory(directory, { recursive: true })
     const regular = yield* Effect.filter(
       files,

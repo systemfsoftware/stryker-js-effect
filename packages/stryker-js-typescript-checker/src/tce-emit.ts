@@ -12,6 +12,7 @@ import { normalizeEmit } from './emit-text.js'
 import { NodeExecutable } from './node-platform.js'
 
 export interface TceEmitRequest {
+  readonly cliPath: string
   readonly tsconfigFile: string
   readonly sourceExtension: string
   readonly originalContent: string
@@ -42,12 +43,6 @@ const compilerOptionsOf = (outDir: string, rootDir: string) => ({
   outDir,
   rootDir,
   skipLibCheck: true,
-})
-
-const cliPathOf = Effect.gen(function*() {
-  const path = yield* Path.Path
-  const packageFile = yield* path.fromFileUrl(new URL(import.meta.resolve('typescript/package.json')))
-  return path.join(path.dirname(packageFile), 'bin', 'tsc')
 })
 
 const writeInputs = (
@@ -102,7 +97,7 @@ const runEmit = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const cli = yield* cliPathOf
+    const cli = request.cliPath
     const node = yield* NodeExecutable
     const files = yield* writeInputs(request, directory)
     const layout = everyEmitUnderOutDir(path, directory)
