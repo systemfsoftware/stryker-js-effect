@@ -1,15 +1,36 @@
 import { Workflow } from '@systemfsoftware/effect-cell-types'
-import { Mutant, TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
-import * as Arr from 'effect/Array'
+import type {
+  CoverageAnalysis,
+  GlobalFilter,
+  List,
+  MutantPlan,
+  MutantPlanInput,
+  PlanCommand,
+  ResultStatus,
+  TestInput,
+  TestPlan,
+} from '@systemfsoftware/stryker-js-mutant-core'
+import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
+import type { Options, TestRunner } from '@systemfsoftware/stryker-js-plugin-interface'
 import * as Boolean from 'effect/Boolean'
+import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
-import * as Predicate from 'effect/Predicate'
 import * as Record from 'effect/Record'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
+import {
+  arrayOf,
+  listOf,
+  type NumberTokens,
+  numberTokensOf,
+  textOf,
+  type TextTokens,
+  textTokensOf,
+} from './core/bend-core.schema.js'
 import { PlannedMutantRunOptions } from './MutantTestPlan.schema.js'
 import { MutantTestPlanCommand } from './MutantTestPlanCommand.schema.js'
+import { planMutantTestsCore, testIdOf } from './planning/plan-mutant-tests.schema.js'
 
 const MutantPlanTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/MutantPlan')
 type MutantPlanTypeId = typeof MutantPlanTypeId
@@ -123,20 +144,12 @@ const priorKillerTestIdsOf = (
     (): readonly TestRunner.TestId[] => [],
   )
 
-const priorKillerField = (
-  command: MutantTestPlanCommand,
-  mutantId: Mutant.MutantId,
-  testFilter: readonly string[] | undefined,
+const priorKillerFieldOf = (
+  priorKillers: readonly TestRunner.TestId[],
 ): { readonly priorKillerTestIds?: readonly TestRunner.TestId[] } =>
-  Boolean.match(testFilter === undefined, {
-    onFalse: () => ({} as const),
-    onTrue: () => {
-      const killers = priorKillerTestIdsOf(command, mutantId)
-      return Boolean.match(killers.length === 0, {
-        onTrue: () => ({} as const),
-        onFalse: () => ({ priorKillerTestIds: killers } as const),
-      })
-    },
+  Boolean.match(priorKillers.length === 0, {
+    onTrue: () => ({} as const),
+    onFalse: () => ({ priorKillerTestIds: priorKillers } as const),
   })
 
 const mutantActivationOf = (testFilter: readonly string[] | undefined) =>
@@ -176,6 +189,7 @@ const toRunPlan = (
   testFilter: readonly string[] | undefined,
   isStatic: boolean | undefined,
   coveredBy: readonly string[] | undefined,
+  priorKillers: readonly TestRunner.TestId[],
 ): Result.Result<PlannedRunMutant, MutantTimeoutNotFinite> => {
   const timeout = mutantTimeoutOf(command, netTime)
   return Boolean.match(Number.isFinite(timeout), {
@@ -193,7 +207,7 @@ const toRunPlan = (
           disableBail: command.options.disableBail,
           reloadEnvironment: reloadEnvironmentOf(testFilter, isStatic),
           ...testFilterField(testFilter),
-          ...priorKillerField(command, mutant.id, testFilter),
+          ...priorKillerFieldOf(priorKillers),
           ...Option.match(hitLimitOf(Record.get(command.hitsByMutantId, mutant.id)), {
             onNone: () => ({} as const),
             onSome: (hitLimit) => ({ hitLimit } as const),
@@ -231,201 +245,240 @@ const IGNORED_STATIC_MUTANT_REASON = `ignore-static${RULE_SEPARATOR}Static mutan
 const timeOfTestOf = (command: MutantTestPlanCommand, testId: TestRunner.TestId): number =>
   Option.getOrElse(Record.get(command.testTimeById, testId), () => 0)
 
-const priorKillerOf = (
-  command: MutantTestPlanCommand,
-  mutantId: Mutant.MutantId,
-  tests: readonly TestRunner.TestId[],
-): TestRunner.TestId | undefined =>
-  Option.getOrUndefined(
-    Option.flatMap(
-      Option.flatMap(
-        Option.fromUndefinedOr(command.priorKilledByByMutantId),
-        (byMutantId) => Record.get(byMutantId, mutantId),
-      ),
-      (killers) => Option.fromUndefinedOr(killers.find((killer) => tests.includes(killer))),
-    ),
-  )
-
-const orderedTestsOf = (
-  command: MutantTestPlanCommand,
-  mutantId: Mutant.MutantId,
-  tests: readonly TestRunner.TestId[],
-): readonly TestRunner.TestId[] => {
-  const killer = priorKillerOf(command, mutantId, tests)
-  const rest = tests
-    .map((testId, index) => ({ testId, index, time: timeOfTestOf(command, testId) }))
-    .filter((entry) => entry.testId !== killer)
-    .sort((left, right) =>
-      Option.getOrElse(
-        Arr.findFirst([left.time - right.time, left.index - right.index], (rank) => rank !== 0),
-        () => 0,
-      )
-    )
-    .map((entry) => entry.testId)
-  return Option.match(Option.fromUndefinedOr(killer), {
-    onNone: () => rest,
-    onSome: (present) => [present, ...rest],
-  })
-}
-
-const runWithCoveredTests = (
-  mutant: Mutant.Mutant,
-  command: MutantTestPlanCommand,
-  isStatic: boolean,
-  tests: readonly TestRunner.TestId[],
-  coveredBy: readonly string[],
-) =>
-  toRunPlan(
-    mutant,
-    command,
-    calculateTotalTimeForIds(tests, command.testTimeById),
-    nonEmptyTestFilterOf(orderedTestsOf(command, mutant.id, tests)),
-    isStatic,
-    coveredBy,
-  )
-
-const NO_COVERAGE_NET_TIME_MS = 0
-
-const NO_COVERAGE_TEST_FILTER: readonly TestRunner.TestId[] = []
-
-const toNoCoverageRunPlan = (
-  mutant: Mutant.Mutant,
-  command: MutantTestPlanCommand,
-  isStatic: boolean,
-  coveredBy: readonly string[],
-) => toRunPlan(mutant, command, NO_COVERAGE_NET_TIME_MS, NO_COVERAGE_TEST_FILTER, isStatic, coveredBy)
-
-const planForUncoveredStatic = (
-  mutant: Mutant.Mutant,
-  command: MutantTestPlanCommand,
-  isStatic: boolean,
-  coveredBy: readonly string[],
-) =>
-  Boolean.match(command.options.ignoreStatic, {
-    onTrue: () =>
-      Result.succeed(toEarlyResultPlan(mutant, isStatic, 'Ignored', IGNORED_STATIC_MUTANT_REASON, coveredBy)),
-    onFalse: () =>
-      toRunPlan(
-        mutant,
-        command,
-        command.timeSpentAllTests,
-        nonEmptyTestFilterOf(command.globalTestFilter),
-        isStatic,
-        coveredBy,
-      ),
-  })
-
-const planForStaticallyCovered = (
-  mutant: Mutant.Mutant,
-  command: MutantTestPlanCommand,
-  isStatic: boolean,
-) => {
-  const tests = Option.getOrElse(
-    Record.get(command.testsByMutantId, mutant.id),
-    (): readonly TestRunner.TestId[] => [],
-  )
-  const coveredBy = [...tests]
-  const useCovered = Boolean.match(isStatic, {
-    onTrue: () => Boolean.and(command.options.ignoreStatic, tests.length > 0),
-    onFalse: () => true,
-  })
-  return Boolean.match(useCovered, {
-    onTrue: () => runWithCoveredTests(mutant, command, isStatic, tests, coveredBy),
-    onFalse: () => planForUncoveredStatic(mutant, command, isStatic, coveredBy),
-  })
-}
-
-const mutantIsCovered = (command: MutantTestPlanCommand, mutantId: Mutant.MutantId) =>
-  Option.match(Record.get(command.testsByMutantId, mutantId), {
-    onNone: () => mutantIsStatic(command, mutantId),
-    onSome: (tests) => Boolean.or(tests.length > 0, mutantIsStatic(command, mutantId)),
-  })
-
 const coveringTestIdsOf = (command: MutantTestPlanCommand, mutantId: Mutant.MutantId) =>
   Option.getOrElse(Record.get(command.testsByMutantId, mutantId), (): readonly TestRunner.TestId[] => [])
 
-const isPerTestUncoveredNonStatic = (
-  command: MutantTestPlanCommand,
-  mutant: Mutant.Mutant,
-  isStatic: boolean,
-) =>
-  Boolean.every([
-    command.options.coverageAnalysis === 'perTest',
-    Boolean.not(isStatic),
-    Boolean.not(mutantIsCovered(command, mutant.id)),
-  ])
-
-const decidePlanForMutant = (
-  mutant: Mutant.Mutant,
-  command: MutantTestPlanCommand,
-): Result.Result<PlannedEarlyResultMutant | PlannedRunMutant, MutantTimeoutNotFinite> => {
-  const isStatic = mutantIsStatic(command, mutant.id)
-  return Option.match(Option.fromUndefinedOr(mutant.status), {
-    onSome: (status) =>
-      Result.succeed(toEarlyResultPlan(mutant, isStatic, status, mutant.statusReason, coveredByOfMutant(mutant))),
-    onNone: () =>
-      Boolean.match(isPerTestUncoveredNonStatic(command, mutant, isStatic), {
-        onTrue: () => toNoCoverageRunPlan(mutant, command, isStatic, coveringTestIdsOf(command, mutant.id)),
-        onFalse: () =>
-          Boolean.match(hasCoverageForPlan(command.staticCoverage), {
-            onTrue: () => planForStaticallyCovered(mutant, command, isStatic),
-            onFalse: () =>
-              toRunPlan(
-                mutant,
-                command,
-                command.timeSpentAllTests,
-                nonEmptyTestFilterOf(command.globalTestFilter),
-                undefined,
-                undefined,
-              ),
-          }),
-      }),
-  })
-}
-
 const isClosedMutant = (mutant: Mutant.Mutant) => Option.isSome(Option.fromUndefinedOr(mutant.status))
 
-const openMutantsOf = (mutants: ReadonlyArray<Mutant.Mutant>) => mutants.filter((mutant) => !isClosedMutant(mutant))
+const coreStatusByStatus: Readonly<Record<Mutant.MutantStatus, ResultStatus>> = {
+  Pending: { $: 'StatusPending' },
+  Killed: { $: 'StatusKilled' },
+  Survived: { $: 'StatusSurvived' },
+  Timeout: { $: 'StatusTimeout' },
+  NoCoverage: { $: 'StatusNoCoverage' },
+  CompileError: { $: 'StatusCompileError' },
+  RuntimeError: { $: 'StatusRuntimeError' },
+  Ignored: { $: 'StatusIgnored' },
+}
 
-const hitCountRequiredAndAbsent = (command: MutantTestPlanCommand, mutant: Mutant.Mutant) =>
-  Boolean.every([
-    mutantIsCovered(command, mutant.id),
-    Predicate.isNotUndefined(command.staticCoverage),
-    Option.isNone(Record.get(command.hitsByMutantId, mutant.id)),
-  ])
+const statusByCoreTag: Readonly<Record<ResultStatus['$'], Mutant.MutantStatus>> = {
+  StatusPending: 'Pending',
+  StatusKilled: 'Killed',
+  StatusSurvived: 'Survived',
+  StatusTimeout: 'Timeout',
+  StatusNoCoverage: 'NoCoverage',
+  StatusCompileError: 'CompileError',
+  StatusRuntimeError: 'RuntimeError',
+  StatusIgnored: 'Ignored',
+}
 
-const missingHitCountIds = (command: MutantTestPlanCommand) =>
-  openMutantsOf(command.mutants).flatMap((mutant) =>
-    Boolean.match(hitCountRequiredAndAbsent(command, mutant), {
-      onTrue: () => [mutant.id] as const,
-      onFalse: () => [] as const,
-    })
+const resultStatusCoreOf = (status: Mutant.MutantStatus | undefined): ResultStatus =>
+  Option.match(Option.fromUndefinedOr(status), {
+    onNone: () => ({ $: 'StatusPending' }),
+    onSome: (present) => coreStatusByStatus[present],
+  })
+
+const statusOfCore = (status: ResultStatus): Mutant.MutantStatus => statusByCoreTag[status.$]
+
+const coverageAnalysisByMode: Readonly<Record<Options.CoverageAnalysisModeType, CoverageAnalysis>> = {
+  off: { $: 'AnalysisOff' },
+  all: { $: 'AnalysisAll' },
+  perTest: { $: 'AnalysisPerTest' },
+}
+
+interface PlanTokens {
+  readonly mutants: TextTokens
+  readonly tests: TextTokens
+  readonly timeRanks: NumberTokens
+}
+
+const planTokensOf = (command: MutantTestPlanCommand): PlanTokens => ({
+  mutants: textTokensOf(command.mutants.map((mutant) => mutant.id)),
+  tests: textTokensOf([
+    ...command.mutants.flatMap((mutant) => coveringTestIdsOf(command, mutant.id)),
+    ...Option.getOrElse(Option.fromUndefinedOr(command.globalTestFilter), (): readonly string[] => []),
+    ...command.mutants.flatMap((mutant) => priorKillerTestIdsOf(command, mutant.id)),
+  ]),
+  timeRanks: numberTokensOf([0, ...Object.values(command.testTimeById)]),
+})
+
+const testInputCoreOf = (
+  command: MutantTestPlanCommand,
+  tokens: PlanTokens,
+  testId: TestRunner.TestId,
+  position: number,
+): TestInput => ({
+  $: 'TestInput',
+  id: tokens.tests.tokens.get(testId) ?? 0,
+  time_rank: tokens.timeRanks.get(timeOfTestOf(command, testId)) ?? 0,
+  position,
+})
+
+const coveringTestsCoreOf = (
+  command: MutantTestPlanCommand,
+  mutant: Mutant.Mutant,
+  tokens: PlanTokens,
+): List<TestInput> =>
+  listOf(
+    coveringTestIdsOf(command, mutant.id).map((testId, position) => testInputCoreOf(command, tokens, testId, position)),
   )
 
-const plannedMutantsOf = (command: MutantTestPlanCommand) =>
-  command.mutants.reduce<
-    Result.Result<ReadonlyArray<PlannedRunMutant | PlannedEarlyResultMutant>, MutantTimeoutNotFinite>
-  >(
-    (planned, mutant) =>
-      Result.flatMap(planned, (soFar) => Result.map(decidePlanForMutant(mutant, command), (next) => [...soFar, next])),
-    Result.succeed([]),
+const priorKillersCoreOf = (
+  command: MutantTestPlanCommand,
+  mutant: Mutant.Mutant,
+  tokens: PlanTokens,
+): List<number> =>
+  listOf(priorKillerTestIdsOf(command, mutant.id).map((testId) => tokens.tests.tokens.get(testId) ?? 0))
+
+const mutantPlanInputCoreOf = (
+  command: MutantTestPlanCommand,
+  mutant: Mutant.Mutant,
+  tokens: PlanTokens,
+): MutantPlanInput => ({
+  $: 'MutantPlanInput',
+  id: tokens.mutants.tokens.get(mutant.id) ?? 0,
+  closed: isClosedMutant(mutant),
+  status: resultStatusCoreOf(mutant.status),
+  static: mutantIsStatic(command, mutant.id),
+  covering_tests: coveringTestsCoreOf(command, mutant, tokens),
+  prior_killers: priorKillersCoreOf(command, mutant, tokens),
+  has_hit_count: Option.isSome(Record.get(command.hitsByMutantId, mutant.id)),
+})
+
+const planCommandCoreOf = (command: MutantTestPlanCommand, tokens: PlanTokens): PlanCommand => ({
+  $: 'PlanCommand',
+  mutants: listOf(command.mutants.map((mutant) => mutantPlanInputCoreOf(command, mutant, tokens))),
+  coverage_analysis: coverageAnalysisByMode[command.options.coverageAnalysis],
+  ignore_static: command.options.ignoreStatic,
+  static_coverage_present: hasCoverageForPlan(command.staticCoverage),
+  global_filter: Option.match(Option.fromUndefinedOr(nonEmptyTestFilterOf(command.globalTestFilter)), {
+    onNone: (): GlobalFilter => ({ $: 'NoFilter' }),
+    onSome: (tests): GlobalFilter => ({
+      $: 'HasFilter',
+      tests: listOf(tests.map((testId) => tokens.tests.tokens.get(testId) ?? 0)),
+    }),
+  }),
+})
+
+const filterTestsOf = (
+  filter: TestPlan,
+  tokens: PlanTokens,
+): readonly string[] | undefined => {
+  if (filter.$ === 'PlanNoFilter') {
+    return undefined
+  }
+  return arrayOf(filter.tests).map((token) => textOf(tokens.tests, token))
+}
+
+const NO_COVERAGE_NET_TIME_MS = 0
+
+const plannedOfDecision = (
+  decision: MutantPlan,
+  command: MutantTestPlanCommand,
+  tokens: PlanTokens,
+  mutantsById: Readonly<Record<string, Mutant.Mutant>>,
+): Result.Result<PlannedEarlyResultMutant | PlannedRunMutant, MutantTimeoutNotFinite> => {
+  const mutantId = textOf(tokens.mutants, decision.mutant)
+  const mutant = Option.getOrThrowWith(
+    Option.fromNullishOr(mutantsById[mutantId]),
+    () => new Error(`planner returned an unknown mutant id: ${mutantId}`),
   )
+  return Match.value(decision).pipe(
+    Match.discriminatorsExhaustive('$')({
+      PlanEarly: (early) => {
+        const status = statusOfCore(early.status)
+        return Boolean.match(early.kind.$ === 'EarlyIgnoreStatic', {
+          onTrue: () =>
+            Result.succeed(
+              toEarlyResultPlan(mutant, mutantIsStatic(command, mutant.id), status, IGNORED_STATIC_MUTANT_REASON, []),
+            ),
+          onFalse: () =>
+            Result.succeed(
+              toEarlyResultPlan(
+                mutant,
+                mutantIsStatic(command, mutant.id),
+                status,
+                mutant.statusReason,
+                coveredByOfMutant(mutant),
+              ),
+            ),
+        })
+      },
+      PlanRun: (run) => {
+        const hasStaticMap = hasCoverageForPlan(command.staticCoverage)
+        const isStatic = Boolean.match(run.kind.$ === 'RunWholeSuite', {
+          onTrue: () =>
+            Boolean.match(hasStaticMap, {
+              onTrue: () => mutantIsStatic(command, mutant.id),
+              onFalse: () => undefined,
+            }),
+          onFalse: () => mutantIsStatic(command, mutant.id),
+        })
+        const coveredBy = Boolean.match(
+          Boolean.and(run.kind.$ === 'RunWholeSuite', Boolean.not(hasStaticMap)),
+          {
+            onTrue: () => undefined,
+            onFalse: () => [...coveringTestIdsOf(command, mutant.id)],
+          },
+        )
+        const netTime = Boolean.match(run.kind.$ === 'RunCoveringTests', {
+          onTrue: () => calculateTotalTimeForIds(coveringTestIdsOf(command, mutant.id), command.testTimeById),
+          onFalse: () =>
+            Boolean.match(run.kind.$ === 'RunNoCoverage', {
+              onTrue: () => NO_COVERAGE_NET_TIME_MS,
+              onFalse: () => command.timeSpentAllTests,
+            }),
+        })
+        const priorKillers = arrayOf(run.prior_killers).map((token) => testIdOf(textOf(tokens.tests, token)))
+        return toRunPlan(
+          mutant,
+          command,
+          netTime,
+          filterTestsOf(run.filter, tokens),
+          isStatic,
+          coveredBy,
+          priorKillers,
+        )
+      },
+    }),
+  )
+}
 
 const decide = (
   command: MutantTestPlanCommand,
 ): Result.Result<
   ReadonlyArray<PlannedEarlyResultMutant | PlannedRunMutant>,
   CoveredMutantHitCountMissing | MutantTimeoutNotFinite
-> =>
-  Option.match(Option.fromUndefinedOr(missingHitCountIds(command)[0]), {
-    onNone: () => plannedMutantsOf(command),
-    onSome: (first) =>
-      Result.fail(
-        CoveredMutantHitCountMissing.make({
-          missingIds: [first, ...missingHitCountIds(command).slice(1)],
-        }),
-      ),
-  })
+> => {
+  const tokens = planTokensOf(command)
+  const outcome = planMutantTestsCore(planCommandCoreOf(command, tokens))
+  return Match.value(outcome).pipe(
+    Match.discriminatorsExhaustive('$')({
+      PlanRefusedHitCounts: (refused) =>
+        Result.fail(
+          CoveredMutantHitCountMissing.make({
+            missingIds: arrayOf(refused.mutants).map((token) => textOf(tokens.mutants, token)),
+          }),
+        ),
+      PlanAccepted: (accepted) => {
+        const mutantsById = Record.fromEntries(
+          command.mutants.map((mutant) => [mutant.id, mutant] as const),
+        )
+        return arrayOf(accepted.decisions).reduce<
+          Result.Result<ReadonlyArray<PlannedEarlyResultMutant | PlannedRunMutant>, MutantTimeoutNotFinite>
+        >(
+          (planned, decision) =>
+            Result.flatMap(
+              planned,
+              (soFar) =>
+                Result.map(plannedOfDecision(decision, command, tokens, mutantsById), (next) => [...soFar, next]),
+            ),
+          Result.succeed([]),
+        )
+      },
+    }),
+  )
+}
 export const planMutantTests = Workflow.make({
   command: MutantTestPlanCommand,
   decision: S.Array(S.Union([PlannedRunMutant, PlannedEarlyResultMutant])),
