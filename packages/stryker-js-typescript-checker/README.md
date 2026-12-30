@@ -15,7 +15,10 @@ The TypeScript checker intercepts mutants _before_ they reach the test runner. I
 
 - Node.js `>=22.18.0`
 - TypeScript `>=7.1.0`
+<<<<<<< HEAD
 - `tsrs` `7.1.0` (optional; required only when `typescriptChecker.compiler` is `'tsrs'`)
+=======
+>>>>>>> origin/main
 - `@systemfsoftware/stryker-js` `>=5.0.0`
 
 ## Install
