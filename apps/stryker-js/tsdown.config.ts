@@ -47,6 +47,7 @@ export default defineConfig([
         '@systemfsoftware/stryker-js-plugin-interface',
         '@systemfsoftware/stryker-js-plugin-runtime',
         '@systemfsoftware/stryker-js-reuse-core',
+        '@systemfsoftware/stryker-js-sharding-core',
       ],
     },
   },
