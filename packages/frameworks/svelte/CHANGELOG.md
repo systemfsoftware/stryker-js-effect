@@ -1,5 +1,14 @@
 # @systemfsoftware/stryker-js-svelte
 
+## 0.0.8
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@0.0.7
+
 ## 0.0.7
 
 ### Patch Changes

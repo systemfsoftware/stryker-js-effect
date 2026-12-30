@@ -1,5 +1,15 @@
 # @systemfsoftware/stryker-package
 
+## 0.0.10
+
+### Patch Changes
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-js@24.0.0
+  - @systemfsoftware/stryker-js-instrumenter@18.0.0
+  - @systemfsoftware/stryker-js-svelte@0.0.8
+  - @systemfsoftware/stryker-js-typescript-checker@11.0.0
+
 ## 0.0.9
 
 ### Patch Changes

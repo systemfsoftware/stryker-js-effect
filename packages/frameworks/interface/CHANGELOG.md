@@ -1,5 +1,11 @@
 # @systemfsoftware/stryker-framework-interface
 
+## 0.0.7
+
+### Patch Changes
+
+- Published package manifests drop test-only scripts.
+
 ## 0.0.6
 
 ### Patch Changes
