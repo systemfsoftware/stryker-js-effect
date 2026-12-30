@@ -19,6 +19,7 @@ execution: code
 
 ## Package layout: `packages/stryker-js-reuse-core/`
 
+- **Package decision: KEEP.** The package compiles Bend to `dist/Core.mjs`; its only user, `apps/stryker-js`, is built by TypeScript/tsdown and cannot compile or run Bend.
 - The rules PR adds `Core.bend`, `LAWS.bend`, `core.d.mts`, and `package.json` for the private `@systemfsoftware/stryker-js-reuse-core` workspace package.
 - `package.json` exports `core.d.mts` as its types and `dist/Core.mjs` as its default module. Its `build` script verifies that the `LAWS.bend` digest matches `FREEZE.json` and then compiles `Core.bend` to `dist/Core.mjs`.
 - The proofs PR adds `PROOF.bend` and the baked `FREEZE.json`, replaces the initial compile-only build script with the `LAWS.bend`-hash-gated build, and adds the package `proof` script that runs `bend PROOF.bend --verdict`.
