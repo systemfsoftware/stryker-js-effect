@@ -11,7 +11,7 @@ import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
-import { arrayOf, listOf, textOf, type TextTokens, textTokensOf } from '../core/bend-core.schema.js'
+import { arrayOf, listOf, textOf, type TextTokens, textTokensOf, tokenOfText } from '../core/bend-core.schema.js'
 import { mutantIdOf, partitionCheckedPlansCore } from './partition-checked-plans.schema.js'
 
 const CheckedPlanTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/CheckedPlan')
@@ -77,10 +77,10 @@ const isIgnored = (result: Checker.CheckResult): result is Checker.IgnoredCheckR
 
 const coreOutcomeOf = (result: Checker.CheckResult, reasonTokens: TextTokens): CheckOutcome =>
   Option.match(Option.liftPredicate(result, isIgnored), {
-    onSome: (ignored) => ({ $: 'CheckIgnored', reason: reasonTokens.tokens.get(ignored.reason) ?? 0 }),
+    onSome: (ignored) => ({ $: 'CheckIgnored', reason: tokenOfText(reasonTokens, ignored.reason) }),
     onNone: () =>
       Option.match(Option.liftPredicate(result, isFailed), {
-        onSome: (failed) => ({ $: 'CheckFailed', reason: reasonTokens.tokens.get(failed.reason) ?? 0 }),
+        onSome: (failed) => ({ $: 'CheckFailed', reason: tokenOfText(reasonTokens, failed.reason) }),
         onNone: () => ({ $: 'CheckPassed' }),
       }),
   })
@@ -137,7 +137,7 @@ const decide = (
   const entries = listOf(
     command.checked.map(([mutantId, result]): CheckedEntry => ({
       $: 'CheckedEntry',
-      mutant: mutantTokens.tokens.get(mutantId) ?? 0,
+      mutant: tokenOfText(mutantTokens, mutantId),
       outcome: coreOutcomeOf(result, reasonTokens),
     })),
   )

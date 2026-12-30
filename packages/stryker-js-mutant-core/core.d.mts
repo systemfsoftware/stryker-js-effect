@@ -234,6 +234,137 @@ declare const core: {
     reason: number,
   ) => number
   readonly ignored_reason_count: (results: List<ResultEntry>, reason: number) => number
+  readonly status_tag: (status: ResultStatus) => number
+  readonly settlement_kind_tag: (kind: SettlementKind) => number
+  readonly add_if: (cond: boolean, n: number) => number
+  readonly has_prior_killer_loop: (tests: List<TestInput>, prior_killers: List<number>) => boolean
+  readonly first_prior_killer_id_loop: (tests: List<TestInput>, prior_killers: List<number>) => number
+  readonly test_before_times: (time_less: boolean, at: number, ap: number, bt: number, bp: number) => boolean
+  readonly test_before: (a: TestInput, b: TestInput) => boolean
+  readonly insert_test: (item: TestInput, sorted: List<TestInput>) => List<TestInput>
+  readonly sort_tests: (tests: List<TestInput>) => List<TestInput>
+  readonly remove_killer_tests: (tests: List<TestInput>, has: boolean, killer: number) => List<TestInput>
+  readonly test_ids_of: (tests: List<TestInput>) => List<number>
+  readonly ordered_from_flags: (has: boolean, killer: number, tests: List<TestInput>) => List<number>
+  readonly mutant_list_count: (mutants: List<MutantPlanInput>) => number
+  readonly mutant_list_at: (mutants: List<MutantPlanInput>, index: number) => MutantPlanInput
+  readonly mutant_is_covered: (mutant: MutantPlanInput) => boolean
+  readonly check_missing_hit_count: (open: boolean, no_hit_count: boolean, covered: boolean) => boolean
+  readonly mutant_missing_hit_count: (mutant: MutantPlanInput, static_present: boolean) => boolean
+  readonly prepend_missing_id: (cond: boolean, id: number, rest_ids: List<number>) => List<number>
+  readonly missing_ids_loop: (mutants: List<MutantPlanInput>, static_present: boolean) => List<number>
+  readonly coverage_is_per_test: (coverage: CoverageAnalysis) => boolean
+  readonly coverage_is_per_test_plan_uncovered: (
+    coverage: CoverageAnalysis,
+    is_static: boolean,
+    tests: List<TestInput>,
+  ) => boolean
+  readonly place_carries: (id: number, status: ResultStatus) => MutantPlan
+  readonly plan_ignored_static: (id: number) => MutantPlan
+  readonly plan_no_coverage: (id: number) => MutantPlan
+  readonly plan_covering_after_count: (
+    has_any: boolean,
+    id: number,
+    prior_killers: List<number>,
+    ordered: List<number>,
+  ) => MutantPlan
+  readonly ordered_covering_with_count: (
+    id: number,
+    prior_killers: List<number>,
+    ordered: List<number>,
+  ) => MutantPlan
+  readonly plan_covering_run: (id: number, tests: List<TestInput>, prior_killers: List<number>) => MutantPlan
+  readonly plan_whole_suite_with_filter: (
+    id: number,
+    has_filter: boolean,
+    filter_tests: List<number>,
+    prior_killers: List<number>,
+  ) => MutantPlan
+  readonly plan_whole_suite: (id: number, global_filter: GlobalFilter, prior_killers: List<number>) => MutantPlan
+  readonly static_ignore_after_tests: (
+    has_tests: boolean,
+    id: number,
+    covering_tests: List<TestInput>,
+    prior_killers: List<number>,
+  ) => MutantPlan
+  readonly static_covered_plan: (
+    id: number,
+    global_filter: GlobalFilter,
+    prior_killers: List<number>,
+    ignore_static: boolean,
+    covering_tests: List<TestInput>,
+  ) => MutantPlan
+  readonly decide_static_or_covering: (
+    is_static: boolean,
+    mutant: MutantPlanInput,
+    command: PlanCommand,
+  ) => MutantPlan
+  readonly decide_open_static: (
+    static_present: boolean,
+    mutant: MutantPlanInput,
+    command: PlanCommand,
+  ) => MutantPlan
+  readonly decide_after_uncovered: (
+    uncovered: boolean,
+    mutant: MutantPlanInput,
+    command: PlanCommand,
+  ) => MutantPlan
+  readonly decide_open: (mutant: MutantPlanInput, command: PlanCommand) => MutantPlan
+  readonly decide_after_closed: (
+    closed: boolean,
+    mutant: MutantPlanInput,
+    command: PlanCommand,
+  ) => MutantPlan
+  readonly decide_plan_one: (mutant: MutantPlanInput, command: PlanCommand) => MutantPlan
+  readonly plan_decisions_loop: (mutants: List<MutantPlanInput>, command: PlanCommand) => List<MutantPlan>
+  readonly plan_by_missing: (missing: List<number>, command: PlanCommand) => PlanOutcome
+  readonly checked_decision_for: (mutant: number, outcome: CheckOutcome, index: number) => CheckedPlanDecision
+  readonly checked_decision_of: (entry: CheckedEntry, index: number) => CheckedPlanDecision
+  readonly partition_loop: (entries: List<CheckedEntry>, index: number) => List<CheckedPlanDecision>
+  readonly entry_status_match_loop: (entries: List<ResultEntry>, id: number, status_tok: number) => number
+  readonly entry_status_reason_count_loop: (entries: List<ResultEntry>, status_tok: number, reason: number) => number
+  readonly entry_status_reason_id_count_loop: (
+    entries: List<ResultEntry>,
+    id: number,
+    status_tok: number,
+    reason: number,
+  ) => number
+  readonly entry_status_reason_occurrences_for_id: (
+    entries: List<ResultEntry>,
+    id: number,
+    status: ResultStatus,
+    reason: number,
+  ) => number
+  readonly settled_entry_loop: (entries: List<ResultEntry>, id: number) => number
+  readonly remembered_settlement: (entry: ResultEntry) => DominatorSettlement
+  readonly remembered_settlements_loop: (entries: List<ResultEntry>) => List<DominatorSettlement>
+  readonly early_settlement: (entry: ResultEntry) => DominatorSettlement
+  readonly early_settlements_loop: (entries: List<ResultEntry>) => List<DominatorSettlement>
+  readonly append_settlements: (
+    left: List<DominatorSettlement>,
+    right: List<DominatorSettlement>,
+  ) => List<DominatorSettlement>
+  readonly checked_settlement_for: (entry: ResultEntry, status: ResultStatus) => List<DominatorSettlement>
+  readonly checked_settlement_list: (entry: ResultEntry) => List<DominatorSettlement>
+  readonly checked_settlements_loop: (entries: List<ResultEntry>) => List<DominatorSettlement>
+  readonly settlement_kind_count_loop: (
+    settlements: List<DominatorSettlement>,
+    id: number,
+    kind_tok: number,
+  ) => number
+  readonly settlement_kind_status_count_loop: (
+    settlements: List<DominatorSettlement>,
+    id: number,
+    kind_tok: number,
+    status_tok: number,
+  ) => number
+  readonly settlement_kind_reason_count_loop: (
+    settlements: List<DominatorSettlement>,
+    id: number,
+    kind_tok: number,
+    reason: number,
+  ) => number
+  readonly ignored_reason_count_loop: (results: List<ResultEntry>, reason: number) => number
 }
 
 export default core
