@@ -71,6 +71,8 @@ const nodeWorkerLauncherLayer = (childEnv: Readonly<Record<string, string>>) =>
                 cwd: params.workingDirectory,
                 extendEnv: true,
                 env: { STRYKER_WORKER_DIR: workerDir, STRYKER_SOCKET: socketPath, ...childEnv, ...params.env },
+                // Never written to or closed while the engine lives: a worker reads its end as the engine's exit.
+                stdin: { stream: 'pipe', endOnDone: false },
                 stderr: 'inherit',
                 forceKillAfter: WORKER_TERMINATION_GRACE,
               },
