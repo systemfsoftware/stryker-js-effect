@@ -289,6 +289,7 @@ const createVitestConfig = (
   coverage: { enabled: false },
   maxWorkers: 1,
   maxConcurrency: 1,
+  isolate: true,
   watch: false,
   root: input.projectRoot,
   sequence: { sequencer: TestFileOrderSequencer },
