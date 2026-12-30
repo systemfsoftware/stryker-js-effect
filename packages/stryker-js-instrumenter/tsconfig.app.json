@@ -25,6 +25,7 @@
           "effect/Arbitrary",
           "effect/crypto/Digest",
           "effect/FileSystem",
+          "effect/Path",
           "effect/PlatformError"
         ]
       }

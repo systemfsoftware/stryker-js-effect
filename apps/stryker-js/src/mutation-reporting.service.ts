@@ -305,13 +305,16 @@ const mapRunResult = (mutant: Mutant.MutantTestCoverage, result: TestRunner.Muta
 const uniqueNames = (names: readonly (string | undefined)[]): readonly string[] =>
   Arr.dedupe(Arr.filter(names, (name): name is string => name !== undefined))
 
-const partitionByFile = (files: Project['files'], fileNames: readonly string[]) => {
+const partitionByFile = (files: Project['files'], fileNames: readonly string[], separator: '/' | '\\') => {
   const [present, missing] = Arr.separate(
-    Arr.map(fileNames, (fileName) =>
-      Option.match(Option.fromUndefinedOr(files.get(fileName)), {
-        onNone: () => Result.fail(fileName),
-        onSome: (file) => Result.succeed(file),
-      })),
+    Arr.map(
+      fileNames,
+      (fileName) =>
+        Option.match(Option.fromUndefinedOr(files.get(Mutant.nativeFileNameOf(fileName, separator))), {
+          onNone: () => Result.fail(fileName),
+          onSome: (file) => Result.succeed(file),
+        }),
+    ),
   )
   return { missing, present }
 }
@@ -604,7 +607,8 @@ const readMutatedSources = Effect.fn(SpanTaxonomy.Spans.mutationReportingReadMut
   input: MutationReportingInput,
   fileNames: readonly string[],
 ) {
-  const { missing, present } = partitionByFile(input.project.files, fileNames)
+  const separator = deps.path.sep === '\\' ? '\\' : '/'
+  const { missing, present } = partitionByFile(input.project.files, fileNames, separator)
   yield* Effect.forEach(
     missing,
     (fileName) =>
@@ -619,7 +623,7 @@ const readMutatedSources = Effect.fn(SpanTaxonomy.Spans.mutationReportingReadMut
     const fileResult: Report.FileResult = {
       language: determineLanguage(fileName, input.formatRegistry),
       mutants: [],
-      source: Option.getOrElse(HashMap.get(sources, fileName), () => ''),
+      source: Option.getOrElse(HashMap.get(sources, Mutant.nativeFileNameOf(fileName, separator)), () => ''),
     }
     return [fileName, fileResult] as const
   }))
@@ -630,7 +634,8 @@ const readTestSources = Effect.fn(SpanTaxonomy.Spans.mutationReportingReadTestSo
   input: MutationReportingInput,
   fileNames: readonly string[],
 ) {
-  const { missing, present } = partitionByFile(input.project.files, fileNames)
+  const separator = deps.path.sep === '\\' ? '\\' : '/'
+  const { missing, present } = partitionByFile(input.project.files, fileNames, separator)
   yield* Effect.forEach(
     missing,
     (fileName) =>
@@ -641,11 +646,13 @@ const readTestSources = Effect.fn(SpanTaxonomy.Spans.mutationReportingReadTestSo
   )
   const originals = yield* deps.projectFiles.readAllOriginal(present)
   const sources = originalSourcesOf(originals)
-  return HashMap.fromIterable(Arr.map(fileNames, (fileName) =>
-    Option.match(HashMap.get(sources, fileName), {
-      onNone: (): readonly [string, Report.TestFile] => [fileName, { tests: [] }],
-      onSome: (source): readonly [string, Report.TestFile] => [fileName, { tests: [], source }],
-    })))
+  return HashMap.fromIterable(
+    Arr.map(fileNames, (fileName) =>
+      Option.match(HashMap.get(sources, Mutant.nativeFileNameOf(fileName, separator)), {
+        onNone: (): readonly [string, Report.TestFile] => [fileName, { tests: [] }],
+        onSome: (source): readonly [string, Report.TestFile] => [fileName, { tests: [], source }],
+      })),
+  )
 })
 
 const assembleReport = Effect.fn(SpanTaxonomy.Spans.mutationReportingAssembleReport.name)(function*(

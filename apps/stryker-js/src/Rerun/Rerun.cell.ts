@@ -6,6 +6,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
+import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
 
 import { relativeNormalizedFileName } from '../modules/files.js'
@@ -53,24 +54,38 @@ const priorReportText = Effect.fnUntraced(function*(priorReportPath: string) {
   )
 })
 
-const priorMutantsOf = (text: string, basePath: string): ReadonlyArray<typeof PriorMutantShape.Type> =>
+const priorMutantsOf = (
+  text: string,
+  basePath: string,
+  path: Path.Path,
+): Result.Result<ReadonlyArray<typeof PriorMutantShape.Type>, S.SchemaError> =>
   Option.match(S.decodeOption(S.fromJsonString(PriorReportDocument))(text), {
-    onNone: (): ReadonlyArray<typeof PriorMutantShape.Type> => [],
+    onNone: (): Result.Result<ReadonlyArray<typeof PriorMutantShape.Type>, S.SchemaError> => Result.succeed([]),
     onSome: (document) =>
-      Object.entries(document.files).flatMap(([file, fileResult]) => {
-        const fileName = `${basePath}/${file}`
-        const relativeFileName = relativeNormalizedFileName(fileName, basePath)
-        return fileResult.mutants.map((mutant): typeof PriorMutantShape.Type => ({
-          _tag: 'Mutant',
-          id: mutant.id,
-          fileName: Mutant.CanonicalFileName.make(fileName),
-          mutatorName: Mutant.MutatorName.make(mutant.mutatorName),
-          replacement: mutant.replacement ?? mutant.mutatorName,
-          location: mutant.location,
-          relativeFileName,
-          probeEligibility: Mutant.Unprobed.make({ reason: 'not-decided' }),
-        }))
-      }),
+      Result.map(
+        Result.all(
+          Object.entries(document.files).map(([file, fileResult]) => {
+            const nativeFileName = path.join(basePath, file)
+            const separator = path.sep === '\\' ? '\\' : '/'
+            const relativeFileName = relativeNormalizedFileName(nativeFileName, basePath)
+            return Result.map(
+              Mutant.canonicalFileNameOf(nativeFileName, separator),
+              (fileName) =>
+                fileResult.mutants.map((mutant): typeof PriorMutantShape.Type => ({
+                  _tag: 'Mutant',
+                  id: mutant.id,
+                  fileName,
+                  mutatorName: Mutant.MutatorName.make(mutant.mutatorName),
+                  replacement: mutant.replacement ?? mutant.mutatorName,
+                  location: mutant.location,
+                  relativeFileName,
+                  probeEligibility: Mutant.Unprobed.make({ reason: 'not-decided' }),
+                })),
+            )
+          }),
+        ),
+        (groups) => groups.flat(),
+      ),
   })
 
 const readMutantRerun = Effect.fnUntraced(function*(input: MutantRerunInput) {
@@ -82,9 +97,18 @@ const readMutantRerun = Effect.fnUntraced(function*(input: MutantRerunInput) {
   })
   const priorReportPath = path.resolve(input.basePath, DEFAULT_PRIOR_REPORT)
   const text = yield* priorReportText(priorReportPath)
+  const priorMutants = yield* Effect.fromResult(priorMutantsOf(text, input.basePath, path)).pipe(
+    Effect.mapError((cause) =>
+      RerunRefused.make({
+        exitClass: 'ConfigError',
+        unknownIds: [],
+        reason: `Cannot read a prior report file name at ${priorReportPath}: ${cause.message}`,
+      })
+    ),
+  )
   return {
     ids: [...input.ids],
-    priorMutants: priorMutantsOf(text, input.basePath),
+    priorMutants,
     priorReportPath,
     resolvedOptions,
     settle: input.settle,
