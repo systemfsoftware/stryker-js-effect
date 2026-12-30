@@ -133,7 +133,7 @@ const copyDirectoryImpl = (
             const linkTarget = yield* fs.readLink(source).pipe(Effect.orDie)
             yield* fs.symlink(linkTarget, target).pipe(Effect.orDie)
           } else if (info.type === 'Directory') {
-            yield* copyDirectoryImpl(source, target, rewrite)
+            yield* copyDirectoryImpl(source, target, entry === '.git' ? undefined : rewrite)
           } else {
             yield* copyFileWithRewrite(source, target, rewrite)
           }
