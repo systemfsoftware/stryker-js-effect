@@ -2,6 +2,25 @@
   "nodes": {
     "bend": {
       "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1796766133,
+        "narHash": "sha256-lEbHD+bJjRxHWj2KwDcu06rncEscXgROJtD6A8J0E3A=",
+        "owner": "systemfsoftware",
+        "repo": "bend",
+        "rev": "5838603c692e02cd8c368b988394e34bf328cb0e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "systemfsoftware",
+        "repo": "bend",
+        "rev": "5838603c692e02cd8c368b988394e34bf328cb0e",
+        "type": "github"
+      }
+    },
+    "bend_2": {
+      "inputs": {
         "nixpkgs": [
           "comment-checker",
           "pnpm-release-management",
@@ -22,7 +41,7 @@
         "type": "github"
       }
     },
-    "bend_2": {
+    "bend_3": {
       "inputs": {
         "nixpkgs": [
           "pnpm-release-management",
@@ -154,7 +173,7 @@
     },
     "dprint": {
       "inputs": {
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": "nixpkgs_2",
         "rust-overlay": "rust-overlay",
         "tool-sandbox": "tool-sandbox"
       },
@@ -174,7 +193,7 @@
     },
     "dprint_2": {
       "inputs": {
-        "nixpkgs": "nixpkgs_3",
+        "nixpkgs": "nixpkgs_4",
         "rust-overlay": "rust-overlay_3",
         "tool-sandbox": "tool-sandbox_4"
       },
@@ -195,7 +214,7 @@
     "gritlint": {
       "inputs": {
         "crane": "crane",
-        "nixpkgs": "nixpkgs_4",
+        "nixpkgs": "nixpkgs_5",
         "pnpm-release-management": "pnpm-release-management_2",
         "rust-overlay": "rust-overlay_5"
       },
@@ -311,6 +330,22 @@
     },
     "nixpkgs": {
       "locked": {
+        "lastModified": 1794537146,
+        "narHash": "sha256-Wpz/7x/YWnDIBu7yj6ixe8j6fIMsidd9Y+o1PqPF3iM=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "d5cc6833999746cffdfe0598f7bc801a57b887a9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
+      "locked": {
         "lastModified": 1795440876,
         "narHash": "sha256-GW51Kwk3zVCD7/XRciUxdV0DIG+1RueWLbfdng2Y5Ss=",
         "owner": "NixOS",
@@ -325,7 +360,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
+    "nixpkgs_3": {
       "locked": {
         "lastModified": 1795234589,
         "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
@@ -341,7 +376,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_3": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1795440876,
         "narHash": "sha256-GW51Kwk3zVCD7/XRciUxdV0DIG+1RueWLbfdng2Y5Ss=",
@@ -357,7 +392,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_4": {
+    "nixpkgs_5": {
       "locked": {
         "lastModified": 1791191277,
         "narHash": "sha256-i8KuaINOYLvB2oQikGvtRmdZRxATRxsI9Yad2pp7dEA=",
@@ -373,7 +408,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_5": {
+    "nixpkgs_6": {
       "locked": {
         "lastModified": 1794192123,
         "narHash": "sha256-SvB8u5qaJAOwZZyZciqTVOg/rBoUs2w0sFTU6ED51AQ=",
@@ -389,7 +424,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_6": {
+    "nixpkgs_7": {
       "locked": {
         "lastModified": 1791191277,
         "narHash": "sha256-i8KuaINOYLvB2oQikGvtRmdZRxATRxsI9Yad2pp7dEA=",
@@ -407,13 +442,13 @@
     },
     "pnpm-release-management": {
       "inputs": {
-        "bend": "bend",
+        "bend": "bend_2",
         "comment-checker": [
           "comment-checker"
         ],
         "dprint": "dprint",
         "importPnpmLock": "importPnpmLock",
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs_3",
         "tool-sandbox": "tool-sandbox_2"
       },
       "locked": {
@@ -456,7 +491,7 @@
     },
     "pnpm-release-management_3": {
       "inputs": {
-        "bend": "bend_2",
+        "bend": "bend_3",
         "comment-checker": "comment-checker_3",
         "importPnpmLock": "importPnpmLock_4",
         "nixpkgs": [
@@ -481,7 +516,7 @@
       "inputs": {
         "comment-checker": "comment-checker_4",
         "importPnpmLock": "importPnpmLock_3",
-        "nixpkgs": "nixpkgs_6"
+        "nixpkgs": "nixpkgs_7"
       },
       "locked": {
         "lastModified": 1791502173,
@@ -499,10 +534,11 @@
     },
     "root": {
       "inputs": {
+        "bend": "bend",
         "comment-checker": "comment-checker",
         "dprint": "dprint_2",
         "gritlint": "gritlint",
-        "nixpkgs": "nixpkgs_5",
+        "nixpkgs": "nixpkgs_6",
         "pnpm-release-management": "pnpm-release-management_3",
         "tool-sandbox": "tool-sandbox_5"
       }
