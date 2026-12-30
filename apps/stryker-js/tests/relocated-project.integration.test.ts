@@ -112,6 +112,11 @@ const refusalLinesOf = (output: string): ReadonlyArray<string> =>
         .test(line)
     )
 
+const closureDiagnosticsOf = (output: string): ReadonlyArray<string> =>
+  output.split(/\r?\n/).filter((line) =>
+    line.includes('import-closure-debug:') || line.includes('import-closure-error:')
+  )
+
 const planOf = (root: string, out: string) =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
@@ -127,6 +132,8 @@ interface RerunPass {
   readonly rerunRefusals: Record<string, number> | 'no reuse event'
   readonly rerunRefusalLines: readonly string[]
   readonly rerunNamesSkippedReport: boolean
+  readonly ownClosureDiagnostics: readonly string[]
+  readonly rerunClosureDiagnostics: readonly string[]
   readonly ownScored: readonly ScoredMutant[]
   readonly rerunScored: readonly ScoredMutant[]
   readonly restoredMatchesOwn: boolean
@@ -237,14 +244,28 @@ Feature('Running mutation testing on a project that was run under another root',
                   rerunNamesSkippedReport: rerun.output.includes(
                     'Skipped saved dry-run coverage: 1 recorded under another project root, 0 with no recorded root',
                   ),
+                  ownClosureDiagnostics: rerun.executions === 0 ? [] : closureDiagnosticsOf(ownRun.output),
+                  rerunClosureDiagnostics: rerun.executions === 0 ? [] : closureDiagnosticsOf(rerun.output),
                   ownScored: ownRun.scored,
                   rerunScored: rerun.scored,
                   restoredMatchesOwn: restoredPlan.plan === ownPlan.plan,
                 }
                 passes.push(row)
-                yield* Effect.sync(() => {
-                  console.log(`relocated rerun pass ${pass}: ${JSON.stringify(row)}`)
-                })
+                const refusalsText = typeof refusals === 'string'
+                  ? refusals
+                  : Object.entries(refusals)
+                    .map(([name, count]) => `${name}=${count}`)
+                    .join(',')
+                yield* Effect.logInfo(
+                  [
+                    `relocated rerun pass ${pass}`,
+                    `executions=${rerun.executions}`,
+                    `refusals=${refusalsText}`,
+                    `refusalLines=${refusalLines.join(' | ')}`,
+                    `ownDiagnostics=${row.ownClosureDiagnostics.join(' | ')}`,
+                    `rerunDiagnostics=${row.rerunClosureDiagnostics.join(' | ')}`,
+                  ].join('\n'),
+                )
                 if (rerun.executions !== 0) break
               }
               const last = passes.at(-1)
