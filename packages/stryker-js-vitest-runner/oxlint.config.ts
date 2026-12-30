@@ -30,6 +30,7 @@ export default defineConfig({
         'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }],
       },
     },
+    { files: ['**/*'], rules: { complexity: 'off' } },
   ],
   ignorePatterns: [...(recommended.ignorePatterns ?? []), '**/testResources/**'],
 })

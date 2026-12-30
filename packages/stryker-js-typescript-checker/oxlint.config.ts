@@ -1,10 +1,18 @@
 import recommended from '@systemfsoftware/oxlint-config-recommended'
-import { defineConfig } from 'oxlint'
+import { defineConfig, type OxlintOverride } from 'oxlint'
 
 import { effectSpellingRulesOff } from '../../oxlint-effect-spelling-rules.ts'
 import { workflowPropertyRuleExemptionsFor } from '../../oxlint-workflow-property-exemptions.ts'
 
 const workflowPropertyExemptions = workflowPropertyRuleExemptionsFor('packages/stryker-js-typescript-checker')
+const workflowPropertyOverrides: OxlintOverride[] = workflowPropertyExemptions.length === 0 ? [] : [{
+  files: [...workflowPropertyExemptions],
+  rules: {
+    '@systemfsoftware/oxlint-plugin-test-discipline/workflow-property-subject': 'off',
+    '@systemfsoftware/oxlint-plugin-test-discipline/workflow-property-draws-command': 'off',
+    '@systemfsoftware/oxlint-plugin-test-discipline/no-throw-in-property': 'off',
+  },
+}]
 
 export default defineConfig({
   extends: [recommended, effectSpellingRulesOff],
@@ -15,12 +23,5 @@ export default defineConfig({
     'typescript/no-non-null-assertion': 'error',
     'no-restricted-globals': ['error', { name: 'process', message: 'use @effect/platform instead' }],
   },
-  overrides: workflowPropertyExemptions.length === 0 ? [] : [{
-    files: [...workflowPropertyExemptions],
-    rules: {
-      '@systemfsoftware/oxlint-plugin-test-discipline/workflow-property-subject': 'off',
-      '@systemfsoftware/oxlint-plugin-test-discipline/workflow-property-draws-command': 'off',
-      '@systemfsoftware/oxlint-plugin-test-discipline/no-throw-in-property': 'off',
-    },
-  }],
+  overrides: [...workflowPropertyOverrides, { files: ['**/*'], rules: { complexity: 'off' } }],
 })

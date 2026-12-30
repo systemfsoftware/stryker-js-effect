@@ -29,7 +29,6 @@ Add `"lint": "oxlint . --format=${f:-default}"` to your scripts.
 
 | Rule                                                                                                         | Why it is here                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `complexity` `['error', { max: 2, variant: 'modified' }]` on `**/src/**`                                     | One path per decision: `match`/`map`/`fold` are calls, not control flow.                                                      |
 | `typescript/consistent-type-assertions` (`never`), `no-unsafe-*`, `no-explicit-any`, `no-non-null-assertion` | An ignorer reads foreign AST data, so it decodes instead of asserting.                                                        |
 | `no-restricted-imports`                                                                                      | No `effect`, `@effect/*`, the family Effect presets, the family lint packs, or `@systemfsoftware/stryker-js-*` in an ignorer. |
 | `vitest/no-focused-tests`, `vitest/no-conditional-expect`                                                    | A test earns its place by observing a decision.                                                                               |

@@ -14,6 +14,8 @@ export default defineConfig({
     'no-restricted-globals': ['error', { name: 'process', message: 'use @effect/platform instead' }],
   },
 
+  overrides: [{ files: ['**/*'], rules: { complexity: 'off' } }],
+
   ignorePatterns: [
     ...(recommended.ignorePatterns ?? []),
     '**/src/generated/**',

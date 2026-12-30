@@ -148,7 +148,7 @@ Case semantics:
 
 `pnpm --filter <your-package> test` green, `api:update` for the report, a
 changeset entry, and the README wording true to what ships. The family
-rules bind: zero Effect, no type assertions, complexity ≤ 2 per function —
+rules bind: zero Effect, no type assertions —
 narrow with small type-predicate functions, as above.
 
 ## Semantics worth knowing
