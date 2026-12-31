@@ -1,5 +1,18 @@
 import { Mutant, Options } from '@systemfsoftware/stryker-js-plugin-interface'
+import core, {
+  type DiffInputs as CoreDiffInputs,
+  type MutantPrior as CoreMutantPrior,
+  type MutantStatus as CoreMutantStatus,
+  type PriorRecord as CorePriorRecord,
+  type RefusalReason as CoreRefusalReason,
+  type TimeoutKind as CoreTimeoutKind,
+} from '@systemfsoftware/stryker-js-reuse-core'
+import * as Arr from 'effect/Array'
+import * as Option from 'effect/Option'
+import * as Record from 'effect/Record'
 import * as S from 'effect/Schema'
+
+import { arrayOf, listOf, type ReuseTokens, reuseTokens } from './reuse-core.schema.js'
 
 export const FormatIdentitySchema = S.Struct({
   formatId: S.String,
@@ -127,6 +140,181 @@ export const ReuseReportSchema = S.Struct({
 })
 
 export type ReuseReport = S.Schema.Type<typeof ReuseReportSchema>
+
+export interface IncrementalDiffInput {
+  readonly currentMutants: readonly Mutant.Mutant[]
+  readonly previousRecords: readonly PreviousReuseRecord[]
+  readonly closureDigestsByMutantId: Readonly<Record<Mutant.MutantId, string>>
+  readonly closureAnalysisFailed: boolean
+  readonly engineDigest: string
+  readonly mutantSetPolicy: Options.MutantSetPolicy
+  readonly runInputsDigest: string
+  readonly force: boolean
+  readonly flakyMutantIds?: readonly string[] | undefined
+  readonly programDigest?: string | undefined
+}
+
+export type IncrementalDiffCoreOutcome =
+  | { readonly kind: 'Remembered'; readonly record: PreviousReuseRecord }
+  | { readonly kind: 'Run'; readonly refusal: ReuseRefusalReason }
+
+export interface IncrementalDiffOutcomeEntry {
+  readonly mutant: Mutant.Mutant
+  readonly records: readonly PreviousReuseRecord[]
+  readonly outcome: IncrementalDiffCoreOutcome
+}
+
+const NO_PREVIOUS_RECORDS: readonly PreviousReuseRecord[] = []
+
+const flakyMutantIdsOf = (input: IncrementalDiffInput): readonly string[] =>
+  Option.getOrElse(Option.fromUndefinedOr(input.flakyMutantIds), (): readonly string[] => [])
+
+const recordsByIdOf = (
+  records: readonly PreviousReuseRecord[],
+): Record.ReadonlyRecord<Mutant.MutantId, readonly PreviousReuseRecord[]> =>
+  Arr.groupBy(records, (record) => record.mutantId)
+
+const coreStatusOf = (status: PreviousReuseRecord['status']): CoreMutantStatus => {
+  switch (status) {
+    case 'Ignored':
+      return { $: 'StatusIgnored' }
+    case 'Killed':
+      return { $: 'StatusKilled' }
+    case 'Survived':
+      return { $: 'StatusSurvived' }
+    case 'NoCoverage':
+      return { $: 'StatusNoCoverage' }
+    case 'CompileError':
+      return { $: 'StatusCompileError' }
+    case 'RuntimeError':
+      return { $: 'StatusRuntimeError' }
+    case 'Timeout':
+      return { $: 'StatusTimeout' }
+    case 'Pending':
+      return { $: 'StatusPending' }
+  }
+}
+
+const coreTimeoutKindOf = (kind: PreviousReuseRecord['timeoutKind']): CoreTimeoutKind => {
+  if (kind === undefined) {
+    return { $: 'TimeoutNone' }
+  }
+  return kind === 'wallClock' ? { $: 'TimeoutWallClock' } : { $: 'TimeoutHitLimit' }
+}
+
+const refusalReasonOf = (reason: CoreRefusalReason): ReuseRefusalReason => {
+  switch (reason.$) {
+    case 'RefusalSemanticsChanged':
+      return 'semanticsChanged'
+    case 'RefusalPolicyChanged':
+      return 'policyChanged'
+    case 'RefusalRunInputsChanged':
+      return 'runInputsChanged'
+    case 'RefusalClosureChanged':
+      return 'closureChanged'
+    case 'RefusalClosureAnalysisFailed':
+      return 'closureAnalysisFailed'
+    case 'RefusalProgramChanged':
+      return 'programChanged'
+    case 'RefusalFlakyDependency':
+      return 'flakyDependency'
+    case 'RefusalTimeoutUnreproduced':
+      return 'timeoutUnreproduced'
+    case 'RefusalNoPriorRecord':
+      return 'noPriorRecord'
+    case 'RefusalDecidedPerRun':
+      return 'decidedPerRun'
+  }
+}
+
+const coreRecordOf = (tokens: ReuseTokens, record: PreviousReuseRecord): CorePriorRecord => ({
+  $: 'PriorRecord',
+  mutant: tokens.tokenOf(record.mutantId),
+  status: coreStatusOf(record.status),
+  timeout_kind: coreTimeoutKindOf(record.timeoutKind),
+  reproductions: Option.getOrElse(Option.fromUndefinedOr(record.reproductions), () => 0),
+  has_subsumption: record.subsumption !== undefined,
+  closure: tokens.digest(record.closureDigest),
+  program: tokens.digest(record.programDigest),
+  engine: tokens.tokenOf(record.engineDigest),
+  policy: tokens.tokenOf(record.mutantSetPolicy),
+  run_inputs: tokens.tokenOf(record.runInputsDigest),
+})
+
+const coreMutantOf = (
+  tokens: ReuseTokens,
+  input: IncrementalDiffInput,
+  mutant: Mutant.Mutant,
+  records: readonly PreviousReuseRecord[],
+): CoreMutantPrior => ({
+  $: 'MutantPrior',
+  mutant: tokens.tokenOf(mutant.id),
+  static: mutant.static === true,
+  has_subsumption: mutant.subsumption !== undefined,
+  closure: tokens.digest(input.closureDigestsByMutantId[mutant.id]),
+  records: listOf(records.map((record) => coreRecordOf(tokens, record))),
+})
+
+const entriesOf = (input: IncrementalDiffInput) => {
+  const recordsById = recordsByIdOf(input.previousRecords)
+  return input.currentMutants.map((mutant) => ({
+    mutant,
+    records: Option.getOrElse(
+      Record.get(recordsById, mutant.id),
+      (): readonly PreviousReuseRecord[] => NO_PREVIOUS_RECORDS,
+    ),
+  }))
+}
+
+export const incrementalDiffOutcomesOf = (
+  input: IncrementalDiffInput,
+): readonly IncrementalDiffOutcomeEntry[] => {
+  const tokens = reuseTokens()
+  const entries = entriesOf(input)
+  const inputs: CoreDiffInputs = {
+    $: 'DiffInputs',
+    engine: tokens.tokenOf(input.engineDigest),
+    policy: tokens.tokenOf(input.mutantSetPolicy),
+    run_inputs: tokens.tokenOf(input.runInputsDigest),
+    program: tokens.digest(input.programDigest),
+    closure_analysis_failed: input.closureAnalysisFailed,
+    force: input.force,
+    flaky: listOf(flakyMutantIdsOf(input).map((id) => tokens.tokenOf(id))),
+  }
+  const mutants = entries.map((entry) => coreMutantOf(tokens, input, entry.mutant, entry.records))
+  const decisions = arrayOf(core.decide_incremental_diff({
+    $: 'DiffCommand',
+    inputs,
+    mutants: listOf(mutants),
+  }))
+  const outcomes: IncrementalDiffOutcomeEntry[] = []
+  for (const [index, decision] of decisions.entries()) {
+    const entry = entries[index]
+    if (entry === undefined) {
+      continue
+    }
+    if (decision.$ === 'MutantToRun') {
+      outcomes.push({
+        mutant: entry.mutant,
+        records: entry.records,
+        outcome: { kind: 'Run', refusal: refusalReasonOf(decision.refusal) },
+      })
+      continue
+    }
+    const record = entry.records[decision.record]
+    if (record === undefined) {
+      throw new Error(
+        `Reuse core selected record ${decision.record} outside ${entry.records.length} records for mutant ${entry.mutant.id}`,
+      )
+    }
+    outcomes.push({
+      mutant: entry.mutant,
+      records: entry.records,
+      outcome: { kind: 'Remembered', record },
+    })
+  }
+  return outcomes
+}
 
 if (import.meta.vitest !== void 0) {
   const { it } = await import('@systemfsoftware/vitest')
