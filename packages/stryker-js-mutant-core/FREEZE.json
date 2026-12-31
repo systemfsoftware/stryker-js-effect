@@ -1,0 +1,1714 @@
+{
+  "schema": "bend-freeze/v2",
+  "status": "baking",
+  "first_registered_at": "2026-12-30T12:29:10.620Z",
+  "laws_sha256": "2fe8e5aa3b4d29e184d33257e61149a817d5c7a31a95fcc89c73a187be2e633e",
+  "bake": {
+    "min_soak_hours": 168,
+    "min_clean_runs": 5,
+    "min_workload_runs": 10,
+    "started_at": "2026-12-30T19:37:15.678Z",
+    "started_commit": "046ece8b3ae958f8b9b6252d5abd554ff804e93a"
+  },
+  "freeze": null,
+  "declarations": [
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "ResultStatus",
+      "text": "type ResultStatus is Data: StatusPending{} StatusKilled{} StatusSurvived{} StatusTimeout{} StatusNoCoverage{} StatusCompileError{} StatusRuntimeError{} StatusIgnored{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "CoverageAnalysis",
+      "text": "type CoverageAnalysis is Data: AnalysisOff{} AnalysisAll{} AnalysisPerTest{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "TestInput",
+      "text": "type TestInput is Data: TestInput{id: Nat, time_rank: Nat, position: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "MutantPlanInput",
+      "text": "type MutantPlanInput is Data: MutantPlanInput{id: Nat, closed: Bool, status: ResultStatus, static: Bool, covering_tests: +List<TestInput>, prior_killers: +List<Nat>, has_hit_count: Bool}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "GlobalFilter",
+      "text": "type GlobalFilter is Data: NoFilter{} HasFilter{tests: +List<Nat>}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "PlanCommand",
+      "text": "type PlanCommand is Data: PlanCommand{mutants: +List<MutantPlanInput>, coverage_analysis: CoverageAnalysis, ignore_static: Bool, static_coverage_present: Bool, global_filter: GlobalFilter}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "TestPlan",
+      "text": "type TestPlan is Data: PlanFilter{tests: +List<Nat>} PlanNoFilter{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "EarlyKind",
+      "text": "type EarlyKind is Data: EarlyCarriesStatus{} EarlyIgnoreStatic{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "RunKind",
+      "text": "type RunKind is Data: RunCoveringTests{} RunNoCoverage{} RunWholeSuite{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "MutantPlan",
+      "text": "type MutantPlan is Data: PlanEarly{mutant: Nat, status: ResultStatus, kind: EarlyKind} PlanRun{mutant: Nat, kind: RunKind, filter: TestPlan, prior_killers: +List<Nat>}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "PlanOutcome",
+      "text": "type PlanOutcome is Data: PlanAccepted{decisions: +List<MutantPlan>} PlanRefusedHitCounts{mutants: +List<Nat>}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "CheckOutcome",
+      "text": "type CheckOutcome is Data: CheckPassed{} CheckFailed{reason: Nat} CheckIgnored{reason: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "CheckedEntry",
+      "text": "type CheckedEntry is Data: CheckedEntry{mutant: Nat, outcome: CheckOutcome}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "CheckedPlanDecision",
+      "text": "type CheckedPlanDecision is Data: CheckedPlanPassed{mutant: Nat, entry_index: Nat} CheckedPlanFailed{mutant: Nat, entry_index: Nat, reason: Nat} CheckedPlanIgnored{mutant: Nat, entry_index: Nat, reason: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "ResultEntry",
+      "text": "type ResultEntry is Data: ResultEntry{id: Nat, status: ResultStatus, reason: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "SettlementKind",
+      "text": "type SettlementKind is Data: SettlementSettled{} SettlementIgnoredAtCheck{} SettlementIgnoredAtPlan{} SettlementCompiledWithError{} SettlementRemembered{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "DominatorSettlement",
+      "text": "type DominatorSettlement is Data: DominatorSettlement{id: Nat, kind: SettlementKind, status: ResultStatus, reason: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "status_tag",
+      "text": "def status_tag(+status: ResultStatus) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_kind_tag",
+      "text": "def settlement_kind_tag(+kind: SettlementKind) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "add_if",
+      "text": "def add_if(cond: Bool, +n: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_input_id",
+      "text": "def mutant_input_id(+mutant: MutantPlanInput) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_input_closed",
+      "text": "def mutant_input_closed(+mutant: MutantPlanInput) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_input_status",
+      "text": "def mutant_input_status(+mutant: MutantPlanInput) -> ResultStatus:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_input_static",
+      "text": "def mutant_input_static(+mutant: MutantPlanInput) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_input_covering_tests",
+      "text": "def mutant_input_covering_tests(+mutant: MutantPlanInput) -> +List<TestInput>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_input_prior_killers",
+      "text": "def mutant_input_prior_killers(+mutant: MutantPlanInput) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_input_has_hit_count",
+      "text": "def mutant_input_has_hit_count(+mutant: MutantPlanInput) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_input_id",
+      "text": "def test_input_id(+test: TestInput) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_input_time_rank",
+      "text": "def test_input_time_rank(+test: TestInput) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_input_position",
+      "text": "def test_input_position(+test: TestInput) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_input_count",
+      "text": "def test_input_count(+tests: +List<TestInput>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_input_at",
+      "text": "def test_input_at(+tests: +List<TestInput>, +index: Nat) -> TestInput:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_input_occurrences",
+      "text": "def test_input_occurrences(+tests: +List<TestInput>, +id: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_input_contains",
+      "text": "def test_input_contains(+tests: +List<TestInput>, +id: Nat) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_list_count",
+      "text": "def test_list_count(+tests: +List<Nat>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_list_at",
+      "text": "def test_list_at(+tests: +List<Nat>, +index: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_list_occurrences",
+      "text": "def test_list_occurrences(+tests: +List<Nat>, +id: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_list_contains",
+      "text": "def test_list_contains(+tests: +List<Nat>, +id: Nat) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "has_prior_killer_loop",
+      "text": "def has_prior_killer_loop(+tests: +List<TestInput>, +prior_killers: +List<Nat>) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "has_prior_killer",
+      "text": "def has_prior_killer(+tests: +List<TestInput>, +prior_killers: +List<Nat>) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "first_prior_killer_id_loop",
+      "text": "def first_prior_killer_id_loop(+tests: +List<TestInput>, +prior_killers: +List<Nat>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "first_prior_killer_id",
+      "text": "def first_prior_killer_id(+tests: +List<TestInput>, +prior_killers: +List<Nat>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_before_times",
+      "text": "def test_before_times(+time_less: Bool, +at: Nat, +ap: Nat, +bt: Nat, +bp: Nat) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_before",
+      "text": "def test_before(+a: TestInput, +b: TestInput) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "insert_test",
+      "text": "def insert_test(+item: TestInput, +sorted: +List<TestInput>) -> +List<TestInput>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "sort_tests",
+      "text": "def sort_tests(+tests: +List<TestInput>) -> +List<TestInput>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "remove_killer_tests",
+      "text": "def remove_killer_tests(+tests: +List<TestInput>, +has: Bool, +killer: Nat) -> +List<TestInput>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "test_ids_of",
+      "text": "def test_ids_of(+tests: +List<TestInput>) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "ordered_from_flags",
+      "text": "def ordered_from_flags(+has: Bool, +killer: Nat, +tests: +List<TestInput>) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "ordered_covering_tests",
+      "text": "def ordered_covering_tests(+tests: +List<TestInput>, +prior_killers: +List<Nat>) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_command_mutants",
+      "text": "def plan_command_mutants(+command: PlanCommand) -> +List<MutantPlanInput>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_command_coverage",
+      "text": "def plan_command_coverage(+command: PlanCommand) -> CoverageAnalysis:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_command_ignore_static",
+      "text": "def plan_command_ignore_static(+command: PlanCommand) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_command_static_coverage_present",
+      "text": "def plan_command_static_coverage_present(+command: PlanCommand) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_command_global_filter",
+      "text": "def plan_command_global_filter(+command: PlanCommand) -> GlobalFilter:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_list_count",
+      "text": "def mutant_list_count(+mutants: +List<MutantPlanInput>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_list_at",
+      "text": "def mutant_list_at(+mutants: +List<MutantPlanInput>, +index: Nat) -> MutantPlanInput:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_command_mutant_count",
+      "text": "def plan_command_mutant_count(+command: PlanCommand) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_command_mutant_at",
+      "text": "def plan_command_mutant_at(+command: PlanCommand, +index: Nat) -> MutantPlanInput:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "global_filter_present",
+      "text": "def global_filter_present(+filter: GlobalFilter) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "global_filter_tests",
+      "text": "def global_filter_tests(+filter: GlobalFilter) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_is_covered",
+      "text": "def mutant_is_covered(+mutant: MutantPlanInput) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "check_missing_hit_count",
+      "text": "def check_missing_hit_count(+open: Bool, +no_hit_count: Bool, +covered: Bool) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_missing_hit_count",
+      "text": "def mutant_missing_hit_count(+mutant: MutantPlanInput, +static_present: Bool) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "prepend_missing_id",
+      "text": "def prepend_missing_id(+cond: Bool, +id: Nat, +rest_ids: +List<Nat>) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "missing_ids_loop",
+      "text": "def missing_ids_loop(+mutants: +List<MutantPlanInput>, +static_present: Bool) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "missing_hit_count_ids",
+      "text": "def missing_hit_count_ids(+command: PlanCommand) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "coverage_is_per_test",
+      "text": "def coverage_is_per_test(+coverage: CoverageAnalysis) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "coverage_is_per_test_plan_uncovered",
+      "text": "def coverage_is_per_test_plan_uncovered(+coverage: CoverageAnalysis, +is_static: Bool, +tests: +List<TestInput>) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "place_carries",
+      "text": "def place_carries(+id: Nat, +status: ResultStatus) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_ignored_static",
+      "text": "def plan_ignored_static(+id: Nat) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_no_coverage",
+      "text": "def plan_no_coverage(+id: Nat) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_covering_after_count",
+      "text": "def plan_covering_after_count(+has_any: Bool, +id: Nat, +prior_killers: +List<Nat>, +ordered: +List<Nat>) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "ordered_covering_with_count",
+      "text": "def ordered_covering_with_count(+id: Nat, +prior_killers: +List<Nat>, +ordered: +List<Nat>) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_covering_run",
+      "text": "def plan_covering_run(+id: Nat, +tests: +List<TestInput>, +prior_killers: +List<Nat>) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_whole_suite_with_filter",
+      "text": "def plan_whole_suite_with_filter(+id: Nat, +has_filter: Bool, +filter_tests: +List<Nat>, +prior_killers: +List<Nat>) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_whole_suite",
+      "text": "def plan_whole_suite(+id: Nat, +global_filter: GlobalFilter, +prior_killers: +List<Nat>) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "static_ignore_after_tests",
+      "text": "def static_ignore_after_tests(+has_tests: Bool, +id: Nat, +covering_tests: +List<TestInput>, +prior_killers: +List<Nat>) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "static_covered_plan",
+      "text": "def static_covered_plan(+id: Nat, +global_filter: GlobalFilter, +prior_killers: +List<Nat>, +ignore_static: Bool, +covering_tests: +List<TestInput>) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_static_or_covering",
+      "text": "def decide_static_or_covering(+is_static: Bool, +mutant: MutantPlanInput, +command: PlanCommand) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_open_static",
+      "text": "def decide_open_static(+static_present: Bool, +mutant: MutantPlanInput, +command: PlanCommand) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_after_uncovered",
+      "text": "def decide_after_uncovered(+uncovered: Bool, +mutant: MutantPlanInput, +command: PlanCommand) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_open",
+      "text": "def decide_open(+mutant: MutantPlanInput, +command: PlanCommand) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_after_closed",
+      "text": "def decide_after_closed(+closed: Bool, +mutant: MutantPlanInput, +command: PlanCommand) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_plan_one",
+      "text": "def decide_plan_one(+mutant: MutantPlanInput, +command: PlanCommand) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_decisions_loop",
+      "text": "def plan_decisions_loop(+mutants: +List<MutantPlanInput>, +command: PlanCommand) -> +List<MutantPlan>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_by_missing",
+      "text": "def plan_by_missing(+missing: +List<Nat>, +command: PlanCommand) -> PlanOutcome:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_mutant_tests",
+      "text": "def plan_mutant_tests(+command: PlanCommand) -> PlanOutcome:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_accepted",
+      "text": "def plan_accepted(+outcome: PlanOutcome) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_decisions",
+      "text": "def plan_decisions(+outcome: PlanOutcome) -> +List<MutantPlan>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_refused_ids",
+      "text": "def plan_refused_ids(+outcome: PlanOutcome) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_decision_count",
+      "text": "def plan_decision_count(+decisions: +List<MutantPlan>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_decision_at",
+      "text": "def plan_decision_at(+decisions: +List<MutantPlan>, +index: Nat) -> MutantPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_mutant",
+      "text": "def plan_mutant(+decision: MutantPlan) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_is_early",
+      "text": "def plan_is_early(+decision: MutantPlan) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_is_run",
+      "text": "def plan_is_run(+decision: MutantPlan) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_early_status",
+      "text": "def plan_early_status(+decision: MutantPlan) -> ResultStatus:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_early_kind",
+      "text": "def plan_early_kind(+decision: MutantPlan) -> EarlyKind:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_run_kind",
+      "text": "def plan_run_kind(+decision: MutantPlan) -> RunKind:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_filter",
+      "text": "def plan_filter(+decision: MutantPlan) -> TestPlan:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_filter_present",
+      "text": "def plan_filter_present(+filter: TestPlan) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_filter_tests",
+      "text": "def plan_filter_tests(+filter: TestPlan) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_tests",
+      "text": "def plan_tests(+decision: MutantPlan) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "plan_prior_killers",
+      "text": "def plan_prior_killers(+decision: MutantPlan) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_entry_mutant",
+      "text": "def checked_entry_mutant(+entry: CheckedEntry) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_entry_outcome",
+      "text": "def checked_entry_outcome(+entry: CheckedEntry) -> CheckOutcome:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "check_outcome_is_passed",
+      "text": "def check_outcome_is_passed(+outcome: CheckOutcome) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "check_outcome_is_failed",
+      "text": "def check_outcome_is_failed(+outcome: CheckOutcome) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "check_outcome_is_ignored",
+      "text": "def check_outcome_is_ignored(+outcome: CheckOutcome) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "check_outcome_reason",
+      "text": "def check_outcome_reason(+outcome: CheckOutcome) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_entry_count",
+      "text": "def checked_entry_count(+entries: +List<CheckedEntry>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_entry_at",
+      "text": "def checked_entry_at(+entries: +List<CheckedEntry>, +index: Nat) -> CheckedEntry:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_for",
+      "text": "def checked_decision_for(+mutant: Nat, +outcome: CheckOutcome, +index: Nat) -> CheckedPlanDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_of",
+      "text": "def checked_decision_of(+entry: CheckedEntry, +index: Nat) -> CheckedPlanDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "partition_loop",
+      "text": "def partition_loop(+entries: +List<CheckedEntry>, +index: Nat) -> +List<CheckedPlanDecision>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "partition_checked_plans",
+      "text": "def partition_checked_plans(+entries: +List<CheckedEntry>) -> +List<CheckedPlanDecision>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_count",
+      "text": "def checked_decision_count(+decisions: +List<CheckedPlanDecision>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_at",
+      "text": "def checked_decision_at(+decisions: +List<CheckedPlanDecision>, +index: Nat) -> CheckedPlanDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_mutant",
+      "text": "def checked_decision_mutant(+decision: CheckedPlanDecision) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_entry_index",
+      "text": "def checked_decision_entry_index(+decision: CheckedPlanDecision) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_reason",
+      "text": "def checked_decision_reason(+decision: CheckedPlanDecision) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_is_passed",
+      "text": "def checked_decision_is_passed(+decision: CheckedPlanDecision) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_is_failed",
+      "text": "def checked_decision_is_failed(+decision: CheckedPlanDecision) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_decision_is_ignored",
+      "text": "def checked_decision_is_ignored(+decision: CheckedPlanDecision) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "result_entry_id",
+      "text": "def result_entry_id(+entry: ResultEntry) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "result_entry_status",
+      "text": "def result_entry_status(+entry: ResultEntry) -> ResultStatus:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "result_entry_reason",
+      "text": "def result_entry_reason(+entry: ResultEntry) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_list_count",
+      "text": "def entry_list_count(+entries: +List<ResultEntry>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_list_at",
+      "text": "def entry_list_at(+entries: +List<ResultEntry>, +index: Nat) -> ResultEntry:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_occurrences",
+      "text": "def entry_occurrences(+entries: +List<ResultEntry>, +id: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_status_match_loop",
+      "text": "def entry_status_match_loop(+entries: +List<ResultEntry>, +id: Nat, +status_tok: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_status_occurrences",
+      "text": "def entry_status_occurrences(+entries: +List<ResultEntry>, +id: Nat, +status: ResultStatus) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_status_reason_count_loop",
+      "text": "def entry_status_reason_count_loop(+entries: +List<ResultEntry>, +status_tok: Nat, +reason: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_status_reason_occurrences",
+      "text": "def entry_status_reason_occurrences(+entries: +List<ResultEntry>, +status: ResultStatus, +reason: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_status_reason_id_count_loop",
+      "text": "def entry_status_reason_id_count_loop(+entries: +List<ResultEntry>, +id: Nat, +status_tok: Nat, +reason: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "entry_status_reason_occurrences_for_id",
+      "text": "def entry_status_reason_occurrences_for_id(+entries: +List<ResultEntry>, +id: Nat, +status: ResultStatus, +reason: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settled_entry_loop",
+      "text": "def settled_entry_loop(+entries: +List<ResultEntry>, +id: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settled_entry_occurrences",
+      "text": "def settled_entry_occurrences(+entries: +List<ResultEntry>, +id: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "remembered_settlement",
+      "text": "def remembered_settlement(+entry: ResultEntry) -> DominatorSettlement:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "remembered_settlements_loop",
+      "text": "def remembered_settlements_loop(+entries: +List<ResultEntry>) -> +List<DominatorSettlement>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "early_settlement",
+      "text": "def early_settlement(+entry: ResultEntry) -> DominatorSettlement:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "early_settlements_loop",
+      "text": "def early_settlements_loop(+entries: +List<ResultEntry>) -> +List<DominatorSettlement>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "append_settlements",
+      "text": "def append_settlements(+left: +List<DominatorSettlement>, +right: +List<DominatorSettlement>) -> +List<DominatorSettlement>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_settlement_for",
+      "text": "def checked_settlement_for(+entry: ResultEntry, +status: ResultStatus) -> +List<DominatorSettlement>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_settlement_list",
+      "text": "def checked_settlement_list(+entry: ResultEntry) -> +List<DominatorSettlement>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "checked_settlements_loop",
+      "text": "def checked_settlements_loop(+entries: +List<ResultEntry>) -> +List<DominatorSettlement>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlements_of",
+      "text": "def settlements_of(+remembered: +List<ResultEntry>, +early: +List<ResultEntry>, +checked: +List<ResultEntry>) -> +List<DominatorSettlement>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_list_count",
+      "text": "def settlement_list_count(+settlements: +List<DominatorSettlement>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_list_at",
+      "text": "def settlement_list_at(+settlements: +List<DominatorSettlement>, +index: Nat) -> DominatorSettlement:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_id",
+      "text": "def settlement_id(+settlement: DominatorSettlement) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_kind",
+      "text": "def settlement_kind(+settlement: DominatorSettlement) -> SettlementKind:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_status",
+      "text": "def settlement_status(+settlement: DominatorSettlement) -> ResultStatus:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_reason",
+      "text": "def settlement_reason(+settlement: DominatorSettlement) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_occurrences",
+      "text": "def settlement_occurrences(+settlements: +List<DominatorSettlement>, +id: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_kind_count_loop",
+      "text": "def settlement_kind_count_loop(+settlements: +List<DominatorSettlement>, +id: Nat, +kind_tok: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_kind_occurrences",
+      "text": "def settlement_kind_occurrences(+settlements: +List<DominatorSettlement>, +id: Nat, +kind: SettlementKind) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_kind_status_count_loop",
+      "text": "def settlement_kind_status_count_loop(+settlements: +List<DominatorSettlement>, +id: Nat, +kind_tok: Nat, +status_tok: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_kind_status_occurrences",
+      "text": "def settlement_kind_status_occurrences(+settlements: +List<DominatorSettlement>, +id: Nat, +kind: SettlementKind, +status: ResultStatus) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_kind_reason_count_loop",
+      "text": "def settlement_kind_reason_count_loop(+settlements: +List<DominatorSettlement>, +id: Nat, +kind_tok: Nat, +reason: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settlement_kind_reason_occurrences",
+      "text": "def settlement_kind_reason_occurrences(+settlements: +List<DominatorSettlement>, +id: Nat, +kind: SettlementKind, +reason: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "ignored_reason_count_loop",
+      "text": "def ignored_reason_count_loop(+results: +List<ResultEntry>, +reason: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "ignored_reason_count",
+      "text": "def ignored_reason_count(+results: +List<ResultEntry>, +reason: Nat) -> Nat:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "FalseType",
+      "text": "def FalseType(b: Bool) -> Type:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "noFalseTrue",
+      "text": "def noFalseTrue(e: {False{} == True{} : Bool}) -> Empty:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "addOneNotZero",
+      "text": "def addOneNotZero(+n: Nat, +e: {Nat.add(1n, n) == 0n : Nat}) -> Empty:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "natAddZeroRight",
+      "text": "def natAddZeroRight(+n: Nat) -> {Nat.add(n, 0n) == n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "natAddAssoc",
+      "text": "def natAddAssoc(+a: Nat, +b: Nat, +c: Nat) -> {Nat.add(Nat.add(a, b), c) == Nat.add(a, Nat.add(b, c)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "natAddSuccRight",
+      "text": "def natAddSuccRight(+a: Nat, +b: Nat) -> {Nat.add(a, Nat.add(1n, b)) == Nat.add(1n, Nat.add(a, b)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "natAddComm",
+      "text": "def natAddComm(+a: Nat, +b: Nat) -> {Nat.add(a, b) == Nat.add(b, a) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "refusedIfNonEmpty",
+      "text": "def refusedIfNonEmpty(+xs: +List<Nat>, +cmd: Core.PlanCommand, h: {Core.test_list_count(xs) != 0n : Nat}) -> {Core.plan_by_missing(xs, cmd) == Core.PlanRefusedHitCounts{xs} : Core.PlanOutcome}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "acceptedIfEmpty",
+      "text": "def acceptedIfEmpty(+xs: +List<Nat>, +cmd: Core.PlanCommand, h: {Core.test_list_count(xs) == 0n : Nat}) -> {Core.plan_accepted(Core.plan_by_missing(xs, cmd)) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "partitionCount",
+      "text": "def partitionCount(+entries: +List<Core.CheckedEntry>, +index: Nat) -> {Core.checked_decision_count(Core.partition_loop(entries, index)) == Core.checked_entry_count(entries) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "baseAtLeaf",
+      "text": "def baseAtLeaf(+base: Nat, +want: Nat, hW: {Nat.add(base, 0n) == want : Nat}) -> {base == want : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "failedDecisionAt",
+      "text": "def failedDecisionAt(+entries: +List<Core.CheckedEntry>, +base: Nat, +query: Nat, +want: Nat, hW: {Nat.add(base, query) == want : Nat}, h: {Core.check_outcome_is_failed(Core.checked_entry_outcome(Core.checked_entry_at(entries, query))) == True{} : Bool}) -> {Core.checked_decision_at(Core.partition_loop(entries, base), query) == Core.CheckedPlanFailed{Core.checked_entry_mutant(Core.checked_entry_at(entries, query)), want, Core.check_outcome_reason(Core.checked_entry_outcome(Core.checked_entry_at(entries, query)))} : Core.CheckedPlanDecision}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "ignoredDecisionAt",
+      "text": "def ignoredDecisionAt(+entries: +List<Core.CheckedEntry>, +base: Nat, +query: Nat, +want: Nat, hW: {Nat.add(base, query) == want : Nat}, h: {Core.check_outcome_is_ignored(Core.checked_entry_outcome(Core.checked_entry_at(entries, query))) == True{} : Bool}) -> {Core.checked_decision_at(Core.partition_loop(entries, base), query) == Core.CheckedPlanIgnored{Core.checked_entry_mutant(Core.checked_entry_at(entries, query)), want, Core.check_outcome_reason(Core.checked_entry_outcome(Core.checked_entry_at(entries, query)))} : Core.CheckedPlanDecision}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "andTrueRight",
+      "text": "def andTrueRight(+b: Bool) -> {Bool.and(b, True{}) == b : Bool}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "andFalseRight",
+      "text": "def andFalseRight(+b: Bool) -> {Bool.and(b, False{}) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "addIfAppend",
+      "text": "def addIfAppend(+cond: Bool, +a: Nat, +b: Nat) -> {Core.add_if(cond, Nat.add(a, b)) == Nat.add(Core.add_if(cond, a), b) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "settOccAppend",
+      "text": "def settOccAppend(+left: +List<Core.DominatorSettlement>, +right: +List<Core.DominatorSettlement>, +id: Nat) -> {Core.settlement_occurrences(Core.append_settlements(left, right), id) == Nat.add(Core.settlement_occurrences(left, id), Core.settlement_occurrences(right, id)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "kindOccAppend",
+      "text": "def kindOccAppend(+left: +List<Core.DominatorSettlement>, +right: +List<Core.DominatorSettlement>, +id: Nat, +kind_tok: Nat) -> {Core.settlement_kind_count_loop(Core.append_settlements(left, right), id, kind_tok) == Nat.add(Core.settlement_kind_count_loop(left, id, kind_tok), Core.settlement_kind_count_loop(right, id, kind_tok)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "kindStatusOccAppend",
+      "text": "def kindStatusOccAppend(+left: +List<Core.DominatorSettlement>, +right: +List<Core.DominatorSettlement>, +id: Nat, +kind_tok: Nat, +status_tok: Nat) -> {Core.settlement_kind_status_count_loop(Core.append_settlements(left, right), id, kind_tok, status_tok) == Nat.add(Core.settlement_kind_status_count_loop(left, id, kind_tok, status_tok), Core.settlement_kind_status_count_loop(right, id, kind_tok, status_tok)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "kindReasonOccAppend",
+      "text": "def kindReasonOccAppend(+left: +List<Core.DominatorSettlement>, +right: +List<Core.DominatorSettlement>, +id: Nat, +kind_tok: Nat, +reason: Nat) -> {Core.settlement_kind_reason_count_loop(Core.append_settlements(left, right), id, kind_tok, reason) == Nat.add(Core.settlement_kind_reason_count_loop(left, id, kind_tok, reason), Core.settlement_kind_reason_count_loop(right, id, kind_tok, reason)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "remOcc",
+      "text": "def remOcc(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_occurrences(Core.remembered_settlements_loop(entries), id) == Core.entry_occurrences(entries, id) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "earlyOcc",
+      "text": "def earlyOcc(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_occurrences(Core.early_settlements_loop(entries), id) == Core.entry_occurrences(entries, id) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedSingleOcc",
+      "text": "def checkedSingleOcc(+entry: Core.ResultEntry, +id: Nat) -> {Core.settlement_occurrences(Core.checked_settlement_list(entry), id) == Core.add_if(Bool.and(Nat.is_eq(Core.result_entry_id(entry), id), Bool.not(Nat.is_eq(Core.status_tag(Core.result_entry_status(entry)), 0n))), 0n) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedOcc",
+      "text": "def checkedOcc(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_occurrences(Core.checked_settlements_loop(entries), id) == Core.settled_entry_occurrences(entries, id) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "ignoredMatches",
+      "text": "def ignoredMatches(+results: +List<Core.ResultEntry>, +reason: Nat) -> {Core.ignored_reason_count_loop(results, reason) == Core.entry_status_reason_count_loop(results, Core.status_tag(Core.StatusIgnored{}), reason) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "remKindStatusOcc",
+      "text": "def remKindStatusOcc(+entries: +List<Core.ResultEntry>, +id: Nat, +status_tok: Nat) -> {Core.settlement_kind_status_count_loop(Core.remembered_settlements_loop(entries), id, 4n, status_tok) == Core.entry_status_match_loop(entries, id, status_tok) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "earlyNoRememberedStatus",
+      "text": "def earlyNoRememberedStatus(+entries: +List<Core.ResultEntry>, +id: Nat, +status_tok: Nat) -> {Core.settlement_kind_status_count_loop(Core.early_settlements_loop(entries), id, 4n, status_tok) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedSingleNoRememberedStatus",
+      "text": "def checkedSingleNoRememberedStatus(+entry: Core.ResultEntry, +id: Nat, +status_tok: Nat) -> {Core.settlement_kind_status_count_loop(Core.checked_settlement_list(entry), id, 4n, status_tok) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedNoRememberedStatus",
+      "text": "def checkedNoRememberedStatus(+entries: +List<Core.ResultEntry>, +id: Nat, +status_tok: Nat) -> {Core.settlement_kind_status_count_loop(Core.checked_settlements_loop(entries), id, 4n, status_tok) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "earlyKindOcc",
+      "text": "def earlyKindOcc(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_kind_count_loop(Core.early_settlements_loop(entries), id, 2n) == Core.entry_occurrences(entries, id) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "rememberedNoIgnoredAtPlanKind",
+      "text": "def rememberedNoIgnoredAtPlanKind(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_kind_count_loop(Core.remembered_settlements_loop(entries), id, 2n) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedSingleNoIgnoredAtPlanKind",
+      "text": "def checkedSingleNoIgnoredAtPlanKind(+entry: Core.ResultEntry, +id: Nat) -> {Core.settlement_kind_count_loop(Core.checked_settlement_list(entry), id, 2n) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedNoIgnoredAtPlanKind",
+      "text": "def checkedNoIgnoredAtPlanKind(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_kind_count_loop(Core.checked_settlements_loop(entries), id, 2n) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "rememberedNoCompiledKind",
+      "text": "def rememberedNoCompiledKind(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_kind_count_loop(Core.remembered_settlements_loop(entries), id, 3n) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "earlyNoCompiledKind",
+      "text": "def earlyNoCompiledKind(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_kind_count_loop(Core.early_settlements_loop(entries), id, 3n) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedSingleCompiledKind",
+      "text": "def checkedSingleCompiledKind(+entry: Core.ResultEntry, +id: Nat) -> {Core.settlement_kind_count_loop(Core.checked_settlement_list(entry), id, 3n) == Core.add_if(Bool.and(Nat.is_eq(Core.result_entry_id(entry), id), Nat.is_eq(Core.status_tag(Core.result_entry_status(entry)), 5n)), 0n) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedCompiledOcc",
+      "text": "def checkedCompiledOcc(+entries: +List<Core.ResultEntry>, +id: Nat) -> {Core.settlement_kind_count_loop(Core.checked_settlements_loop(entries), id, 3n) == Core.entry_status_match_loop(entries, id, 5n) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "rememberedNoIgnoredCheckReason",
+      "text": "def rememberedNoIgnoredCheckReason(+entries: +List<Core.ResultEntry>, +id: Nat, +reason: Nat) -> {Core.settlement_kind_reason_count_loop(Core.remembered_settlements_loop(entries), id, 1n, reason) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "earlyNoIgnoredCheckReason",
+      "text": "def earlyNoIgnoredCheckReason(+entries: +List<Core.ResultEntry>, +id: Nat, +reason: Nat) -> {Core.settlement_kind_reason_count_loop(Core.early_settlements_loop(entries), id, 1n, reason) == 0n : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedSingleIgnoredReason",
+      "text": "def checkedSingleIgnoredReason(+entry: Core.ResultEntry, +id: Nat, +reason: Nat) -> {Core.settlement_kind_reason_count_loop(Core.checked_settlement_list(entry), id, 1n, reason) == Core.add_if(Bool.and(Nat.is_eq(Core.result_entry_id(entry), id), Bool.and(Nat.is_eq(Core.status_tag(Core.result_entry_status(entry)), 7n), Nat.is_eq(Core.result_entry_reason(entry), reason))), 0n) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "checkedIgnoredReasonOcc",
+      "text": "def checkedIgnoredReasonOcc(+entries: +List<Core.ResultEntry>, +id: Nat, +reason: Nat) -> {Core.settlement_kind_reason_count_loop(Core.checked_settlements_loop(entries), id, 1n, reason) == Core.entry_status_reason_id_count_loop(entries, id, 7n, reason) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "planDecisionsListCount",
+      "text": "def planDecisionsListCount(+mutants: +List<Core.MutantPlanInput>, +command: Core.PlanCommand) -> {Core.plan_decision_count(Core.plan_decisions_loop(mutants, command)) == Core.mutant_list_count(mutants) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "acceptedPlanLength",
+      "text": "def acceptedPlanLength(+missing: +List<Nat>, +command: Core.PlanCommand, h: {Core.plan_accepted(Core.plan_by_missing(missing, command)) == True{} : Bool}) -> {Core.plan_decision_count(Core.plan_decisions(Core.plan_by_missing(missing, command))) == Core.plan_command_mutant_count(command) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "planCoveringAfterCountId",
+      "text": "def planCoveringAfterCountId(+has_any: Bool, +id: Nat, +prior_killers: +List<Nat>, +ordered: +List<Nat>) -> {Core.plan_mutant(Core.plan_covering_after_count(has_any, id, prior_killers, ordered)) == id : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "planCoveringRunId",
+      "text": "def planCoveringRunId(+id: Nat, +tests: +List<Core.TestInput>, +prior_killers: +List<Nat>) -> {Core.plan_mutant(Core.plan_covering_run(id, tests, prior_killers)) == id : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "planWholeSuiteWithFilterId",
+      "text": "def planWholeSuiteWithFilterId(+id: Nat, +has_filter: Bool, +filter_tests: +List<Nat>, +prior_killers: +List<Nat>) -> {Core.plan_mutant(Core.plan_whole_suite_with_filter(id, has_filter, filter_tests, prior_killers)) == id : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "planWholeSuiteId",
+      "text": "def planWholeSuiteId(+id: Nat, +global_filter: Core.GlobalFilter, +prior_killers: +List<Nat>) -> {Core.plan_mutant(Core.plan_whole_suite(id, global_filter, prior_killers)) == id : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "staticIgnoreAfterTestsId",
+      "text": "def staticIgnoreAfterTestsId(+has_tests: Bool, +id: Nat, +covering_tests: +List<Core.TestInput>, +prior_killers: +List<Nat>) -> {Core.plan_mutant(Core.static_ignore_after_tests(has_tests, id, covering_tests, prior_killers)) == id : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "staticCoveredPlanId",
+      "text": "def staticCoveredPlanId(+id: Nat, +global_filter: Core.GlobalFilter, +prior_killers: +List<Nat>, +ignore_static: Bool, +covering_tests: +List<Core.TestInput>) -> {Core.plan_mutant(Core.static_covered_plan(id, global_filter, prior_killers, ignore_static, covering_tests)) == id : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "decideStaticOrCoveringId",
+      "text": "def decideStaticOrCoveringId(+is_static: Bool, +mutant: Core.MutantPlanInput, +command: Core.PlanCommand) -> {Core.plan_mutant(Core.decide_static_or_covering(is_static, mutant, command)) == Core.mutant_input_id(mutant) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "decideOpenStaticId",
+      "text": "def decideOpenStaticId(+static_present: Bool, +mutant: Core.MutantPlanInput, +command: Core.PlanCommand) -> {Core.plan_mutant(Core.decide_open_static(static_present, mutant, command)) == Core.mutant_input_id(mutant) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "decideAfterUncoveredId",
+      "text": "def decideAfterUncoveredId(+uncovered: Bool, +mutant: Core.MutantPlanInput, +command: Core.PlanCommand) -> {Core.plan_mutant(Core.decide_after_uncovered(uncovered, mutant, command)) == Core.mutant_input_id(mutant) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "decideOpenId",
+      "text": "def decideOpenId(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand) -> {Core.plan_mutant(Core.decide_open(mutant, command)) == Core.mutant_input_id(mutant) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "decideAfterClosedId",
+      "text": "def decideAfterClosedId(+closed: Bool, +mutant: Core.MutantPlanInput, +command: Core.PlanCommand) -> {Core.plan_mutant(Core.decide_after_closed(closed, mutant, command)) == Core.mutant_input_id(mutant) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "decideOneMutantId",
+      "text": "def decideOneMutantId(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand) -> {Core.plan_mutant(Core.decide_plan_one(mutant, command)) == Core.mutant_input_id(mutant) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "planIndexMutant",
+      "text": "def planIndexMutant(+mutants: +List<Core.MutantPlanInput>, +command: Core.PlanCommand, +index: Nat) -> {Core.plan_mutant(Core.plan_decision_at(Core.plan_decisions_loop(mutants, command), index)) == Core.mutant_input_id(Core.mutant_list_at(mutants, index)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "acceptedPlanDecisionId",
+      "text": "def acceptedPlanDecisionId(+missing: +List<Nat>, +command: Core.PlanCommand, +index: Nat, h: {Core.plan_accepted(Core.plan_by_missing(missing, command)) == True{} : Bool}) -> {Core.plan_mutant(Core.plan_decision_at(Core.plan_decisions(Core.plan_by_missing(missing, command)), index)) == Core.mutant_input_id(Core.plan_command_mutant_at(command, index)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "decideClosedDecision",
+      "text": "def decideClosedDecision(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand, hClosed: {Core.mutant_input_closed(mutant) == True{} : Bool}) -> {Core.decide_plan_one(mutant, command) == Core.PlanEarly{Core.mutant_input_id(mutant), Core.mutant_input_status(mutant), Core.EarlyCarriesStatus{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "closedDecisionLoop",
+      "text": "def closedDecisionLoop(+mutants: +List<Core.MutantPlanInput>, +command: Core.PlanCommand, +index: Nat, hClosed: {Core.mutant_input_closed(Core.mutant_list_at(mutants, index)) == True{} : Bool}) -> {Core.plan_decision_at(Core.plan_decisions_loop(mutants, command), index) == Core.PlanEarly{Core.mutant_input_id(Core.mutant_list_at(mutants, index)), Core.mutant_input_status(Core.mutant_list_at(mutants, index)), Core.EarlyCarriesStatus{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "acceptedClosedDecision",
+      "text": "def acceptedClosedDecision(+missing: +List<Nat>, +command: Core.PlanCommand, +index: Nat, hAcc: {Core.plan_accepted(Core.plan_by_missing(missing, command)) == True{} : Bool}, hClosed: {Core.mutant_input_closed(Core.plan_command_mutant_at(command, index)) == True{} : Bool}) -> {Core.plan_decision_at(Core.plan_decisions(Core.plan_by_missing(missing, command)), index) == Core.PlanEarly{Core.mutant_input_id(Core.plan_command_mutant_at(command, index)), Core.mutant_input_status(Core.plan_command_mutant_at(command, index)), Core.EarlyCarriesStatus{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "countZeroGtFalse",
+      "text": "def countZeroGtFalse(+n: Nat, h: {n == 0n : Nat}) -> {Nat.is_gt(n, 0n) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "staticIgnoreAfterTestsEmpty",
+      "text": "def staticIgnoreAfterTestsEmpty(+has_tests: Bool, +id: Nat, +covering_tests: +List<Core.TestInput>, +prior_killers: +List<Nat>, hFalse: {has_tests == False{} : Bool}) -> {Core.static_ignore_after_tests(has_tests, id, covering_tests, prior_killers) == Core.PlanEarly{id, Core.StatusIgnored{}, Core.EarlyIgnoreStatic{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "openIgnoreStaticEmptyOne",
+      "text": "def openIgnoreStaticEmptyOne(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand, hClosed: {Core.mutant_input_closed(mutant) == False{} : Bool}, hStatic: {Core.mutant_input_static(mutant) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnore: {Core.plan_command_ignore_static(command) == True{} : Bool}, hCount: {Core.test_input_count(Core.mutant_input_covering_tests(mutant)) == 0n : Nat}) -> {Core.decide_plan_one(mutant, command) == Core.PlanEarly{Core.mutant_input_id(mutant), Core.StatusIgnored{}, Core.EarlyIgnoreStatic{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "openStaticIgnoreEmptyLoop",
+      "text": "def openStaticIgnoreEmptyLoop(+mutants: +List<Core.MutantPlanInput>, +command: Core.PlanCommand, +index: Nat, hClosed: {Core.mutant_input_closed(Core.mutant_list_at(mutants, index)) == False{} : Bool}, hStatic: {Core.mutant_input_static(Core.mutant_list_at(mutants, index)) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnore: {Core.plan_command_ignore_static(command) == True{} : Bool}, hCount: {Core.test_input_count(Core.mutant_input_covering_tests(Core.mutant_list_at(mutants, index))) == 0n : Nat}) -> {Core.plan_decision_at(Core.plan_decisions_loop(mutants, command), index) == Core.PlanEarly{Core.mutant_input_id(Core.mutant_list_at(mutants, index)), Core.StatusIgnored{}, Core.EarlyIgnoreStatic{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "openStaticIgnoreEmptyAccepted",
+      "text": "def openStaticIgnoreEmptyAccepted(+missing: +List<Nat>, +command: Core.PlanCommand, +index: Nat, hAcc: {Core.plan_accepted(Core.plan_by_missing(missing, command)) == True{} : Bool}, hClosed: {Core.mutant_input_closed(Core.plan_command_mutant_at(command, index)) == False{} : Bool}, hStatic: {Core.mutant_input_static(Core.plan_command_mutant_at(command, index)) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnore: {Core.plan_command_ignore_static(command) == True{} : Bool}, hCount: {Core.test_input_count(Core.mutant_input_covering_tests(Core.plan_command_mutant_at(command, index))) == 0n : Nat}) -> {Core.plan_decision_at(Core.plan_decisions(Core.plan_by_missing(missing, command)), index) == Core.PlanEarly{Core.mutant_input_id(Core.plan_command_mutant_at(command, index)), Core.StatusIgnored{}, Core.EarlyIgnoreStatic{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "neqZeroGt0",
+      "text": "def neqZeroGt0(+n: Nat, h: {n != 0n : Nat}) -> {Nat.is_gt(n, 0n) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "testIdsCount",
+      "text": "def testIdsCount(+tests: +List<Core.TestInput>) -> {Core.test_list_count(Core.test_ids_of(tests)) == Core.test_input_count(tests) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "insertTestCountStep",
+      "text": "def insertTestCountStep(+item: Core.TestInput, +head: Core.TestInput, +rest: +List<Core.TestInput>, +cond: Bool, ih: {Core.test_input_count(Core.insert_test(item, rest)) == Nat.add(1n, Core.test_input_count(rest)) : Nat}) -> {Core.test_input_count(Bool.pick(Unit -> +List<Core.TestInput>, cond, _ => item <> (head <> rest), _ => head <> Core.insert_test(item, rest))(Unit{})) == Nat.add(1n, Core.test_input_count(head <> rest)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "insertTestCount",
+      "text": "def insertTestCount(+item: Core.TestInput, +sorted: +List<Core.TestInput>) -> {Core.test_input_count(Core.insert_test(item, sorted)) == Nat.add(1n, Core.test_input_count(sorted)) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "sortTestsCount",
+      "text": "def sortTestsCount(+tests: +List<Core.TestInput>) -> {Core.test_input_count(Core.sort_tests(tests)) == Core.test_input_count(tests) : Nat}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "orderedFromFlagsGtZero",
+      "text": "def orderedFromFlagsGtZero(+has: Bool, +killer: Nat, +tests: +List<Core.TestInput>, hGt: {Nat.is_gt(Core.test_input_count(tests), 0n) == True{} : Bool}) -> {Nat.is_gt(Core.test_list_count(Core.ordered_from_flags(has, killer, tests)), 0n) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "orderedCoveringGtZero",
+      "text": "def orderedCoveringGtZero(+tests: +List<Core.TestInput>, +prior_killers: +List<Nat>, hGt: {Nat.is_gt(Core.test_input_count(tests), 0n) == True{} : Bool}) -> {Nat.is_gt(Core.test_list_count(Core.ordered_covering_tests(tests, prior_killers)), 0n) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "staticIgnoreAfterTestsCovering",
+      "text": "def staticIgnoreAfterTestsCovering(+has_tests: Bool, +id: Nat, +covering_tests: +List<Core.TestInput>, +prior_killers: +List<Nat>, hTrue: {has_tests == True{} : Bool}) -> {Core.static_ignore_after_tests(has_tests, id, covering_tests, prior_killers) == Core.plan_covering_run(id, covering_tests, prior_killers) : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "planCoveringAfterCountPositive",
+      "text": "def planCoveringAfterCountPositive(+has_any: Bool, +id: Nat, +prior_killers: +List<Nat>, +ordered: +List<Nat>, hTrue: {has_any == True{} : Bool}) -> {Core.plan_covering_after_count(has_any, id, prior_killers, ordered) == Core.PlanRun{id, Core.RunCoveringTests{}, Core.PlanFilter{ordered}, Nil{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "staticIgnoreCoveringResult",
+      "text": "def staticIgnoreCoveringResult(+id: Nat, +covering_tests: +List<Core.TestInput>, +prior_killers: +List<Nat>, +hGtTests: {Nat.is_gt(Core.test_input_count(covering_tests), 0n) == True{} : Bool}) -> {Core.static_ignore_after_tests(Nat.is_gt(Core.test_input_count(covering_tests), 0n), id, covering_tests, prior_killers) == Core.PlanRun{id, Core.RunCoveringTests{}, Core.PlanFilter{Core.ordered_covering_tests(covering_tests, prior_killers)}, Nil{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "openStaticIgnoreCoveringOne",
+      "text": "def openStaticIgnoreCoveringOne(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand, hClosed: {Core.mutant_input_closed(mutant) == False{} : Bool}, hStatic: {Core.mutant_input_static(mutant) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnore: {Core.plan_command_ignore_static(command) == True{} : Bool}, hCountNeq: {Core.test_input_count(Core.mutant_input_covering_tests(mutant)) != 0n : Nat}) -> {Core.decide_plan_one(mutant, command) == Core.PlanRun{Core.mutant_input_id(mutant), Core.RunCoveringTests{}, Core.PlanFilter{Core.ordered_covering_tests(Core.mutant_input_covering_tests(mutant), Core.mutant_input_prior_killers(mutant))}, Nil{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "openStaticIgnoreCoveringLoop",
+      "text": "def openStaticIgnoreCoveringLoop(+mutants: +List<Core.MutantPlanInput>, +command: Core.PlanCommand, +index: Nat, hClosed: {Core.mutant_input_closed(Core.mutant_list_at(mutants, index)) == False{} : Bool}, hStatic: {Core.mutant_input_static(Core.mutant_list_at(mutants, index)) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnore: {Core.plan_command_ignore_static(command) == True{} : Bool}, hCountNeq: {Core.test_input_count(Core.mutant_input_covering_tests(Core.mutant_list_at(mutants, index))) != 0n : Nat}) -> {Core.plan_decision_at(Core.plan_decisions_loop(mutants, command), index) == Core.PlanRun{Core.mutant_input_id(Core.mutant_list_at(mutants, index)), Core.RunCoveringTests{}, Core.PlanFilter{Core.ordered_covering_tests(Core.mutant_input_covering_tests(Core.mutant_list_at(mutants, index)), Core.mutant_input_prior_killers(Core.mutant_list_at(mutants, index)))}, Nil{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "openStaticIgnoreCoveringAccepted",
+      "text": "def openStaticIgnoreCoveringAccepted(+missing: +List<Nat>, +command: Core.PlanCommand, +index: Nat, hAcc: {Core.plan_accepted(Core.plan_by_missing(missing, command)) == True{} : Bool}, hClosed: {Core.mutant_input_closed(Core.plan_command_mutant_at(command, index)) == False{} : Bool}, hStatic: {Core.mutant_input_static(Core.plan_command_mutant_at(command, index)) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnore: {Core.plan_command_ignore_static(command) == True{} : Bool}, hCountNeq: {Core.test_input_count(Core.mutant_input_covering_tests(Core.plan_command_mutant_at(command, index))) != 0n : Nat}) -> {Core.plan_decision_at(Core.plan_decisions(Core.plan_by_missing(missing, command)), index) == Core.PlanRun{Core.mutant_input_id(Core.plan_command_mutant_at(command, index)), Core.RunCoveringTests{}, Core.PlanFilter{Core.ordered_covering_tests(Core.mutant_input_covering_tests(Core.plan_command_mutant_at(command, index)), Core.mutant_input_prior_killers(Core.plan_command_mutant_at(command, index)))}, Nil{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "planWholeSuiteWithFalseFilter",
+      "text": "def planWholeSuiteWithFalseFilter(+id: Nat, +has_filter: Bool, +filter_tests: +List<Nat>, +prior_killers: +List<Nat>, hFalse: {has_filter == False{} : Bool}) -> {Core.plan_whole_suite_with_filter(id, has_filter, filter_tests, prior_killers) == Core.PlanRun{id, Core.RunWholeSuite{}, Core.PlanNoFilter{}, prior_killers} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofCommon.bend",
+      "kind": "def",
+      "name": "openStaticDisabledWholeOne",
+      "text": "def openStaticDisabledWholeOne(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand, hClosed: {Core.mutant_input_closed(mutant) == False{} : Bool}, hStatic: {Core.mutant_input_static(mutant) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnoreFalse: {Core.plan_command_ignore_static(command) == False{} : Bool}, hGlobalFalse: {Core.global_filter_present(Core.plan_command_global_filter(command)) == False{} : Bool}) -> {Core.decide_plan_one(mutant, command) == Core.PlanRun{Core.mutant_input_id(mutant), Core.RunWholeSuite{}, Core.PlanNoFilter{}, Core.mutant_input_prior_killers(mutant)} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "openStaticDisabledWholeLoop",
+      "text": "def openStaticDisabledWholeLoop(+mutants: +List<Core.MutantPlanInput>, +command: Core.PlanCommand, +index: Nat, hClosed: {Core.mutant_input_closed(Core.mutant_list_at(mutants, index)) == False{} : Bool}, hStatic: {Core.mutant_input_static(Core.mutant_list_at(mutants, index)) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnoreFalse: {Core.plan_command_ignore_static(command) == False{} : Bool}, hGlobalFalse: {Core.global_filter_present(Core.plan_command_global_filter(command)) == False{} : Bool}) -> {Core.plan_decision_at(Core.plan_decisions_loop(mutants, command), index) == Core.PlanRun{Core.mutant_input_id(Core.mutant_list_at(mutants, index)), Core.RunWholeSuite{}, Core.PlanNoFilter{}, Core.mutant_input_prior_killers(Core.mutant_list_at(mutants, index))} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "openStaticDisabledWholeAccepted",
+      "text": "def openStaticDisabledWholeAccepted(+missing: +List<Nat>, +command: Core.PlanCommand, +index: Nat, hAcc: {Core.plan_accepted(Core.plan_by_missing(missing, command)) == True{} : Bool}, hClosed: {Core.mutant_input_closed(Core.plan_command_mutant_at(command, index)) == False{} : Bool}, hStatic: {Core.mutant_input_static(Core.plan_command_mutant_at(command, index)) == True{} : Bool}, hStaticPresent: {Core.plan_command_static_coverage_present(command) == True{} : Bool}, hIgnoreFalse: {Core.plan_command_ignore_static(command) == False{} : Bool}, hGlobalFalse: {Core.global_filter_present(Core.plan_command_global_filter(command)) == False{} : Bool}) -> {Core.plan_decision_at(Core.plan_decisions(Core.plan_by_missing(missing, command)), index) == Core.PlanRun{Core.mutant_input_id(Core.plan_command_mutant_at(command, index)), Core.RunWholeSuite{}, Core.PlanNoFilter{}, Core.mutant_input_prior_killers(Core.plan_command_mutant_at(command, index))} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "orIntroLeft",
+      "text": "def orIntroLeft(+x: Bool, +y: Bool, hx: {x == True{} : Bool}) -> {Bool.or(x, y) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "orIntroRight",
+      "text": "def orIntroRight(+x: Bool, +y: Bool, hy: {y == True{} : Bool}) -> {Bool.or(x, y) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "orTrueRight",
+      "text": "def orTrueRight(+a: Bool) -> {Bool.or(a, True{}) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "orImplies",
+      "text": "def orImplies(+x: Bool, +y: Bool, +z: Bool, h: {Bool.or(x, y) == True{} : Bool}, hImp: {y == True{} : Bool} -> {z == True{} : Bool}) -> {Bool.or(x, z) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "orElim",
+      "text": "def orElim(+x: Bool, +y: Bool, +z: Bool, h: {Bool.or(x, y) == True{} : Bool}, hx: {x == True{} : Bool} -> {z == True{} : Bool}, hy: {y == True{} : Bool} -> {z == True{} : Bool}) -> {z == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "natIsEqReflect",
+      "text": "def natIsEqReflect(+a: Nat, +b: Nat, h: {Nat.is_eq(a, b) == True{} : Bool}) -> {a == b : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "natIsEqFalseOfNotEq",
+      "text": "def natIsEqFalseOfNotEq(+a: Nat, +b: Nat, hNot: {a == b : Nat} -> Empty) -> {Nat.is_eq(a, b) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "containsEqId",
+      "text": "def containsEqId(+tests: +List<Core.TestInput>, +a: Nat, +b: Nat, hEq: {Nat.is_eq(a, b) == True{} : Bool}, hC: {Core.test_input_contains(tests, a) == True{} : Bool}) -> {Core.test_input_contains(tests, b) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "firstKillerContainedStep",
+      "text": "def firstKillerContainedStep(+tests: +List<Core.TestInput>, +killer: Nat, +rest: +List<Nat>, +c: Bool, +rHas: Bool, hHas: {Bool.or(c, rHas) == True{} : Bool}, hCT: {c == True{} : Bool} -> {Core.test_input_contains(tests, killer) == True{} : Bool}, rec: {rHas == True{} : Bool} -> {Core.test_input_contains(tests, Core.first_prior_killer_id_loop(tests, rest)) == True{} : Bool}) -> {Core.test_input_contains(tests, Bool.pick(Unit -> Nat, c, _ => killer, _ => Core.first_prior_killer_id_loop(tests, rest))(Unit{})) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "firstKillerContainedLoop",
+      "text": "def firstKillerContainedLoop(+tests: +List<Core.TestInput>, +killers: +List<Nat>, hHas: {Core.has_prior_killer_loop(tests, killers) == True{} : Bool}) -> {Core.test_input_contains(tests, Core.first_prior_killer_id_loop(tests, killers)) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "idsContainImplies",
+      "text": "def idsContainImplies(+tests: +List<Core.TestInput>, +id: Nat, h: {Core.test_list_contains(Core.test_ids_of(tests), id) == True{} : Bool}) -> {Core.test_input_contains(tests, id) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "insertContainsStep",
+      "text": "def insertContainsStep(+item: Core.TestInput, +head: Core.TestInput, +rest: +List<Core.TestInput>, +id: Nat, +cond: Bool, rec: {Core.test_input_contains(Core.insert_test(item, rest), id) == True{} : Bool} -> {Core.test_input_contains(item <> rest, id) == True{} : Bool}, h: {Core.test_input_contains(Bool.pick(Unit -> +List<Core.TestInput>, cond, _ => item <> (head <> rest), _ => head <> Core.insert_test(item, rest))(Unit{}), id) == True{} : Bool}) -> {Core.test_input_contains(item <> (head <> rest), id) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "insertContains",
+      "text": "def insertContains(+item: Core.TestInput, +sorted: +List<Core.TestInput>, +id: Nat, h: {Core.test_input_contains(Core.insert_test(item, sorted), id) == True{} : Bool}) -> {Core.test_input_contains(item <> sorted, id) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "sortContains",
+      "text": "def sortContains(+tests: +List<Core.TestInput>, +id: Nat, h: {Core.test_input_contains(Core.sort_tests(tests), id) == True{} : Bool}) -> {Core.test_input_contains(tests, id) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "removeKillerSubsetStep",
+      "text": "def removeKillerSubsetStep(+tid: Nat, +tr: Nat, +pos: Nat, +rest: +List<Core.TestInput>, +has: Bool, +killer: Nat, +id: Nat, +cond: Bool, rec: {Core.test_input_contains(Core.remove_killer_tests(rest, has, killer), id) == True{} : Bool} -> {Core.test_input_contains(rest, id) == True{} : Bool}, h: {Core.test_input_contains(Bool.pick(Unit -> +List<Core.TestInput>, cond, _ => Core.remove_killer_tests(rest, has, killer), _ => Core.TestInput{tid, tr, pos} <> Core.remove_killer_tests(rest, has, killer))(Unit{}), id) == True{} : Bool}) -> {Core.test_input_contains(Core.TestInput{tid, tr, pos} <> rest, id) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "removeKillerSubset",
+      "text": "def removeKillerSubset(+tests: +List<Core.TestInput>, +has: Bool, +killer: Nat, +id: Nat, h: {Core.test_input_contains(Core.remove_killer_tests(tests, has, killer), id) == True{} : Bool}) -> {Core.test_input_contains(tests, id) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "orderedFromFlagsNoForeign",
+      "text": "def orderedFromFlagsNoForeign(+has: Bool, +killer: Nat, +tests: +List<Core.TestInput>, +id: Nat, h: {Core.test_list_contains(Core.ordered_from_flags(has, killer, tests), id) == True{} : Bool}, hKCont: {has == True{} : Bool} -> {Core.test_input_contains(tests, killer) == True{} : Bool}) -> {Core.test_input_contains(tests, id) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "orderedFromFlagsKillerFirstOnce",
+      "text": "def orderedFromFlagsKillerFirstOnce(+has: Bool, +killer: Nat, +tests: +List<Core.TestInput>, hHas: {has == True{} : Bool}) -> {Core.test_list_at(Core.ordered_from_flags(has, killer, tests), 0n) == killer : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "addIfFalse",
+      "text": "def addIfFalse(+cond: Bool, +n: Nat, h: {cond == False{} : Bool}) -> {Core.add_if(cond, n) == n : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "addIfComm",
+      "text": "def addIfComm(+c1: Bool, +c2: Bool, +n: Nat) -> {Core.add_if(c1, Core.add_if(c2, n)) == Core.add_if(c2, Core.add_if(c1, n)) : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "testIdsOccurrences",
+      "text": "def testIdsOccurrences(+tests: +List<Core.TestInput>, +id: Nat) -> {Core.test_list_occurrences(Core.test_ids_of(tests), id) == Core.test_input_occurrences(tests, id) : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "insertTestOccurrencesStep",
+      "text": "def insertTestOccurrencesStep(+item: Core.TestInput, +head: Core.TestInput, +rest: +List<Core.TestInput>, +id: Nat, +cond: Bool, ih: {Core.test_input_occurrences(Core.insert_test(item, rest), id) == Core.add_if(Nat.is_eq(Core.test_input_id(item), id), Core.test_input_occurrences(rest, id)) : Nat}) -> {Core.test_input_occurrences(Bool.pick(Unit -> +List<Core.TestInput>, cond, _ => item <> (head <> rest), _ => head <> Core.insert_test(item, rest))(Unit{}), id) == Core.add_if(Nat.is_eq(Core.test_input_id(item), id), Core.test_input_occurrences(head <> rest, id)) : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "insertTestOccurrences",
+      "text": "def insertTestOccurrences(+item: Core.TestInput, +sorted: +List<Core.TestInput>, +id: Nat) -> {Core.test_input_occurrences(Core.insert_test(item, sorted), id) == Core.add_if(Nat.is_eq(Core.test_input_id(item), id), Core.test_input_occurrences(sorted, id)) : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "sortTestsOccurrences",
+      "text": "def sortTestsOccurrences(+tests: +List<Core.TestInput>, +id: Nat) -> {Core.test_input_occurrences(Core.sort_tests(tests), id) == Core.test_input_occurrences(tests, id) : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "natIsEqReflexive",
+      "text": "def natIsEqReflexive(+a: Nat) -> {Nat.is_eq(a, a) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "notEqFromIsEqFalse",
+      "text": "def notEqFromIsEqFalse(+a: Nat, +b: Nat, +h: {Nat.is_eq(a, b) == False{} : Bool}) -> {a == b : Nat} -> Empty:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "natIsEqFalseTrans",
+      "text": "def natIsEqFalseTrans(+a: Nat, +b: Nat, +c: Nat, hAB: {Nat.is_eq(a, b) == True{} : Bool}, hBC: {Nat.is_eq(b, c) == False{} : Bool}) -> {Nat.is_eq(a, c) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "removeKillerOccurrencesStep",
+      "text": "def removeKillerOccurrencesStep(+tid: Nat, +tr: Nat, +pos: Nat, +rest: +List<Core.TestInput>, +killer: Nat, +id: Nat, +cond: Bool, +hKillFalse: {Nat.is_eq(killer, id) == False{} : Bool}, rec: {Core.test_input_occurrences(Core.remove_killer_tests(rest, True{}, killer), id) == Core.test_input_occurrences(rest, id) : Nat}, hCondTrue: {cond == True{} : Bool} -> {Nat.is_eq(tid, killer) == True{} : Bool}) -> {Core.test_input_occurrences(Bool.pick(Unit -> +List<Core.TestInput>, cond, _ => Core.remove_killer_tests(rest, True{}, killer), _ => Core.TestInput{tid, tr, pos} <> Core.remove_killer_tests(rest, True{}, killer))(Unit{}), id) == Core.test_input_occurrences(Core.TestInput{tid, tr, pos} <> rest, id) : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "removeKillerOccurrences",
+      "text": "def removeKillerOccurrences(+tests: +List<Core.TestInput>, +killer: Nat, +id: Nat, +hKillFalse: {Nat.is_eq(killer, id) == False{} : Bool}) -> {Core.test_input_occurrences(Core.remove_killer_tests(tests, True{}, killer), id) == Core.test_input_occurrences(tests, id) : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "orderedFromFlagsNonKillerMult",
+      "text": "def orderedFromFlagsNonKillerMult(+has: Bool, +killer: Nat, +tests: +List<Core.TestInput>, +id: Nat, +hKillFalse: {Nat.is_eq(killer, id) == False{} : Bool}) -> {Core.test_list_occurrences(Core.ordered_from_flags(has, killer, tests), id) == Core.test_input_occurrences(tests, id) : Nat}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "ltZeroIsFalse",
+      "text": "def ltZeroIsFalse(+n: Nat) -> {Nat.is_lt(n, 0n) == False{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "falseOfTrueFalse",
+      "text": "def falseOfTrueFalse(+x: Bool, +hT: {x == True{} : Bool}, +hF: {x == False{} : Bool}) -> Empty:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "planDecisionAtGuarded",
+      "text": "def planDecisionAtGuarded(+mutants: +List<Core.MutantPlanInput>, +command: Core.PlanCommand, +index: Nat, hLt: {Nat.is_lt(index, Core.mutant_list_count(mutants)) == True{} : Bool}) -> {Core.plan_decision_at(Core.plan_decisions_loop(mutants, command), index) == Core.decide_plan_one(Core.mutant_list_at(mutants, index), command) : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "acceptedPlanDecisionAtGuarded",
+      "text": "def acceptedPlanDecisionAtGuarded(+missing: +List<Nat>, +command: Core.PlanCommand, +index: Nat, hAcc: {Core.plan_accepted(Core.plan_by_missing(missing, command)) == True{} : Bool}, hLt: {Nat.is_lt(index, Core.plan_command_mutant_count(command)) == True{} : Bool}) -> {Core.plan_decision_at(Core.plan_decisions(Core.plan_by_missing(missing, command)), index) == Core.decide_plan_one(Core.plan_command_mutant_at(command, index), command) : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "natIsEqZeroTrue",
+      "text": "def natIsEqZeroTrue(+n: Nat, h: {n == 0n : Nat}) -> {Nat.is_eq(n, 0n) == True{} : Bool}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "decideAfterUncoveredTrueNoCoverage",
+      "text": "def decideAfterUncoveredTrueNoCoverage(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand, +uncovered: Bool, hTrue: {uncovered == True{} : Bool}) -> {Core.decide_after_uncovered(uncovered, mutant, command) == Core.PlanRun{Core.mutant_input_id(mutant), Core.RunNoCoverage{}, Core.PlanFilter{Nil{}}, Nil{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "openPerTestOne",
+      "text": "def openPerTestOne(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand, hClosed: {Core.mutant_input_closed(mutant) == False{} : Bool}, hCoverage: {Core.plan_command_coverage(command) == Core.AnalysisPerTest{} : Core.CoverageAnalysis}, hStaticFalse: {Core.mutant_input_static(mutant) == False{} : Bool}, hCountZero: {Core.test_input_count(Core.mutant_input_covering_tests(mutant)) == 0n : Nat}) -> {Core.decide_plan_one(mutant, command) == Core.PlanRun{Core.mutant_input_id(mutant), Core.RunNoCoverage{}, Core.PlanFilter{Nil{}}, Nil{}} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "openNoStaticWholeOne",
+      "text": "def openNoStaticWholeOne(+mutant: Core.MutantPlanInput, +command: Core.PlanCommand, hStaticPresentFalse: {Core.plan_command_static_coverage_present(command) == False{} : Bool}, hClosed: {Core.mutant_input_closed(mutant) == False{} : Bool}, hGlobalFalse: {Core.global_filter_present(Core.plan_command_global_filter(command)) == False{} : Bool}, hCoverageNotPerTest: {Core.coverage_is_per_test(Core.plan_command_coverage(command)) == False{} : Bool}) -> {Core.decide_plan_one(mutant, command) == Core.PlanRun{Core.mutant_input_id(mutant), Core.RunWholeSuite{}, Core.PlanNoFilter{}, Core.mutant_input_prior_killers(mutant)} : Core.MutantPlan}:"
+    },
+    {
+      "file": "ProofHelpers.bend",
+      "kind": "def",
+      "name": "passedDecisionAt",
+      "text": "def passedDecisionAt(+entries: +List<Core.CheckedEntry>, +base: Nat, +query: Nat, +want: Nat, hW: {Nat.add(base, query) == want : Nat}, hPass: {Core.check_outcome_is_passed(Core.checked_entry_outcome(Core.checked_entry_at(entries, query))) == True{} : Bool}, hLt: {Nat.is_lt(query, Core.checked_entry_count(entries)) == True{} : Bool}) -> {Core.checked_decision_at(Core.partition_loop(entries, base), query) == Core.CheckedPlanPassed{Core.checked_entry_mutant(Core.checked_entry_at(entries, query)), want} : Core.CheckedPlanDecision}:"
+    }
+  ]
+}
