@@ -31,7 +31,7 @@
   },
   "license": "Apache-2.0",
   "engines": {
-    "node": "^22.12.0 || ^24.13.1 || >=26.0.0"
+    "node": ">=26.0.0"
   },
   "dependencies": {
     "@effect/opentelemetry": "catalog:",
@@ -70,6 +70,7 @@
     "@systemfsoftware/stryker-ignorer-effect-schema-declarations": "^0.3.1",
     "@systemfsoftware/stryker-ignorer-in-source-vitest-block": "^0.1.3",
     "@systemfsoftware/stryker-js": "^23.0.0",
+    "@systemfsoftware/stryker-js-mutant-core": "workspace:^",
     "@systemfsoftware/stryker-js-reuse-core": "workspace:^",
     "@systemfsoftware/stryker-js-sharding-core": "workspace:^",
     "@systemfsoftware/stryker-js-typescript-checker": "^10.0.0",

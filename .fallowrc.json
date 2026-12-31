@@ -593,6 +593,15 @@
         ]
       },
       {
+        "name": "library/stryker-js-mutant-core",
+        "patterns": [
+          "packages/stryker-js-mutant-core/**"
+        ],
+        "publicFiles": [
+          "packages/stryker-js-mutant-core/core.d.mts"
+        ]
+      },
+      {
         "name": "library/stryker-js-html-reporter",
         "patterns": [
           "packages/stryker-js-html-reporter/**"
@@ -824,7 +833,8 @@
           "contract/stryker-js-cli-contract",
           "engine/core",
           "engine/plugins",
-          "engine/reporting"
+          "engine/reporting",
+          "library/stryker-js-mutant-core"
         ]
       },
       {
@@ -879,7 +889,8 @@
           "engine/shard",
           "library/stryker-js-instrumenter",
           "engine/configuration",
-          "library/stryker-js-html-reporter"
+          "library/stryker-js-html-reporter",
+          "library/stryker-js-mutant-core"
         ],
         "allowTypeOnly": [
           "contract/stryker-ignorer-interface"
@@ -912,7 +923,8 @@
           "contract/stryker-js-cli-contract",
           "engine/configuration",
           "library/stryker-js-reuse-core",
-          "library/stryker-js-sharding-core"
+          "library/stryker-js-sharding-core",
+          "library/stryker-js-mutant-core"
         ],
         "allowTypeOnly": [
           "library/stryker-js-instrumenter"

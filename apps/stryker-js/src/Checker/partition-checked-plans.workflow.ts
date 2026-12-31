@@ -1,9 +1,18 @@
 import { Workflow } from '@systemfsoftware/effect-cell-types'
+import type {
+  CheckedEntry,
+  CheckedPlanDecision as CoreCheckedPlanDecision,
+  CheckOutcome,
+} from '@systemfsoftware/stryker-js-mutant-core'
 import { Mutant } from '@systemfsoftware/stryker-js-plugin-interface'
 import { Checker } from '@systemfsoftware/stryker-js-plugin-interface'
+import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
 import * as S from 'effect/Schema'
+
+import { arrayOf, listOf, textOf, type TextTokens, textTokensOf, tokenOfText } from '../core/bend-core.schema.js'
+import { mutantIdOf, partitionCheckedPlansCore } from './partition-checked-plans.schema.js'
 
 const CheckedPlanTypeId: unique symbol = Symbol.for('@systemfsoftware/stryker-js/CheckedPlan')
 type CheckedPlanTypeId = typeof CheckedPlanTypeId
@@ -66,29 +75,75 @@ const isFailed = (result: Checker.CheckResult): result is Checker.FailedCheckRes
 
 const isIgnored = (result: Checker.CheckResult): result is Checker.IgnoredCheckResult => result.status === 'ignored'
 
-const failedReasonOf = (failed: Checker.FailedCheckResult): string => failed.reason
-
-const decideCheckedPlan = (
-  mutantId: Mutant.MutantId,
-  result: Checker.CheckResult,
-  entryIndex: number,
-): CheckedPlanDecision =>
+const coreOutcomeOf = (result: Checker.CheckResult, reasonTokens: TextTokens): CheckOutcome =>
   Option.match(Option.liftPredicate(result, isIgnored), {
-    onSome: (ignored) => CheckedPlanIgnored.make({ mutantId, entryIndex, reason: ignored.reason, result: ignored }),
+    onSome: (ignored) => ({ $: 'CheckIgnored', reason: tokenOfText(reasonTokens, ignored.reason) }),
     onNone: () =>
       Option.match(Option.liftPredicate(result, isFailed), {
-        onNone: () => CheckedPlanPassed.make({ mutantId, entryIndex }),
-        onSome: (failed) =>
-          CheckedPlanFailed.make({ mutantId, entryIndex, reason: failedReasonOf(failed), result: failed }),
+        onSome: (failed) => ({ $: 'CheckFailed', reason: tokenOfText(reasonTokens, failed.reason) }),
+        onNone: () => ({ $: 'CheckPassed' }),
       }),
   })
 
+const decisionOfCore = (
+  decision: CoreCheckedPlanDecision,
+  mutantTokens: TextTokens,
+  reasonTokens: TextTokens,
+): CheckedPlanDecision => {
+  const mutantId = mutantIdOf(textOf(mutantTokens, decision.mutant))
+  return Match.value(decision).pipe(
+    Match.discriminatorsExhaustive('$')({
+      CheckedPlanPassed: (passed) => CheckedPlanPassed.make({ mutantId, entryIndex: passed.entry_index }),
+      CheckedPlanFailed: (failed) => {
+        const reason = textOf(reasonTokens, failed.reason)
+        return CheckedPlanFailed.make({
+          mutantId,
+          entryIndex: failed.entry_index,
+          reason,
+          result: { status: 'compileError', reason },
+        })
+      },
+      CheckedPlanIgnored: (ignored) => {
+        const reason = textOf(reasonTokens, ignored.reason)
+        return CheckedPlanIgnored.make({
+          mutantId,
+          entryIndex: ignored.entry_index,
+          reason,
+          result: { status: 'ignored', reason },
+        })
+      },
+    }),
+  )
+}
+
 const decide = (
   command: PartitionCheckedPlansCommand,
-): Result.Result<readonly CheckedPlanDecision[], never> =>
-  Result.succeed(
-    command.checked.map(([mutantId, result], entryIndex) => decideCheckedPlan(mutantId, result, entryIndex)),
+): Result.Result<readonly CheckedPlanDecision[], never> => {
+  const mutantTokens = textTokensOf(command.checked.map(([mutantId]) => mutantId))
+  const reasonTokens = textTokensOf(
+    command.checked.flatMap(([, result]) =>
+      Option.toArray(
+        Option.map(
+          Option.liftPredicate(
+            result,
+            (candidate): candidate is Checker.FailedCheckResult | Checker.IgnoredCheckResult =>
+              candidate.status !== 'passed',
+          ),
+          (candidate) => candidate.reason,
+        ),
+      )
+    ),
   )
+  const entries = listOf(
+    command.checked.map(([mutantId, result]): CheckedEntry => ({
+      $: 'CheckedEntry',
+      mutant: tokenOfText(mutantTokens, mutantId),
+      outcome: coreOutcomeOf(result, reasonTokens),
+    })),
+  )
+  const decisions = arrayOf(partitionCheckedPlansCore(entries))
+  return Result.succeed(decisions.map((decision) => decisionOfCore(decision, mutantTokens, reasonTokens)))
+}
 
 export const partitionCheckedPlans = Workflow.make({
   command: PartitionCheckedPlansCommand,
