@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@systemfsoftware/tsconfig/node",
+  "compilerOptions": {
+    "composite": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.node.tsbuildinfo"
+  },
+  "include": ["scripts", "oxlint.config.ts", "../../oxlint-effect-spelling-rules.ts"]
+}

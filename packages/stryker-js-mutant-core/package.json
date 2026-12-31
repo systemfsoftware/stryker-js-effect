@@ -16,7 +16,18 @@
     "core.d.mts"
   ],
   "scripts": {
-    "build": "node -e \"const fs=require('node:fs'),crypto=require('node:crypto');const freeze=JSON.parse(fs.readFileSync('FREEZE.json','utf8'));const actual=crypto.createHash('sha256').update(fs.readFileSync('LAWS.bend')).digest('hex');if(freeze.laws_sha256!==actual){console.error('FREEZE.json laws_sha256 '+String(freeze.laws_sha256)+' does not match LAWS.bend sha256 '+actual);process.exit(1)}\" && mkdir -p dist && bend Core.bend -o dist/Core.mjs",
-    "proof": "bend PROOF.bend --verdict"
+    "build": "node scripts/verify-freeze.ts && mkdir -p dist && bend Core.bend -o dist/Core.mjs",
+    "proof": "bend PROOF.bend --verdict",
+    "typecheck": "tsc -b",
+    "lint": "f=${OXLINT_FORMAT:-${AGENT:+agent}}; effect-tsgo oxlint . --format=${f:-default}"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "catalog:",
+    "@systemfsoftware/oxlint-config-recommended": "catalog:",
+    "@systemfsoftware/tsconfig": "catalog:",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "typescript": "catalog:"
   }
 }
