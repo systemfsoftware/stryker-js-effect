@@ -15,7 +15,22 @@
     "dist",
     "core.d.mts"
   ],
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "scripts": {
-    "build": "mkdir -p dist && bend Core.bend -o dist/Core.mjs"
+    "build": "node scripts/check-freeze.ts && mkdir -p dist && bend Core.bend -o dist/Core.mjs",
+    "proof": "bend PROOF.bend --verdict",
+    "typecheck": "tsc -b",
+    "lint": "f=${OXLINT_FORMAT:-${AGENT:+agent}}; effect-tsgo oxlint . --format=${f:-default}"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "catalog:",
+    "@systemfsoftware/oxlint-config-recommended": "catalog:",
+    "@systemfsoftware/tsconfig": "catalog:",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "typescript": "catalog:"
   }
 }

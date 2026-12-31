@@ -1479,7 +1479,29 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-istanbul@5.0.1)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.23.16)(yaml@2.9.1))
 
-  packages/stryker-js-reuse-core: {}
+  packages/stryker-js-reuse-core:
+    devDependencies:
+      '@effect/tsgo':
+        specifier: 0.80.0
+        version: 0.80.0
+      '@systemfsoftware/oxlint-config-recommended':
+        specifier: 'catalog:'
+        version: 4.0.0(effect@4.2.2)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(typescript@7.1.2)
+      '@systemfsoftware/tsconfig':
+        specifier: 'catalog:'
+        version: 2.0.1
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.1.2000
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
 
   packages/stryker-js-sharding-core: {}
 

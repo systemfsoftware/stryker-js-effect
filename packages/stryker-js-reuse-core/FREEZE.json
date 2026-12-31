@@ -1,0 +1,928 @@
+{
+  "schema": "bend-freeze/v2",
+  "status": "baking",
+  "first_registered_at": "2026-12-30T08:29:44.982Z",
+  "laws_sha256": "a4d9e33fe69231cd34849b17714bd65183c4c3af8da29e576ddbcf0922a796d9",
+  "bake": {
+    "min_soak_hours": 168,
+    "min_clean_runs": 5,
+    "min_workload_runs": 10,
+    "started_at": "2026-12-30T19:42:37.788Z",
+    "started_commit": "00be17aa886084016924dc8cb4fb98b698af7408"
+  },
+  "freeze": null,
+  "declarations": [
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Evidence",
+      "text": "type Evidence is Data: Absent{} Present{token: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "present_equal",
+      "text": "def present_equal(+left: Evidence, +right: Evidence) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "choose_nat",
+      "text": "def choose_nat(cond: Bool, +a: Nat, +b: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "evidence_equal",
+      "text": "def evidence_equal(+left: Evidence, +right: Evidence) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "evidence_present",
+      "text": "def evidence_present(+evidence: Evidence) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "evidence_token",
+      "text": "def evidence_token(+evidence: Evidence) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "DryRunStaleReason",
+      "text": "type DryRunStaleReason is Data: StaleForced{} StaleRootChanged{} StaleRootUnrecorded{} StaleNoPriorCoverage{} StaleClosureUnavailable{} StaleClosureChanged{} StaleRunInputsChanged{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "DryRunPrior",
+      "text": "type DryRunPrior is Data: PriorNone{} PriorOtherRoots{} PriorUnrecordedRoot{} PriorCurrentRoot{closure: Evidence, run_inputs: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "DryRunReuseCommand",
+      "text": "type DryRunReuseCommand is Data: DryRunReuseCommand{prior: DryRunPrior, current_closure: Evidence, current_run_inputs: Nat, force: Bool}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "DryRunReuseDecision",
+      "text": "type DryRunReuseDecision is Data: CoverageReused{closure: Nat} CoverageStale{reason: DryRunStaleReason}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "prior_under_current_root",
+      "text": "def prior_under_current_root(+prior: DryRunPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "prior_under_other_roots",
+      "text": "def prior_under_other_roots(+prior: DryRunPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "prior_root_unrecorded",
+      "text": "def prior_root_unrecorded(+prior: DryRunPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "prior_no_coverage",
+      "text": "def prior_no_coverage(+prior: DryRunPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "prior_closure",
+      "text": "def prior_closure(+prior: DryRunPrior) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "prior_run_inputs",
+      "text": "def prior_run_inputs(+prior: DryRunPrior) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "command_prior",
+      "text": "def command_prior(+command: DryRunReuseCommand) -> DryRunPrior:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "command_closure",
+      "text": "def command_closure(+command: DryRunReuseCommand) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "command_run_inputs",
+      "text": "def command_run_inputs(+command: DryRunReuseCommand) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "command_forced",
+      "text": "def command_forced(+command: DryRunReuseCommand) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "dry_run_inputs_equal",
+      "text": "def dry_run_inputs_equal(+current_token: Nat, +prior_run_inputs: Nat, +current_run_inputs: Nat) -> DryRunReuseDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "dry_run_closures_present",
+      "text": "def dry_run_closures_present(+prior_token: Nat, +current_token: Nat, +prior_run_inputs: Nat, +current_run_inputs: Nat) -> DryRunReuseDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_current_root",
+      "text": "def decide_current_root(+force: Bool, +current_closure: Evidence, +prior_closure: Evidence, +current_run_inputs: Nat, +prior_run_inputs: Nat) -> DryRunReuseDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_dry_run_reuse",
+      "text": "def decide_dry_run_reuse(+command: DryRunReuseCommand) -> DryRunReuseDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "nat_is_eq_refl",
+      "text": "def nat_is_eq_refl(+a: Nat) -> {Nat.is_eq(a, a) == True{} : Bool}:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "dry_run_reuse_refl",
+      "text": "def dry_run_reuse_refl(+tok: Nat, +inputs: Nat) -> {decide_dry_run_reuse(DryRunReuseCommand{PriorCurrentRoot{Present{tok}, inputs}, Present{tok}, inputs, False{}}) == CoverageReused{tok} : DryRunReuseDecision}:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "reuse_accepted",
+      "text": "def reuse_accepted(+decision: DryRunReuseDecision) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "reused_closure",
+      "text": "def reused_closure(+decision: DryRunReuseDecision) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "stale_reason_rank",
+      "text": "def stale_reason_rank(+reason: DryRunStaleReason) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "stale_reason_is",
+      "text": "def stale_reason_is(+decision: DryRunReuseDecision, +reason: DryRunStaleReason) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "PriorFallback",
+      "text": "type PriorFallback is Data: FallbackNone{} FallbackOtherRoots{} FallbackUnrecordedRoot{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "PriorCandidate",
+      "text": "type PriorCandidate is Data: PriorCandidate{closure: Evidence, run_inputs: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "PriorChoice",
+      "text": "type PriorChoice is Data: ChoiceKept{index: Nat, decision: DryRunReuseDecision} ChoiceFallback{decision: DryRunReuseDecision}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "candidate_closure",
+      "text": "def candidate_closure(+candidate: PriorCandidate) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "candidate_run_inputs",
+      "text": "def candidate_run_inputs(+candidate: PriorCandidate) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "candidate_decision",
+      "text": "def candidate_decision(+candidate: PriorCandidate, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool) -> DryRunReuseDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "candidate_accepted",
+      "text": "def candidate_accepted(+candidate: PriorCandidate, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "fallback_decision",
+      "text": "def fallback_decision(+fallback: PriorFallback, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool) -> DryRunReuseDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "candidate_count",
+      "text": "def candidate_count(+candidates: +List<PriorCandidate>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "candidate_at",
+      "text": "def candidate_at(+candidates: +List<PriorCandidate>, +index: Nat) -> PriorCandidate:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "first_accepted_loop",
+      "text": "def first_accepted_loop(+candidates: +List<PriorCandidate>, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool, +index: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "first_accepted_index",
+      "text": "def first_accepted_index(+candidates: +List<PriorCandidate>, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "any_candidate_accepted",
+      "text": "def any_candidate_accepted(+candidates: +List<PriorCandidate>, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "choose_prior_nonempty",
+      "text": "def choose_prior_nonempty(+candidates: +List<PriorCandidate>, +count: Nat, +fallback: PriorFallback, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool) -> PriorChoice:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "choose_prior_step",
+      "text": "def choose_prior_step(+nonempty: Bool, +candidates: +List<PriorCandidate>, +count: Nat, +fallback: PriorFallback, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool) -> PriorChoice:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "choose_prior",
+      "text": "def choose_prior(+candidates: +List<PriorCandidate>, +fallback: PriorFallback, +current_closure: Evidence, +current_run_inputs: Nat, +force: Bool) -> PriorChoice:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "choice_decision",
+      "text": "def choice_decision(+choice: PriorChoice) -> DryRunReuseDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "choice_index",
+      "text": "def choice_index(+choice: PriorChoice) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "choice_is_kept",
+      "text": "def choice_is_kept(+choice: PriorChoice) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "ClosureDigest",
+      "text": "type ClosureDigest is Data: ClosureDigest{file: Nat, open: Bool, digest: Evidence}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "DigestScope",
+      "text": "type DigestScope is Data: CoveringTests{} WholeSuite{} EmptyClosure{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "closure_entry_digest",
+      "text": "def closure_entry_digest(+project_digest: Nat, +closure: ClosureDigest) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "covering_entry_loop",
+      "text": "def covering_entry_loop(+project_digest: Nat, +closures: +List<ClosureDigest>, +file: Nat, +acc: Evidence) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "covering_entry_digest",
+      "text": "def covering_entry_digest(+project_digest: Nat, +closures: +List<ClosureDigest>, +file: Nat) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "digest_scope_static_positive",
+      "text": "def digest_scope_static_positive(+positive: Bool) -> DigestScope:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "digest_scope_static",
+      "text": "def digest_scope_static(+static_count: Evidence) -> DigestScope:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "digest_scope_of",
+      "text": "def digest_scope_of(+covering_positive: Bool, +static_count: Evidence) -> DigestScope:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_digest_scope",
+      "text": "def mutant_digest_scope(+static_count: Evidence, +covering_count: Nat) -> DigestScope:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "prior_killed_by_kept",
+      "text": "def prior_killed_by_kept(+digests_failed: Bool, +has_killed_by: Bool, +record_closure: Evidence, +current_closure: Evidence) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "MutantStatus",
+      "text": "type MutantStatus is Data: StatusKilled{} StatusSurvived{} StatusNoCoverage{} StatusCompileError{} StatusRuntimeError{} StatusTimeout{} StatusIgnored{} StatusPending{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "TimeoutKind",
+      "text": "type TimeoutKind is Data: TimeoutNone{} TimeoutWallClock{} TimeoutHitLimit{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "PriorRecord",
+      "text": "type PriorRecord is Data: NoRecord{} PriorRecord{mutant: Nat, status: MutantStatus, timeout_kind: TimeoutKind, reproductions: Nat, has_subsumption: Bool, closure: Evidence, program: Evidence, engine: Nat, policy: Nat, run_inputs: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "MutantPrior",
+      "text": "type MutantPrior is Data: MutantPrior{mutant: Nat, static: Bool, has_subsumption: Bool, closure: Evidence, records: +List<PriorRecord>}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "DiffInputs",
+      "text": "type DiffInputs is Data: DiffInputs{engine: Nat, policy: Nat, run_inputs: Nat, program: Evidence, closure_analysis_failed: Bool, force: Bool, flaky: +List<Nat>}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "DiffCommand",
+      "text": "type DiffCommand is Data: DiffCommand{inputs: DiffInputs, mutants: +List<MutantPrior>}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "RefusalReason",
+      "text": "type RefusalReason is Data: RefusalSemanticsChanged{} RefusalPolicyChanged{} RefusalRunInputsChanged{} RefusalClosureChanged{} RefusalClosureAnalysisFailed{} RefusalProgramChanged{} RefusalFlakyDependency{} RefusalTimeoutUnreproduced{} RefusalNoPriorRecord{} RefusalDecidedPerRun{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "MutantDecision",
+      "text": "type MutantDecision is Data: MutantRemembered{record: Nat} MutantToRun{refusal: RefusalReason}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "inputs_engine",
+      "text": "def inputs_engine(+inputs: DiffInputs) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "inputs_policy",
+      "text": "def inputs_policy(+inputs: DiffInputs) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "inputs_run_inputs",
+      "text": "def inputs_run_inputs(+inputs: DiffInputs) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "inputs_program",
+      "text": "def inputs_program(+inputs: DiffInputs) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "inputs_closure_analysis_failed",
+      "text": "def inputs_closure_analysis_failed(+inputs: DiffInputs) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "inputs_force",
+      "text": "def inputs_force(+inputs: DiffInputs) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "inputs_flaky",
+      "text": "def inputs_flaky(+inputs: DiffInputs) -> +List<Nat>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "command_inputs",
+      "text": "def command_inputs(+command: DiffCommand) -> DiffInputs:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_id",
+      "text": "def mutant_id(+mutant: MutantPrior) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_is_static",
+      "text": "def mutant_is_static(+mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_subsumed",
+      "text": "def mutant_subsumed(+mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_closure",
+      "text": "def mutant_closure(+mutant: MutantPrior) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_records",
+      "text": "def mutant_records(+mutant: MutantPrior) -> +List<PriorRecord>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_mutant",
+      "text": "def record_mutant(+record: PriorRecord) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_closure",
+      "text": "def record_closure(+record: PriorRecord) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_program",
+      "text": "def record_program(+record: PriorRecord) -> Evidence:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_engine",
+      "text": "def record_engine(+record: PriorRecord) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_policy",
+      "text": "def record_policy(+record: PriorRecord) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_run_inputs",
+      "text": "def record_run_inputs(+record: PriorRecord) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "contains_nat",
+      "text": "def contains_nat(+xs: +List<Nat>, +key: Nat) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "nat_list_has",
+      "text": "def nat_list_has(+xs: +List<Nat>) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "status_is_remembered",
+      "text": "def status_is_remembered(+status: MutantStatus) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "unreproduced_timeout_of",
+      "text": "def unreproduced_timeout_of(+status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_is_compile_error",
+      "text": "def record_is_compile_error(+record: PriorRecord) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_is_unreproduced_timeout",
+      "text": "def record_is_unreproduced_timeout(+record: PriorRecord) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_is_reusable",
+      "text": "def record_is_reusable(+record: PriorRecord) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_matches_evidence",
+      "text": "def record_matches_evidence(+inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +r_closure: Evidence, +r_program: Evidence) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_matches_keys_step",
+      "text": "def record_matches_keys_step(+same: Bool, +inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +r_closure: Evidence, +r_program: Evidence) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_matches_mutant_step",
+      "text": "def record_matches_mutant_step(+same: Bool, +inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +r_closure: Evidence, +r_program: Evidence, +r_engine: Nat, +r_policy: Nat, +r_run_inputs: Nat) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_matches",
+      "text": "def record_matches(+inputs: DiffInputs, +mutant: MutantPrior, +record: PriorRecord) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "flaky_dependent_static",
+      "text": "def flaky_dependent_static(+is_static: Bool, +flaky: +List<Nat>) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "flaky_dependent_member",
+      "text": "def flaky_dependent_member(+found: Bool, +flaky: +List<Nat>, +mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "flaky_dependent",
+      "text": "def flaky_dependent(+inputs: DiffInputs, +mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_closure_equal",
+      "text": "def refusal_after_closure_equal(+status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_closure_failed",
+      "text": "def refusal_after_closure_failed(+failed: Bool, +mutant: MutantPrior, +status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat, +r_closure: Evidence) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_closure_key",
+      "text": "def refusal_after_closure_key(+inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat, +r_closure: Evidence) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_compile_failed",
+      "text": "def refusal_after_compile_failed(+failed: Bool) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_compile_program",
+      "text": "def refusal_after_compile_program(+inputs: DiffInputs) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_keys",
+      "text": "def refusal_after_keys(+inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat, +r_closure: Evidence, +r_program: Evidence) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_run_inputs",
+      "text": "def refusal_after_run_inputs(+same: Bool, +inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat, +r_closure: Evidence, +r_program: Evidence) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_policy",
+      "text": "def refusal_after_policy(+same: Bool, +inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat, +r_closure: Evidence, +r_program: Evidence, +r_run_inputs: Nat) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_after_engine",
+      "text": "def refusal_after_engine(+same: Bool, +inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat, +r_closure: Evidence, +r_program: Evidence, +r_policy: Nat, +r_run_inputs: Nat) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_for_prior_record",
+      "text": "def refusal_for_prior_record(+inputs: DiffInputs, +mutant: MutantPrior, +status: MutantStatus, +kind: TimeoutKind, +reproductions: Nat, +r_closure: Evidence, +r_program: Evidence, +r_engine: Nat, +r_policy: Nat, +r_run_inputs: Nat) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_reason_rank",
+      "text": "def refusal_reason_rank(+reason: RefusalReason) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_reason_eq",
+      "text": "def refusal_reason_eq(+a: RefusalReason, +b: RefusalReason) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "records_len",
+      "text": "def records_len(+records: +List<PriorRecord>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_at_list",
+      "text": "def record_at_list(+records: +List<PriorRecord>, +index: Nat) -> PriorRecord:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "last_record_loop",
+      "text": "def last_record_loop(+records: +List<PriorRecord>, +acc: PriorRecord) -> PriorRecord:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_has_subsumption",
+      "text": "def record_has_subsumption(+record: PriorRecord) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "newest_matching_loop",
+      "text": "def newest_matching_loop(+inputs: DiffInputs, +mutant: MutantPrior, +records: +List<PriorRecord>, +index: Nat, +found: Bool, +acc: Nat) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutants_len",
+      "text": "def mutants_len(+mutants: +List<MutantPrior>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_at_list",
+      "text": "def mutant_at_list(+mutants: +List<MutantPrior>, +index: Nat) -> MutantPrior:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_for_record",
+      "text": "def refusal_for_record(+inputs: DiffInputs, +mutant: MutantPrior, +record: PriorRecord) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "records_count",
+      "text": "def records_count(+mutant: MutantPrior) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "record_at",
+      "text": "def record_at(+mutant: MutantPrior, +index: Nat) -> PriorRecord:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "last_record",
+      "text": "def last_record(+mutant: MutantPrior) -> PriorRecord:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "refusal_for_mutant",
+      "text": "def refusal_for_mutant(+inputs: DiffInputs, +mutant: MutantPrior) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decided_per_run",
+      "text": "def decided_per_run(+mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "final_refusal_no_prior",
+      "text": "def final_refusal_no_prior(+mutant: MutantPrior) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "final_refusal_of",
+      "text": "def final_refusal_of(+reason: RefusalReason, +mutant: MutantPrior) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "final_refusal",
+      "text": "def final_refusal(+inputs: DiffInputs, +mutant: MutantPrior) -> RefusalReason:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "newest_matching_index",
+      "text": "def newest_matching_index(+inputs: DiffInputs, +mutant: MutantPrior) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "can_remember_sub",
+      "text": "def can_remember_sub(+subsumed: Bool, +inputs: DiffInputs, +mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "can_remember_flaky",
+      "text": "def can_remember_flaky(+flaky: Bool, +inputs: DiffInputs, +mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "can_remember_forced",
+      "text": "def can_remember_forced(+forced: Bool, +inputs: DiffInputs, +mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "can_remember",
+      "text": "def can_remember(+inputs: DiffInputs, +mutant: MutantPrior) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_mutant_remember",
+      "text": "def decide_mutant_remember(+remember: Bool, +inputs: DiffInputs, +mutant: MutantPrior) -> MutantDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_mutant_flaky",
+      "text": "def decide_mutant_flaky(+flaky: Bool, +inputs: DiffInputs, +mutant: MutantPrior) -> MutantDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_mutant_forced",
+      "text": "def decide_mutant_forced(+forced: Bool, +inputs: DiffInputs, +mutant: MutantPrior) -> MutantDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_mutant",
+      "text": "def decide_mutant(+inputs: DiffInputs, +mutant: MutantPrior) -> MutantDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_flaky_refl",
+      "text": "def mutant_flaky_refl(+engine: Nat, +policy: Nat, +inputs: Nat, +prog: Evidence, +failed: Bool, +id: Nat, +is_static: Bool, +sub: Bool, +closure: Evidence, +records: +List<PriorRecord>) -> {decide_mutant(DiffInputs{engine, policy, inputs, prog, failed, False{}, [id]}, MutantPrior{id, is_static, sub, closure, records}) == MutantToRun{RefusalFlakyDependency{}} : MutantDecision}:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_mutants_loop",
+      "text": "def decide_mutants_loop(+inputs: DiffInputs, +mutants: +List<MutantPrior>, +acc: +List<MutantDecision>) -> +List<MutantDecision>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "command_mutant_count",
+      "text": "def command_mutant_count(+command: DiffCommand) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "mutant_at",
+      "text": "def mutant_at(+command: DiffCommand, +index: Nat) -> MutantPrior:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decide_incremental_diff",
+      "text": "def decide_incremental_diff(+command: DiffCommand) -> +List<MutantDecision>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decisions_count",
+      "text": "def decisions_count(+decisions: +List<MutantDecision>) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decision_at",
+      "text": "def decision_at(+decisions: +List<MutantDecision>, +index: Nat) -> MutantDecision:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decision_remembered",
+      "text": "def decision_remembered(+decision: MutantDecision) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "remembered_index",
+      "text": "def remembered_index(+decision: MutantDecision) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decision_refuses",
+      "text": "def decision_refuses(+decision: MutantDecision, +reason: RefusalReason) -> Bool:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "nat_add_zero_right",
+      "text": "def nat_add_zero_right(+n: Nat) -> {Nat.add(n, 0n) == n : Nat}:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "nat_add_succ_right",
+      "text": "def nat_add_succ_right(+a: Nat, +b: Nat) -> {Nat.add(a, Nat.add(1n, b)) == Nat.add(1n, Nat.add(a, b)) : Nat}:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "reverse_go_count",
+      "text": "def reverse_go_count(+xs: +List<MutantDecision>, +ys: +List<MutantDecision>) -> {decisions_count(List.reverse.go(&2, MutantDecision, xs, ys)) == Nat.add(decisions_count(xs), decisions_count(ys)) : Nat}:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decisions_loop_len",
+      "text": "def decisions_loop_len(+mutants: +List<MutantPrior>, +inputs: DiffInputs, +acc: +List<MutantDecision>) -> {decisions_count(decide_mutants_loop(inputs, mutants, acc)) == Nat.add(mutants_len(mutants), decisions_count(acc)) : Nat}:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "decisions_length_preserved",
+      "text": "def decisions_length_preserved(+inputs: DiffInputs, +mutants: +List<MutantPrior>) -> {decisions_count(decide_incremental_diff(DiffCommand{inputs, mutants})) == mutants_len(mutants) : Nat}:"
+    }
+  ]
+}
