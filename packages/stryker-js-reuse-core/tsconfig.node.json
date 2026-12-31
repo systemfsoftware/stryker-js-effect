@@ -1,0 +1,14 @@
+{
+  "extends": "@systemfsoftware/tsconfig/node",
+  "compilerOptions": {
+    "composite": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.node.tsbuildinfo"
+  },
+  "include": [
+    "../../oxlint-effect-spelling-rules.ts",
+    "oxlint.config.ts",
+    "scripts/**/*.ts"
+  ]
+}
