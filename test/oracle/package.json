@@ -1,7 +1,7 @@
 {
   "name": "@systemfsoftware/stryker-oracle",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The integration suite's pure laws and sample-app oracle: annotation parsing, matching, closure checks and witness registry.",
   "license": "Apache-2.0",
   "repository": {

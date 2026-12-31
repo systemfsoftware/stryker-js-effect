@@ -1,5 +1,27 @@
 # @systemfsoftware/stryker-js
 
+## 25.0.0
+
+### Major Changes
+
+- Require Node.js 26 or later. The packages now declare `engines.node` as `>=26.0.0`, the line the workspace tests on.
+
+### Patch Changes
+
+- Rebuilds mutant test planning, checked-plan partitioning and run settlement counting on the proved Bend mutant core while preserving the same exported names, types and runtime behavior.
+
+- Rebuilds the published shard-planning and report-joining paths while preserving the same exported names, types and runtime behavior.
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-framework-interface@1.0.0
+  - @systemfsoftware/stryker-ignorer-interface@1.0.0
+  - @systemfsoftware/stryker-js-cli-contract@5.0.0
+  - @systemfsoftware/stryker-js-html-reporter@9.0.0
+  - @systemfsoftware/stryker-js-instrumenter@19.0.0
+  - @systemfsoftware/stryker-js-plugin-interface@22.0.0
+  - @systemfsoftware/stryker-js-plugin-runtime@11.0.0
+  - @systemfsoftware/stryker-js-vitest-runner@11.0.0
+
 ## 24.1.0
 
 ### Minor Changes

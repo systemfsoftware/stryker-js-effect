@@ -21,6 +21,10 @@
   dir: packages/toolchain/oxlint-ignorer-config
   intents:
     - ignorer-complexity-limit
+"@systemfsoftware/oxlint-ignorer-config@1.0.0":
+  dir: packages/toolchain/oxlint-ignorer-config
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-framework-interface@0.0.0":
   dir: packages/frameworks/interface
   intents:
@@ -37,6 +41,10 @@
   dir: packages/frameworks/interface
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-framework-interface@1.0.0":
+  dir: packages/frameworks/interface
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-ignorer-angular@0.1.0":
   dir: packages/ignorers/angular
   intents:
@@ -62,6 +70,10 @@
   dir: packages/ignorers/angular
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-ignorer-angular@1.0.0":
+  dir: packages/ignorers/angular
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-ignorer-effect-schema-declarations@0.1.0":
   dir: packages/ignorers/effect-schema-declarations
   intents:
@@ -88,6 +100,10 @@
   dir: packages/ignorers/effect-schema-declarations
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-ignorer-effect-schema-declarations@1.0.0":
+  dir: packages/ignorers/effect-schema-declarations
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-ignorer-in-source-vitest-block@0.1.0":
   dir: packages/ignorers/in-source-vitest-block
   intents:
@@ -110,6 +126,10 @@
   dir: packages/ignorers/in-source-vitest-block
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-ignorer-in-source-vitest-block@1.0.0":
+  dir: packages/ignorers/in-source-vitest-block
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-ignorer-interface@0.1.0":
   dir: packages/ignorers/interface
   intents:
@@ -132,6 +152,10 @@
   intents:
     - library-test-folders
     - quiet-otters-update
+"@systemfsoftware/stryker-ignorer-interface@1.0.0":
+  dir: packages/ignorers/interface
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-ignorer-kit@0.1.0":
   dir: packages/ignorers/kit
   intents:
@@ -158,6 +182,10 @@
   dir: packages/ignorers/kit
   intents:
     - ignorer-complexity-limit
+"@systemfsoftware/stryker-ignorer-kit@1.0.0":
+  dir: packages/ignorers/kit
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-angular@0.0.0":
   dir: packages/frameworks/angular
   intents:
@@ -174,6 +202,10 @@
   dir: packages/frameworks/angular
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-js-angular@1.0.0":
+  dir: packages/frameworks/angular
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-cli-contract@0.1.0":
   dir: packages/stryker-js-cli-contract
   intents:
@@ -209,6 +241,10 @@
   dir: packages/stryker-js-cli-contract
   intents:
     - dry-clocks-explain
+"@systemfsoftware/stryker-js-cli-contract@5.0.0":
+  dir: packages/stryker-js-cli-contract
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-cli@9.0.0":
   dir: apps/stryker-js-cli
   intents:
@@ -280,6 +316,10 @@
   dir: packages/stryker-js-html-reporter
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-js-html-reporter@9.0.0":
+  dir: packages/stryker-js-html-reporter
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-instrumenter@10.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -325,6 +365,10 @@
   intents:
     - lucky-sheep-rest
     - windows-file-identity
+"@systemfsoftware/stryker-js-instrumenter@19.0.0":
+  dir: packages/stryker-js-instrumenter
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-instrumenter@7.0.0":
   dir: packages/stryker-js-instrumenter
   intents:
@@ -425,6 +469,10 @@
   intents:
     - clever-planes-collect
     - windows-file-identity
+"@systemfsoftware/stryker-js-plugin-interface@22.0.0":
+  dir: packages/stryker-js-plugin-interface
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-plugin-interface@5.0.0":
   dir: packages/stryker-js-plugin-interface
   intents:
@@ -486,6 +534,10 @@
   dir: packages/stryker-js-plugin-runtime
   intents:
     - fast-cats-explain
+"@systemfsoftware/stryker-js-plugin-runtime@11.0.0":
+  dir: packages/stryker-js-plugin-runtime
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-plugin-runtime@5.0.0":
   dir: packages/stryker-js-plugin-runtime
   intents:
@@ -549,6 +601,10 @@
   dir: packages/frameworks/svelte
   intents:
     - library-test-folders
+"@systemfsoftware/stryker-js-svelte@1.0.0":
+  dir: packages/frameworks/svelte
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-typescript-checker@10.0.5":
   dir: packages/stryker-js-typescript-checker
   intents:
@@ -571,6 +627,10 @@
   intents:
     - checker-runs-on-tsrs
     - workers-exit-with-their-engine
+"@systemfsoftware/stryker-js-typescript-checker@12.0.0":
+  dir: packages/stryker-js-typescript-checker
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-typescript-checker@6.0.0":
   dir: packages/stryker-js-typescript-checker
   intents:
@@ -658,6 +718,10 @@
   intents:
     - wide-knives-fly
     - workers-exit-with-their-engine
+"@systemfsoftware/stryker-js-vitest-runner@11.0.0":
+  dir: packages/stryker-js-vitest-runner
+  intents:
+    - require-node-26
 "@systemfsoftware/stryker-js-vitest-runner@5.0.0":
   dir: packages/stryker-js-vitest-runner
   intents:
@@ -926,6 +990,12 @@
   dir: apps/stryker-js
   intents:
     - public-api-root-types
+"@systemfsoftware/stryker-js@25.0.0":
+  dir: apps/stryker-js
+  intents:
+    - mutant-settlement-core
+    - require-node-26
+    - sharding-rules-core
 "@systemfsoftware/stryker-js@5.0.0":
   dir: packages/stryker-js
   intents:

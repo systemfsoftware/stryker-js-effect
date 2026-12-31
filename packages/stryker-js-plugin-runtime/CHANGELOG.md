@@ -1,5 +1,17 @@
 # @systemfsoftware/stryker-js-plugin-runtime
 
+## 11.0.0
+
+### Major Changes
+
+- Require Node.js 26 or later. The packages now declare `engines.node` as `>=26.0.0`, the line the workspace tests on.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-js-cli-contract@5.0.0
+  - @systemfsoftware/stryker-js-plugin-interface@22.0.0
+
 ## 10.1.0
 
 ### Minor Changes

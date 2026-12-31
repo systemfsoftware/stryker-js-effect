@@ -1,5 +1,18 @@
 # @systemfsoftware/stryker-package
 
+## 0.0.11
+
+### Patch Changes
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-ignorer-effect-schema-declarations@1.0.0
+  - @systemfsoftware/stryker-ignorer-in-source-vitest-block@1.0.0
+  - @systemfsoftware/stryker-js@25.0.0
+  - @systemfsoftware/stryker-js-instrumenter@19.0.0
+  - @systemfsoftware/stryker-js-svelte@1.0.0
+  - @systemfsoftware/stryker-js-typescript-checker@12.0.0
+  - @systemfsoftware/stryker-js-vitest-runner@11.0.0
+
 ## 0.0.10
 
 ### Patch Changes
