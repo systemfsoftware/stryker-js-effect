@@ -1,5 +1,18 @@
 # @systemfsoftware/stryker-js-html-reporter
 
+## 9.0.0
+
+### Major Changes
+
+- Require Node.js 26 or later. The packages now declare `engines.node` as `>=26.0.0`, the line the workspace tests on.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @systemfsoftware/stryker-js-cli-contract@5.0.0
+  - @systemfsoftware/stryker-js-instrumenter@19.0.0
+  - @systemfsoftware/stryker-js-plugin-interface@22.0.0
+
 ## 8.1.1
 
 ### Patch Changes
